@@ -298,7 +298,7 @@
   kind=role==='Accounts'?'purchase_order':'overview';rows=[];version++;
   try{await window.GreenRichFormBuilder?.ready?.(db,companyIds)}
   catch(e){actionAlert('Form Builder settings unavailable: '+e.message)}
-  host.innerHTML='<div class="gr-ops"><div class="gr-ops-banner"><div><span>GREENRICH ONE · ERP OPERATIONS</span><h2>Operations & Production</h2><p>Material to vendor, production to QC, and delivery readiness</p></div>'+
+  host.innerHTML='<div class="gr-ops"><div class="gr-ops-banner"><div><span>GREENRICH ONE · ERP OPERATIONS</span><h2>Manufacturing</h2><p>Material issue, vendor work, quality and finished stock</p><a href="./Greenrich-ERP-Demo.html" target="_blank" rel="noopener" style="color:inherit">Open MGB100 training demo ↗</a></div>'+
    '<label>Working company<select id="gr-ops-company"><option value="all">Both companies</option>'+companyIds.map(id=>'<option value="'+id+'">'+esc(companyName(id))+'</option>').join('')+'</select></label></div>'+
    '<div class="gr-ops-notice" id="gr-ops-alert" role="status" hidden></div>'+
    '<nav class="gr-ops-tabs" aria-label="Operations modules">'+TABS.filter(x=>allowedType(x[0])).map(([id,label])=>'<button type="button" data-ops-tab="'+id+'">'+esc(label)+'</button>').join('')+'</nav>'+
