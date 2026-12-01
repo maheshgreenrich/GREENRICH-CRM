@@ -74,6 +74,8 @@ jobs:
           set -euo pipefail
           node --check greenrich-one.js
           node tests/manufacturing-menu.cjs
+          node tests/manufacturing-workspace.cjs
+          node --check greenrich-manufacturing.js
       - name: Validate interactive dashboard assets
         run: |
           set -euo pipefail

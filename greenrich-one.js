@@ -16,7 +16,7 @@ const crmAccess=()=>({
  reports:roleName()==='Admin'
 });
 const canOpenPage=m=>['channels','reports','users','roles'].includes(m)?false:m==='settings'?roleName()==='Admin':m==='attendance'||m==='service'||can(m)||(m==='operations'&&(can('stock')||can('purchase')||can('dispatch')||can('accounts')))||
- (m==='manufacturing'&&(can('stock')||can('purchase')||can('dispatch')||can('accounts')))||
+ (m==='manufacturing'&&can('stock'))||
  (m==='crm'&&crmAccess().dashboard)||
  (m==='customers'&&crmAccess().customers)||
  (m==='orders'&&crmAccess().sales)||
@@ -94,7 +94,7 @@ function configureCompanySelector(){
    manager.choose(select.value,user.id);
    if(label)label.textContent=manager.name(user.id);
    document.title='GreenRich ONE · '+manager.name(user.id);
-   if(crmMap[page]||page==='stock'||page==='operations'||page==='marketing'||page==='quotations')void render();
+   if(crmMap[page]||page==='stock'||page==='manufacturing'||page==='operations'||page==='marketing'||page==='quotations')void render();
    // Attendance is a completed module: changing company never re-renders it.
   }catch(error){toast(error.message);select.value=manager.selected(user.id)}
  };
@@ -222,7 +222,7 @@ async function render(){
     openOperations:()=>{page='operations';navigation();void render();}
    });
   }
-  else if(page==='manufacturing')manufacturing(c)
+  else if(page==='manufacturing')await manufacturing(c)
   else if(page==='operations')await operations(c)
   else if(page==='accounts')await window.GreenRichAccounts.mount(c,{db,companyId:window.GreenRichCompanies.selected(user.id)})
   else if(page==='quotations'){
@@ -453,14 +453,15 @@ function serviceInstallation(c){
  const gpsView=location.hash==='#live-staff-gps';
  c.innerHTML='<iframe id="grFieldTracker" title="Service & Installation Visits" src="./field-tracker.html?embedded=1&build=20261118-customer-visit-map-v1'+(gpsView?'&view=monitor':'')+'" allow="geolocation; camera" style="display:block;width:100%;height:calc(100dvh - 140px);min-height:620px;border:0;border-radius:12px;margin:0"></iframe>';
 }
-function manufacturing(c){
- // Manufacturing workspace is intentionally empty until the user defines its screens.
- // Never post stock, create production orders or alter the Inventory module here.
- c.innerHTML='<section class="panel" aria-label="Manufacturing workspace">'+
-  '<h2>Manufacturing</h2>'+
-  '<p>This is the new Manufacturing module. Manufacturing Orders, Work Orders, Vendor Job Work, Quality Checks and related functions will be configured in the next steps.</p>'+
-  '<div class="notice">No manufacturing operations are enabled here yet. Existing Inventory and stock records remain unchanged.</div>'+
-  '</section>';
+async function manufacturing(c){
+ if(!window.GreenRichManufacturing)throw Error('Manufacturing module is missing. Refresh Greenrich ONE.');
+ const manager=window.GreenRichCompanies;
+ await window.GreenRichManufacturing.mount(c,{
+  db,companies:manager.allowed(),scope:manager.selected(user.id),
+  companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
+  userName:profile?.name||user?.email||'Employee',
+  can:(module,action='view')=>roleName()==='Admin'||can(module,action)
+ });
 }
 async function operations(c){
  if(!window.GreenRichOperations)throw Error('Operations module is missing. Refresh GreenRich ONE.');
