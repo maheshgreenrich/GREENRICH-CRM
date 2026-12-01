@@ -22,7 +22,7 @@
  function productOptions(company,current){
   const arr=byCompany(S.products).filter(p=>p.company_id===company);
   const list=arr.map(p=>'<option value="'+esc(p.code)+'"'+(p.code===current?' selected':'')+'>'+esc(p.name+' · '+p.code)+'</option>').join('');
-  return '<option value="">Select product…</option>'+(current&&!arr.some(p=>p.code===current)?'<option selected value="'+esc(current)+'">'+esc(current)+'</option>':'')+list;
+  return '<option value="">Product to build…</option>'+(current&&!arr.some(p=>p.code===current)?'<option selected value="'+esc(current)+'">'+esc(current)+'</option>':'')+list;
  }
  const input=(key,label,type='text',extra='')=>'<label class="gr-mfg-field"><span>'+label+'</span><input data-mo-field="'+key+'" type="'+type+'" value="'+esc(S.draft?.[key]??'')+'" '+extra+'></label>';
  const textArea=(key,label)=>'<label class="gr-mfg-field"><span>'+label+'</span><textarea rows="4" data-mo-field="'+key+'">'+esc(S.draft?.[key]??'')+'</textarea></label>';
@@ -40,7 +40,7 @@
  function ordersList(){
   const rows=byCompany(S.rows).filter(x=>(S.statusFilter==='all'||x.status===S.statusFilter)&&
     (!S.search||[ref(x),x.payload.product_name,x.payload.product_code,x.payload.source].join(' ').toLowerCase().includes(S.search.toLowerCase())));
-  return '<div class="gr-mfg-toolbar"><div class="gr-mfg-toolbar-start"><button class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>New</button><h3>Manufacturing Orders</h3></div>'+
+  return '<div class="gr-mfg-toolbar"><div class="gr-mfg-toolbar-start"><button type="button" class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>New</button><h3>Manufacturing Orders</h3></div>'+
   '<div class="gr-mfg-toolbar-end"><input data-mfg-search aria-label="Search manufacturing orders" placeholder="Search reference, product, source…" value="'+esc(S.search)+'">'+
   '<select data-mfg-status aria-label="Filter by state">'+selectOpts([['all','All states'],['Draft','Draft'],['Confirmed','Confirmed'],['Cancelled','Cancelled']],S.statusFilter)+'</select>'+
   '<span class="gr-mfg-count">'+rows.length+' / '+byCompany(S.rows).length+'</span></div></div>'+
@@ -113,13 +113,19 @@
   const boms=byCompany(S.boms).filter(x=>x.company_id===company&&x.payload?.parent_code===d.product_code);
   const revisions=[...new Set(boms.map(x=>x.payload?.revision||'Draft 0'))];
   const statusInfo=stage==='Cancelled'?' · Cancelled':'';
-  return '<div class="gr-mfg-detail-header"><div><button class="gr-mfg-outline" data-mfg-back>‹ Manufacturing Orders</button><span>'+esc(existing?ref(S.selected):'New')+'</span></div>'+
-   '<div class="gr-mfg-save-actions">'+(stage==='Draft'?'<button class="gr-mfg-primary" data-mfg-save'+(readOnly?' disabled':'')+'>Save Draft</button>'+
-    '<button class="gr-mfg-outline" data-mfg-confirm'+(readOnly?' disabled':'')+'>Confirm</button>'+
-    '<button class="gr-mfg-outline" data-mfg-cancel'+(!existing||readOnly?' disabled':'')+'>Cancel</button>':'<span>'+pill(stage)+'</span>')+'</div></div>'+
-   '<div class="gr-mfg-statusrow">'+steps(stage)+'<small>'+esc(statusInfo)+'</small></div>'+
+  return '<div class="gr-mfg-detail-header"><div class="gr-mfg-document-nav">'+
+    '<button type="button" class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>New</button>'+
+    '<div class="gr-mfg-breadcrumb"><span>Manufacturing Orders</span><strong>'+esc(existing?ref(S.selected):'New')+'</strong></div>'+
+    '<button class="gr-mfg-close" type="button" data-mfg-back aria-label="Back to Manufacturing Orders">×</button></div>'+
+    '<button type="button" class="gr-mfg-outline" data-mfg-back>☰ Overview</button></div>'+
+   '<div class="gr-mfg-statusrow"><div class="gr-mfg-save-actions">'+
+   (stage==='Draft'?'<button type="button" class="gr-mfg-primary" data-mfg-confirm'+(readOnly?' disabled':'')+'>Confirm</button>'+
+    '<button type="button" class="gr-mfg-outline" data-mfg-save'+(readOnly?' disabled':'')+'>Save Draft</button>'+
+    (existing?'<button type="button" class="gr-mfg-outline" data-mfg-cancel'+(readOnly?' disabled':'')+'>Cancel</button>':''):
+    '<span>'+pill(stage)+'</span>')+
+   '</div>'+steps(stage)+'<small>'+esc(statusInfo)+'</small></div>'+
    '<div class="gr-mfg-detail-grid"><div class="gr-mfg-document">'+
-   '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New Manufacturing Order')+'</h2></header>'+
+   '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+
    '<div class="gr-mfg-grid">'+
    '<label class="gr-mfg-field"><span>Product <sup>*</sup></span><select data-mo-field="product_code"'+(readOnly?' disabled':'')+'>'+productOptions(company,d.product_code)+'</select></label>'+
    input('scheduled_at','Scheduled Date','datetime-local',(readOnly?'disabled':''))+
@@ -214,10 +220,30 @@
    if(status==='Confirmed'&&S.selected?.status!=='Confirmed'&&!window.confirm('Confirm planning for this order? This does not consume stock, create actual Work Orders or record finished production.'))return;
    S.busy=true;
    const payload={...S.draft,quantity:Number(S.draft.quantity),components:S.draft.components.filter(x=>x.code),byproducts:S.draft.byproducts.filter(x=>x.code)};
-   const action=S.selected?
-    S.ctx.db.from('gr_manufacturing_orders').update({payload,status,updated_at:new Date().toISOString()}).eq('id',S.selected.id).eq('company_id',company).eq('updated_at',S.selected.updated_at).select('*').maybeSingle():
-    S.ctx.db.from('gr_manufacturing_orders').insert({company_id:company,status:'Draft',payload}).select('*').single();
-   const {data,error}=await action;
+   let response;
+   if(S.selected){
+    response=await S.ctx.db.from('gr_manufacturing_orders')
+     .update({payload,status,updated_at:new Date().toISOString()})
+     .eq('id',S.selected.id).eq('company_id',company)
+     .eq('updated_at',S.selected.updated_at).select('*').maybeSingle();
+   }else{
+    // RLS allows initial creation as Draft only. A newly confirmed order is
+    // saved first and then confirmed; no physical stock operation is triggered.
+    response=await S.ctx.db.from('gr_manufacturing_orders')
+     .insert({company_id:company,status:'Draft',payload}).select('*').single();
+    if(response.data){S.selected=response.data;S.draft={...blank(),...response.data.payload}}
+    if(!response.error&&response.data&&status==='Confirmed'){
+     const confirmResult=await S.ctx.db.from('gr_manufacturing_orders')
+      .update({status:'Confirmed',updated_at:new Date().toISOString()})
+      .eq('id',response.data.id).eq('company_id',company)
+      .eq('updated_at',response.data.updated_at).select('*').maybeSingle();
+     if(confirmResult.error||!confirmResult.data)
+       throw Error('Draft saved, but confirmation failed. Reopen the order and confirm it: '+
+        (confirmResult.error?.message||'the document changed.'));
+     response=confirmResult;
+    }
+   }
+   const {data,error}=response;
    if(error)throw Error(error.message);
    if(!data)throw Error('This Manufacturing Order was changed elsewhere. Reload and try again.');
    S.selected=data;S.draft={...blank(),...data.payload};
@@ -270,7 +296,7 @@
    const section=b.dataset.mfgSection;
    if(section&&sections.includes(section)){S.section=section;S.screen='list';S.selected=null;S.draft=null;S.problem='';draw();return}
    if(b.hasAttribute('data-mfg-new')){
-    S.section='orders';S.screen='detail';S.selected=null;S.tab='components';S.draft=blank();S.problem='';
+    S.section='orders';S.screen='detail';S.selected=null;S.tab='components';S.draft=blank();S.draft.responsible=S.ctx.userName||'';S.problem='';
     if(S.company==='all')S.company=S.ctx.companies[0];
     draw();return}
    if(b.hasAttribute('data-mfg-open')){
@@ -282,7 +308,7 @@
    if(b.hasAttribute('data-mfg-cancel')){void cancel();return}
    if(b.dataset.mfgTab&&tabs.includes(b.dataset.mfgTab)){S.tab=b.dataset.mfgTab;draw();return}
    if((b.dataset.mfgAdd||b.dataset.mfgRemove||b.hasAttribute('data-mfg-bom-components')||b.hasAttribute('data-mfg-catalog'))&&S.selected?.status!=='Draft'&&S.selected)return;
-   if(b.hasAttribute('data-mfg-catalog')){S.draft.components.push({code:'',qty:'',uom:'nos',note:''});draw();host.querySelector('[data-mfg-line="components"][data-line-prop="code"]:last-of-type')?.focus();return}
+   if(b.hasAttribute('data-mfg-catalog')){S.draft.components.push({code:'',qty:'',uom:'nos',note:''});draw();Array.from(host.querySelectorAll('[data-mfg-line="components"][data-line-prop="code"]')).at(-1)?.focus();return}
    if(b.dataset.mfgAdd&&['components','byproducts','workorders'].includes(b.dataset.mfgAdd)){
     S.draft[b.dataset.mfgAdd].push(b.dataset.mfgAdd==='workorders'?{operation:'',workcenter:'',hours:''}:{code:'',qty:'',uom:'nos',note:''});
     draw();return}

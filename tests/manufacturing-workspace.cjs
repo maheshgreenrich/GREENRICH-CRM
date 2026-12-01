@@ -21,10 +21,19 @@ assert(s.includes("Live Work Orders and stock movements are configured separatel
 assert(s.includes('Manufacturing Orders')&&s.includes('Work Orders')&&s.includes('Scrap'));
 assert(s.includes('To Consume')&&s.includes('By-Products')&&s.includes('Miscellaneous'));
 assert(s.includes('data-mfg-catalog'),'Catalog button is present');
+assert(s.includes('data-mfg-new'),'Manufacturing Orders must offer a New button');
+assert(s.includes('gr-mfg-breadcrumb'),'New form must show Manufacturing Orders > New');
+assert(s.includes('data-mfg-confirm'),'New form must offer Confirm');
+assert(s.includes('data-mfg-save'),'New form must save drafts');
+assert(s.includes('data-mfg-back'),'Overview must return to order listing');
+assert(s.includes("status:'Draft',payload"),'RLS-safe initial order creation');
+assert(s.includes("status:'Confirmed',updated_at"),'New Confirm must persist confirmed state');
+assert(s.includes("S.draft.responsible=S.ctx.userName"),'Responsible should default to current user');
+
 assert(s.includes('Scheduled Date')&&s.includes('Responsible')&&s.includes('Quantity to Produce'));
 assert(s.includes('Component Status')&&s.includes('Source')&&s.includes('Next Activity'));
-assert(html.includes('greenrich-manufacturing.js?v=20261201-mo-work-scrap-v1'));
-assert(html.includes('greenrich-manufacturing.css?v=20261201-mo-work-scrap-v1'));
+assert(html.includes('greenrich-manufacturing.js?v=20261201-mo-new-page-v2'));
+assert(html.includes('greenrich-manufacturing.css?v=20261201-mo-new-page-v2'));
 assert(shell.includes("else if(page==='manufacturing')await manufacturing(c)"));
 assert(shell.includes("window.GreenRichManufacturing.mount(c,"));
 assert(shell.includes("(m==='manufacturing'&&can('stock'))"));

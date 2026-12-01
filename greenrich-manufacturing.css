@@ -95,3 +95,13 @@
 .gr-mfg-blank p{color:#667d99;max-width:520px;font-size:13px;line-height:1.55}
 @media(max-width:1020px){.gr-mfg-detail-grid{grid-template-columns:1fr}.gr-mfg-chatter{min-height:150px}.gr-mfg-heading h2{font-size:23px}}
 @media(max-width:670px){.gr-mfg{padding:12px}.gr-mfg-grid{grid-template-columns:1fr;padding:14px}.gr-mfg-document-title{padding:18px 15px 6px}.gr-mfg-document-title h2{font-size:24px}.gr-mfg-stepper span{padding:9px 10px;font-size:11px}.gr-mfg-statusrow{justify-content:flex-start;overflow-x:auto}.gr-mfg-toolbar-end input{width:100%;min-width:0}.gr-mfg-toolbar-end{width:100%}.gr-mfg-topnav button{flex:1 0 auto}.gr-mfg-detail-tabs{padding:0 8px}.gr-mfg-detail-tabs button{font-size:12px;padding:10px!important}.gr-mfg-field>span{flex:0 0 38%}.gr-mfg-tab-body .gr-mfg-grid{gap:12px}}
+
+/* Odoo-like Manufacturing Order: New, breadcrumb, Overview and command/status row. */
+.gr-mfg-document-nav{display:flex;align-items:center;gap:13px;flex-wrap:wrap;min-width:0}
+.gr-mfg-breadcrumb{display:flex;flex-direction:column;gap:3px;min-width:0}
+.gr-mfg-breadcrumb span{font-size:12px;font-weight:600;color:#266cb1}
+.gr-mfg-breadcrumb strong{font-size:14px;color:#143a68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.gr-mfg-close{background:transparent!important;color:#557ba0!important;border:0!important;font-size:21px!important;padding:4px 9px!important}
+.gr-mfg-statusrow{justify-content:space-between;flex-wrap:wrap;align-items:center;gap:12px}
+.gr-mfg-save-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){.gr-mfg-statusrow{align-items:stretch}.gr-mfg-stepper{max-width:100%;overflow:auto}.gr-mfg-detail-header{gap:12px}}
