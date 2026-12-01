@@ -105,3 +105,11 @@
 .gr-mfg-statusrow{justify-content:space-between;flex-wrap:wrap;align-items:center;gap:12px}
 .gr-mfg-save-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:760px){.gr-mfg-statusrow{align-items:stretch}.gr-mfg-stepper{max-width:100%;overflow:auto}.gr-mfg-detail-header{gap:12px}}
+
+/* Manufacturing Order clean single-column layout: no second company selector or chatter. */
+.gr-mfg{width:100%;max-width:none;min-width:0;}
+.gr-mfg-detail-grid{display:block!important;width:100%;max-width:none;}
+.gr-mfg-document{width:100%;max-width:none;min-width:0;}
+.gr-mfg-heading{justify-content:flex-start;}
+.gr-mfg-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+@media(max-width:730px){.gr-mfg-grid{grid-template-columns:1fr}}

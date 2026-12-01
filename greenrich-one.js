@@ -459,7 +459,9 @@ async function manufacturing(c){
  await window.GreenRichManufacturing.mount(c,{
   db,companies:manager.allowed(),scope:manager.selected(user.id),
   companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
-  userName:profile?.name||user?.email||'Employee',
+  userName:profile?.full_name||profile?.username||'Employee',
+  userId:user.id,
+  users:people.map(p=>({id:p.id,full_name:p.full_name,username:p.username,active:p.active,company_ids:p.company_ids})),
   can:(module,action='view')=>roleName()==='Admin'||can(module,action)
  });
 }

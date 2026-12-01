@@ -31,9 +31,14 @@ assert(s.includes("status:'Confirmed',updated_at"),'New Confirm must persist con
 assert(s.includes("S.draft.responsible=S.ctx.userName"),'Responsible should default to current user');
 
 assert(s.includes('Scheduled Date')&&s.includes('Responsible')&&s.includes('Quantity to Produce'));
+assert(s.includes('data-mo-field="responsible_id"'),'Responsible is a CRM employee selection');
+assert(s.includes("db.from('gr_profiles')"),'CRM profile list is loaded');
+assert(!s.includes('gr-mfg-chatter'),'Right-side notes/chat panel removed');
+assert(!s.includes('data-mfg-company'),'Company dropdown removed from module');
+assert(s.includes('loadAllRows('),'Products should load with pagination');
 assert(s.includes('Component Status')&&s.includes('Source')&&s.includes('Next Activity'));
-assert(html.includes('greenrich-manufacturing.js?v=20261201-mo-new-page-v2'));
-assert(html.includes('greenrich-manufacturing.css?v=20261201-mo-new-page-v2'));
+assert(html.includes('greenrich-manufacturing.js?v=20261201-mo-fullwidth-products-users-v3'));
+assert(html.includes('greenrich-manufacturing.css?v=20261201-mo-fullwidth-products-users-v3'));
 assert(shell.includes("else if(page==='manufacturing')await manufacturing(c)"));
 assert(shell.includes("window.GreenRichManufacturing.mount(c,"));
 assert(shell.includes("(m==='manufacturing'&&can('stock'))"));

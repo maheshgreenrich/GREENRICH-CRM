@@ -15,6 +15,6 @@ assert(js.includes("function manufacturing(c){"),'Landing page must be implement
 assert(js.includes('window.GreenRichManufacturing.mount(c,'),'Manufacturing must open its dedicated workspace');
 assert(js.includes("modules.filter(m=>m!=='operations'&&m!=='manufacturing'"),'No inactive permission controls');
 assert(js.includes("page==='manufacturing'")&&js.includes("'manufacturing','marketing'"),'Refresh must preserve Manufacturing URL hash');
-assert(html.includes('greenrich-one.js?v=20261201-mo-new-page-v3'),'Cache-busted script must be included');
+assert(html.includes('greenrich-one.js?v=20261201-mo-users-v4'),'Cache-busted script must be included');
 assert(!js.includes("Manufacturing Order Created"),'Menu addition must not create manufacturing orders');
 console.log('PASS: Manufacturing sidebar link below Inventory; authorized route; workspace loaded; Inventory unchanged.');
