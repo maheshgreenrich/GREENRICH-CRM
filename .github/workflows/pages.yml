@@ -69,6 +69,11 @@ jobs:
           if (!html.includes('greenrich-inventory.js?')) throw new Error('Inventory script missing in secure.html');
           console.log('Inventory module syntax and registration OK');
           NODE
+      - name: Verify Manufacturing sidebar menu
+        run: |
+          set -euo pipefail
+          node --check greenrich-one.js
+          node tests/manufacturing-menu.cjs
       - name: Validate interactive dashboard assets
         run: |
           set -euo pipefail

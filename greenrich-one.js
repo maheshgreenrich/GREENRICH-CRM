@@ -1,8 +1,8 @@
 'use strict';
-(()=>{const $=s=>document.querySelector(s);let db=null,user=null,profile=null,roles=[],permissions=[],people=[],page=(['#users','#roles','#settings-users','#settings-roles','#field-location-access','#settings-field-access'].includes(location.hash)?'settings':location.hash==='#live-staff-gps'?'service':(['dashboard','crm','attendance','leads','customers','tasks','orders','quotations','dispatch','stock','marketing','operations','service','purchase','accounts','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard')),company=null;
+(()=>{const $=s=>document.querySelector(s);let db=null,user=null,profile=null,roles=[],permissions=[],people=[],page=(['#users','#roles','#settings-users','#settings-roles','#field-location-access','#settings-field-access'].includes(location.hash)?'settings':location.hash==='#live-staff-gps'?'service':(['dashboard','crm','attendance','leads','customers','tasks','orders','quotations','dispatch','stock','manufacturing','marketing','operations','service','purchase','accounts','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'dashboard')),company=null;
 let settingsInitialTab=({'#users':'users','#roles':'roles','#settings-users':'users','#settings-roles':'roles','#field-location-access':'fieldaccess','#settings-field-access':'fieldaccess'})[location.hash]||'fieldaccess';
-const modules=['dashboard','crm','attendance','users','roles','leads','customers','tasks','orders','quotations','dispatch','stock','marketing','operations','service','purchase','accounts','settings'];
-const labels={dashboard:'Dashboard',crm:'Sales & CRM Overview',tasks:'Follow-ups',channels:'Sales Channels',attendance:'Attendance',users:'Users',roles:'Create & Manage Roles',leads:'Leads & CRM',customers:'Customers',sales:'Sales',marketing:'Marketing',orders:'Sales Orders',quotations:'Quotations & PDF',dispatch:'Dispatch',stock:'Inventory',operations:'Operations & Production',service:'Service and Installation',purchase:'Purchase Orders',accounts:'Accounts',settings:'Settings',reports:'Reports'};
+const modules=['dashboard','crm','attendance','users','roles','leads','customers','tasks','orders','quotations','dispatch','stock','manufacturing','marketing','operations','service','purchase','accounts','settings'];
+const labels={dashboard:'Dashboard',crm:'Sales & CRM Overview',tasks:'Follow-ups',channels:'Sales Channels',attendance:'Attendance',users:'Users',roles:'Create & Manage Roles',leads:'Leads & CRM',customers:'Customers',sales:'Sales',marketing:'Marketing',orders:'Sales Orders',quotations:'Quotations & PDF',dispatch:'Dispatch',stock:'Inventory',manufacturing:'Manufacturing',operations:'Operations & Production',service:'Service and Installation',purchase:'Purchase Orders',accounts:'Accounts',settings:'Settings',reports:'Reports'};
 const crmMap={crm:'dashboard',leads:'leads',customers:'customers',sales:'sales',tasks:'tasks',orders:'sales',dispatch:'dispatch'};
 const crmAccess=()=>({
  dashboard:can('sales')&&can('customers')&&can('leads'),
@@ -16,6 +16,7 @@ const crmAccess=()=>({
  reports:roleName()==='Admin'
 });
 const canOpenPage=m=>['channels','reports','users','roles'].includes(m)?false:m==='settings'?roleName()==='Admin':m==='attendance'||m==='service'||can(m)||(m==='operations'&&(can('stock')||can('purchase')||can('dispatch')||can('accounts')))||
+ (m==='manufacturing'&&(can('stock')||can('purchase')||can('dispatch')||can('accounts')))||
  (m==='crm'&&crmAccess().dashboard)||
  (m==='customers'&&crmAccess().customers)||
  (m==='orders'&&crmAccess().sales)||
@@ -72,6 +73,7 @@ const menuIcons={
  quotations:'<path d="M5 2h10l5 5v15H5zM14 2v6h6M8 12h9M8 16h9M8 20h6"/>',
  stock:'<path d="m12 2 9 5-9 5-9-5 9-5ZM3 7v10l9 5 9-5V7M12 12v10"/>',
  service:'<path d="M14 6a5 5 0 0 0-6 6l-5 5a2 2 0 0 0 4 4l5-5a5 5 0 0 0 6-6l-3 3-4-4 3-3z"/>',
+ manufacturing:'<path d="M3 21V9l6 4V9l6 4V5h6v16H3zM7 17h2M13 17h2M18 17h1"/>',
  operations:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7zM11 7h2M7 11v2M17 11v2"/>',
  purchase:'<path d="M3 4h2l2.2 11h11l2.1-8H6M10 20h.01M18 20h.01"/>',
  accounts:'<rect x="2" y="5" width="20" height="16" rx="2"/><path d="M2 10h20M16 15h3"/>',
@@ -220,6 +222,7 @@ async function render(){
     openOperations:()=>{page='operations';navigation();void render();}
    });
   }
+  else if(page==='manufacturing')manufacturing(c)
   else if(page==='operations')await operations(c)
   else if(page==='accounts')await window.GreenRichAccounts.mount(c,{db,companyId:window.GreenRichCompanies.selected(user.id)})
   else if(page==='quotations'){
@@ -380,7 +383,7 @@ async function permissionPage(c){
  const builtin=new Set(['Admin','Director','Sales','Telecaller','Marketing','Operation','Accounts','Developer']);
  function draw(){
   const selected=select.value,role=roles.find(x=>x.id===selected);$('#deleteRole').disabled=!role||builtin.has(role.name)||people.some(p=>p.role_id===selected);
-  $('#permBody').innerHTML=modules.filter(m=>m!=='operations'&&m!=='service').map(m=>'<tr><td>'+esc(labels[m])+'</td>'+act.map(action=>{
+  $('#permBody').innerHTML=modules.filter(m=>m!=='operations'&&m!=='manufacturing'&&m!=='service').map(m=>'<tr><td>'+esc(labels[m])+'</td>'+act.map(action=>{
    const p=permissions.find(x=>x.role_id===selected&&x.module===m&&x.action===action);
    const locked=role?.name==='Admin';
    return '<td><label style="display:flex;align-items:center;gap:5px"><input type="checkbox" data-module="'+m+'" data-action="'+action+'" '+(p?.allowed?'checked':'')+' '+(locked?'disabled':'')+'> Allow</label><select data-module="'+m+'" data-action="'+action+'" '+(locked?'disabled':'')+'>'+['own','team','all'].map(v=>'<option value="'+v+'" '+((p?.data_scope||'own')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></td>'
@@ -449,6 +452,15 @@ async function settings(c){
 function serviceInstallation(c){
  const gpsView=location.hash==='#live-staff-gps';
  c.innerHTML='<iframe id="grFieldTracker" title="Service & Installation Visits" src="./field-tracker.html?embedded=1&build=20261118-customer-visit-map-v1'+(gpsView?'&view=monitor':'')+'" allow="geolocation; camera" style="display:block;width:100%;height:calc(100dvh - 140px);min-height:620px;border:0;border-radius:12px;margin:0"></iframe>';
+}
+function manufacturing(c){
+ // Manufacturing workspace is intentionally empty until the user defines its screens.
+ // Never post stock, create production orders or alter the Inventory module here.
+ c.innerHTML='<section class="panel" aria-label="Manufacturing workspace">'+
+  '<h2>Manufacturing</h2>'+
+  '<p>This is the new Manufacturing module. Manufacturing Orders, Work Orders, Vendor Job Work, Quality Checks and related functions will be configured in the next steps.</p>'+
+  '<div class="notice">No manufacturing operations are enabled here yet. Existing Inventory and stock records remain unchanged.</div>'+
+  '</section>';
 }
 async function operations(c){
  if(!window.GreenRichOperations)throw Error('Operations module is missing. Refresh GreenRich ONE.');
