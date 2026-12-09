@@ -121,3 +121,9 @@
 .gr-mfg-kpi strong{display:block;color:#195bc0;font-size:28px;font-weight:800}
 .gr-mfg-kpi:hover{border-color:#1663c9;background:#f6faff}
 .gr-mfg .gr-mfg-detail-tabs[aria-label$="submenus"]{background:#fff;padding-left:10px;margin-top:10px}
+
+.gr-mfg-pr-form{margin:14px 0;padding:18px;background:#fff;border:1px solid #d5e2f5;border-radius:12px}
+.gr-mfg-pr-form h4{font-size:15px;color:#164a90;margin:0 0 12px}
+.gr-mfg-pr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}
+.gr-mfg-pr-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650;color:#34628f}
+.gr-mfg-pr-fields button{height:38px}

@@ -17,7 +17,7 @@ assert(shell.includes('userId:user.id,'));
 assert(shell.includes("else if(page==='manufacturing')await manufacturing(c)"));
 assert(shell.includes("userName:profile?.full_name||profile?.username||'Employee'"));
 assert(!shell.includes("userName:profile?.name||user?.email"));
-assert(html.includes('greenrich-manufacturing.js?v=20261209-source-menus-v1'));
+assert(html.includes('greenrich-manufacturing.js?v=20261209-source-menus-v2'));
 const cos=['grow-india','enviro-solutions'];
 const rows={
  gr_manufacturing_orders:[],

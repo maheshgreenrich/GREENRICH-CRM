@@ -38,7 +38,7 @@
   const acrossCompanies=isParent&&!S.selected;
   const all=S.products.filter(p=>S.ctx.companies.includes(p.company_id));
   const arr=acrossCompanies?all:all.filter(p=>p.company_id===company);
-  const label=p=>p.name+' · '+p.code+' ['+(p.stage||'FG')+']'+
+  const label=p=>p.name+' · '+p.code+' ['+(p.stage||'FG')+' · '+(p.uom||'nos')+']'+
     (S.ctx.companies.length>1?' · '+labelCo(p.company_id):'');
   const list=arr.map(p=>{
    const value=acrossCompanies?p.company_id+'|'+p.code:p.code;
@@ -170,7 +170,7 @@
   const list=byCompany(S.work);
   return '<div class="gr-mfg-toolbar"><div><h3>Work Orders</h3><p class="gr-mfg-muted">Linked production operations (existing records)</p></div></div>'+
    '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Reference</th><th>Operation</th><th>Product</th><th>Work Centre / Vendor</th><th>Quantity</th><th>Status</th></tr></thead><tbody>'+
-  (list.length?list.map(r=>{const p=r.payload||{};return '<tr><td>'+esc(p.work_order_no||p.work_order_ref||r.record_id)+'</td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||'—')+'</td><td>'+esc(p.quantity||p.qty||'—')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
+  (list.length?list.map(r=>{const p=r.payload||{};return '<tr><td>'+esc(p.work_order_no||p.work_order_ref||p.work_number||r.record_id)+'</td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—')+'</td><td>'+esc(p.quantity??p.planned_qty??p.qty??'—')+' '+esc(p.uom||'nos')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
    '<tr><td colspan="6" class="gr-mfg-empty">No Work Orders recorded. This section is ready for the next manufacturing workflow instructions.</td></tr>')+
    '</tbody></table></div>';
  }
@@ -199,9 +199,20 @@
  function purchaseView(){
   const v=S.sub.purchase;
   if(v==='po')return '<div data-mfg-production-tab="purchase_order">Loading live Purchase Orders…</div>';
-  if(v==='pr')return '<h3>Requisitions</h3>'+rowsHtml(['Reference','Material','Quantity','UOM','Status'],byCompany(S.requisitions).map(r=>{
-    const p=r.payload||{};return [esc(p.order_ref||r.record_id),esc(p.material_code||p.product_code||'—'),esc(p.quantity??'—'),esc(p.uom||'—'),pill(p.status||'Draft')];
-   }),'No purchase requisitions recorded.');
+  if(v==='pr'){
+   const raw=S.products.filter(x=>inScope(x.company_id)&&x.stage==='RM');
+   const form=S.ctx.can('purchase','create')?'<form data-mfg-pr-create class="gr-mfg-pr-form"><h4>New Requisition</h4><div class="gr-mfg-pr-fields">'+
+    '<label>Raw material <select name="item" required><option value="">Select material…</option>'+raw.map(p=>'<option value="'+esc(p.company_id+'|'+p.code)+'">'+esc(p.code+' · '+p.name+' ('+p.uom+')')+'</option>').join('')+'</select></label>'+
+    '<label>Quantity <input type="number" name="quantity" step="any" min="0.000001" required></label>'+
+    '<label>Required date <input type="date" name="needed_by"></label>'+
+    '<label>Source / SO reference <input name="source" placeholder="SO or MRP"></label>'+
+    '<label>Reason <input name="reason" placeholder="Material shortage"></label>'+
+    '<button class="gr-mfg-primary" type="submit">Create Requisition</button></div></form>':'';
+   return '<h3>Requisitions</h3>'+form+
+    rowsHtml(['Reference','Material','Quantity','UOM','Source','Needed by','Status'],byCompany(S.requisitions).map(r=>{
+     const p=r.payload||{};return [esc(p.order_ref||r.record_id),esc(p.material_code||p.product_code||'—'),esc(p.quantity??'—'),esc(p.uom||'—'),esc(p.source||'—'),esc(p.needed_by||'—'),pill(p.status||'Draft')];
+    }),'No purchase requisitions recorded.');
+  }
   return '<h3>Receipts (GRN)</h3>'+rowsHtml(['GRN','PO reference','Received','Lines','Status'],byCompany(S.docs).filter(d=>d.kind==='receipt').map(d=>{
    const p=d.payload||{};return [esc(d.number||'—'),esc(p.po_number||'—'),esc(d.created_at?new Date(d.created_at).toLocaleDateString('en-IN'):'—'),esc((p.lines||[]).length),pill(d.status)];
   }),'No GRN records. Open Purchase Orders to receive approved supplies.');
@@ -285,7 +296,7 @@
      const p=r.payload||{},code=String(p.sku||p.code||r.record_id).trim();
      if(!code)return;
      byKey.set(r.company_id+'|'+code.toLowerCase(),{
-       company_id:r.company_id,id:r.record_id,code,name:p.name||code,stage:p.material_type||'FG'
+       company_id:r.company_id,id:r.record_id,code,name:p.name||code,stage:p.material_type||'FG',uom:p.uom||'nos'
      });
    });
    S.materials.forEach(r=>{
@@ -293,7 +304,7 @@
      if(!code)return;
      const key=r.company_id+'|'+code.toLowerCase();
      if(!byKey.has(key))byKey.set(key,{
-       company_id:r.company_id,code,name:p.name||code,
+       company_id:r.company_id,id:r.record_id,code,name:p.name||code,uom:p.uom||'nos',
        stage:(p.material_type||p.type||'RM')==='RW'?'RM':(p.material_type||p.type||'RM')
      });
    });
@@ -311,7 +322,7 @@
   if(!product)throw Error('Selected Sales Order product not found in Inventory');
   if(S.draft.product_code!==product.code){S.draft.components=[];S.draft.workorders=[];S.draft.byproducts=[];S.draft.bom_revision=''}
   S.company=company;S.draft.source_sale_id=id;S.draft.source='SO '+saleRef(row);
-  S.draft.product_code=product.code;S.draft.product_name=product.name;S.draft.quantity=String(p.qty||1);draw();
+  S.draft.product_code=product.code;S.draft.product_name=product.name;S.draft.uom=product.uom||'nos';S.draft.quantity=String(p.qty||1);draw();
  }
  function readField(el){
   if(!S.draft)return;
@@ -335,7 +346,8 @@
     S.company=company;
     if(S.draft.source_sale_id){S.draft.source_sale_id='';S.draft.source=''}
      S.draft.product_code=code;
-    S.draft.product_name=S.products.find(x=>x.company_id===company&&x.code===code)?.name||code;
+    const product=S.products.find(x=>x.company_id===company&&x.code===code);
+     S.draft.product_name=product?.name||code;S.draft.uom=product?.uom||'nos';
     S.draft.bom_revision='';
     draw();
    }else if(field==='responsible_id'){
@@ -410,6 +422,25 @@
   S.draft.components=approved.map(r=>({code:r.payload.child_code,qty:r.payload.qty,uom:r.payload.uom||'nos',note:r.payload.notes||''}));
   S.problem='';draw();
  }
+ async function createPR(form){
+  if(S.busy)return;
+  if(!S.ctx.can('purchase','create'))throw Error('Purchase permission required');
+  const f=new FormData(form),raw=String(f.get('item')||''),sep=raw.indexOf('|'),
+   co=raw.slice(0,sep),code=raw.slice(sep+1),qty=Number(f.get('quantity'));
+  const item=S.products.find(x=>x.company_id===co&&x.code===code&&x.stage==='RM');
+  if(!item||!S.ctx.companies.includes(co))throw Error('Select an authorized raw material');
+  if(!Number.isFinite(qty)||qty<=0)throw Error('Enter positive quantity');
+  const id=crypto.randomUUID();
+  const number='PR-'+new Date().toISOString().replace(/[^0-9]/g,'').slice(0,14)+'-'+id.slice(0,4).toUpperCase();
+  const payload={id,order_ref:number,material_code:code,quantity:qty,uom:item.uom,
+   source:String(f.get('source')||'').trim(),needed_by:String(f.get('needed_by')||''),reason:String(f.get('reason')||'').trim(),status:'Draft',quotes:[]};
+  S.busy=true;
+  try{
+   const {error}=await S.ctx.db.from('gr_ops_records').insert({company_id:co,kind:'requisition',record_id:id,payload});
+   if(error)throw Error(error.message);
+   await load();S.section='purchase';S.sub.purchase='pr';draw();
+  }finally{S.busy=false}
+ }
  async function mount(host,ctx){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
@@ -425,6 +456,7 @@
    if(el.matches('[data-mfg-status]')){S.statusFilter=el.value;draw()}
    else if(el.matches('[data-mo-field],[data-mfg-line]'))readField(el);
   });
+  host.addEventListener('submit',e=>{if(e.target.matches('[data-mfg-pr-create]')){e.preventDefault();void createPR(e.target).catch(err=>notice(err.message,true))}});
   host.addEventListener('click',e=>{
    const b=e.target.closest('button,[data-mfg-open]');
    if(!b||b.disabled)return;

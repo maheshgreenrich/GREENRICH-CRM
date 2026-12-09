@@ -22,5 +22,5 @@ assert(sql.includes('old_value jsonb')&&sql.includes('new_value jsonb'),'Before/
 assert(shell.includes('window.GreenRichERPActivity?.install('),'Header Activities on all pages');
 assert(html.includes('greenrich-erp-activity.js?v=20261209-activity-v1'));
 assert(html.includes('greenrich-inventory.js?v=20261209-source-fields-v1'));
-assert(html.includes('greenrich-manufacturing.js?v=20261209-source-menus-v1'));
+assert(html.includes('greenrich-manufacturing.js?v=20261209-source-menus-v2'));
 console.log('PASS: Source menus, all UOMs, live ERP workflows, company-scoped audit trail.');
