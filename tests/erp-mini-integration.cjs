@@ -22,7 +22,7 @@ for(const dead of ['mountGreenrichErpTest','gr-erp-demo','gr_erp_test_templates'
  assert(!shell.includes(dead),'No prototype shell reference: '+dead);
 }
 assert(!html.includes('grErpTestHostStyle'),'No demo iframe styling');
-assert(html.includes('greenrich-one.js?v=20261209-purchase-sidebar-detail-v3'));
+assert(html.includes('greenrich-one.js?v=20261209-route-stability-v1'));
 assert(html.includes('greenrich-inventory.js?v=20261209-product-bom-uom-v4'));
 assert(html.includes('greenrich-manufacturing.js?v=20261209-purchase-sidebar-detail-v3'));
 assert(!inv.includes('data-inv-legacy')&&!inv.includes('data-inv-operations'),'No embedded Operations / Legacy buttons');
