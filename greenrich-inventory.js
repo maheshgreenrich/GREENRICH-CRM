@@ -10,7 +10,7 @@
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
- const S={root:null,ctx:null,tab:'catalog',scope:'',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false};
+ const S={root:null,ctx:null,tab:'catalog',scope:'',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false};
  const locName=id=>S.locations.find(x=>x.id===id)?.name||'—';
  const inScope=x=>S.scope==='all'||x.company_id===S.scope;
  const companyName=id=>S.ctx.companyName(id);
@@ -174,8 +174,24 @@
    catch(e){notify('Could not refresh inventory: '+e.message,true)}
   };
  }
+ const detailLocationKey=()=>`gr-one-inventory-view:${S.ctx?.userId||'anonymous'}:${S.scope}`;
+ function saveDetailLocation(){
+  if(!S.persistenceReady||!S.root?.isConnected)return;
+  try{sessionStorage.setItem(detailLocationKey(),JSON.stringify({focus:S.focus,detailTab:S.detailTab,tab:S.tab}))}catch{}
+ }
+ function restoreDetailLocation(){
+  let saved;try{saved=JSON.parse(sessionStorage.getItem(detailLocationKey())||'null')}catch{return}
+  if(!saved||typeof saved!=='object')return;
+  if(['catalog','activity'].includes(saved.tab))S.tab=saved.tab;
+  const x=saved.focus;
+  if(x&&S.items.some(i=>i.company_id===x.co&&i.id===x.id&&i.original===x.original&&inScope(i))){
+   S.focus={id:x.id,co:x.co,original:x.original};
+   S.detailTab=typeof saved.detailTab==='string'?saved.detailTab:'general';
+  }
+ }
  function draw(){
-  const box=S.root.querySelector('[data-inventory-content]');if(!box)return;
+  const box=S.root.querySelector('[data-inventory-content]');
+  saveDetailLocation();if(!box)return;
   if(S.creating){box.innerHTML=newInventoryForm();bind();return;}
   if(S.focus){box.innerHTML=detail(S.focus);bind();return;}
   if(S.tab==='bom')S.tab='catalog';
@@ -979,9 +995,9 @@
  async function mount(root,context){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.root=root;S.ctx=context;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';
+  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
-  try{await load();layout();draw();
+  try{await load();restoreDetailLocation();S.persistenceReady=true;layout();draw();
    // Do not poll or reconstruct Inventory while a user is viewing/editing a product.
    // Stock is reloaded by explicit user action or a manual browser refresh.
 
