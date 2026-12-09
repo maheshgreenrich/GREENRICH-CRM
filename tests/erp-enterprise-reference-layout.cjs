@@ -4,7 +4,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const html=read('secure.html'),css=read('greenrich-enterprise-reference.css');
 const sale=read('greenrich-sales-ops.js'),mfg=read('greenrich-manufacturing.js'),production=read('greenrich-production.js');
 for(const [path,src] of [['greenrich-sales-ops.js',sale],['greenrich-manufacturing.js',mfg],['greenrich-production.js',production]])new vm.Script(src,{filename:path});
-assert(html.includes('greenrich-enterprise-reference.css?v=20261209-screenshot-layout-v1'),'Live ERP must load new reference layout stylesheet');
+assert(html.includes('greenrich-enterprise-reference.css?v=20261209-screenshot-layout-v2'),'Live ERP must load new reference layout stylesheet');
 assert(html.includes('id="orders-status-report"'),'Live real KPI summary retained');
 assert(html.includes('id="gr-sales-status-tabs"'),'Sales order status tabs available');
 assert(html.includes('data-sales-density="compact"'),'Compact density available');
@@ -12,6 +12,8 @@ assert(html.includes('data-sales-density="comfortable"'),'Comfortable density av
 assert(html.indexOf('id="orders-status-report"')<html.indexOf('id="gr-sales-status-tabs"'),'KPI cards must precede order tabs');
 assert(html.indexOf('id="gr-sales-status-tabs"')<html.indexOf('class="gr-order-filters"'),'Tabs must precede order filters');
 assert(html.indexOf('class="gr-order-filters"')<html.indexOf('id="sales-table"'),'Filters must precede sales grid');
+assert(sale.includes('inspectSalesOrder(id,company)')&&sale.includes('gr-enterprise-order-dialog'),'Sales order rows open structured detail without modifying records');
+assert(css.includes('#app.app #sales.gr-enterprise-list-page.active')&&css.includes('#app.app #dispatch.active'),'Page visibility must only follow the active route');
 assert(sale.includes('data-sales-status=')&&sale.includes('const visibleSales=sales.filter(activeView[2])'),'Status tabs filter existing real orders');
 assert(sale.includes("root.classList.toggle('gr-enterprise-comfortable'"),'Density selector changes table layout');
 assert(mfg.includes('gr-enterprise-kpis')&&mfg.includes('+ Create Manufacturing Order'),'Manufacturing has KPI row and contextual creation');
