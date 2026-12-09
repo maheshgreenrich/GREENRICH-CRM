@@ -15,6 +15,6 @@ assert(js.includes('async function manufacturing(c){'),'Production manufacturing
 assert(js.includes('window.GreenRichManufacturing.mount(c,'),'Manufacturing must mount the live server module');
 assert(!js.match(/const modules=\[[^\]]*'operations'/),'Operations & Production hidden from sidebar');
 assert(js.includes("page==='manufacturing'")&&js.includes("'manufacturing','marketing'"),'Refresh must preserve Manufacturing URL hash');
-assert(/greenrich-one\.js\?v=20261209-purchase-sidebar-detail-v3/.test(html),'Current ERP script version must be included');
+assert(/greenrich-one\.js\?v=20261209-route-stability-v1/.test(html),'Current ERP script version must be included');
 assert(!js.includes("Manufacturing Order Created"),'Menu addition must not create manufacturing orders');
 console.log('PASS: Manufacturing sidebar link below Inventory; authorized route; workspace loaded; Inventory unchanged.');
