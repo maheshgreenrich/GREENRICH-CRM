@@ -26,5 +26,5 @@ assert.equal(validateProductCodeChange(item,'GRCOM25653',{
 assert.equal(validateProductCodeChange(item,'GRCOM25653',{items:[item],sales:null,dispatch:null}),'GRCOM25653');
 assert.ok(script.includes(".rpc('gr_inventory_rename_sku'"),'SKU renaming must use atomic database function');
 assert.ok(script.includes('await load();'),'New code should be refreshed after save');
-assert.match(html,/greenrich-inventory\.js\?v=20261209-live-inventory-v1/);
+assert.match(html,/greenrich-inventory\.js\?v=20261209-source-fields-v1/);
 console.log('PASS: SKU can change with linked documents; duplicate current codes rejected; atomic SKU save.');

@@ -113,3 +113,11 @@
 .gr-mfg-heading{justify-content:flex-start;}
 .gr-mfg-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
 @media(max-width:730px){.gr-mfg-grid{grid-template-columns:1fr}}
+
+/* Mini ERP v17 source hierarchy — Greenrich royal blue and white. */
+.gr-mfg-overview-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:20px 0}
+.gr-mfg-kpi{background:#fff;color:#16477e;text-align:left;padding:22px 18px;border:1px solid #d5e2f5;border-radius:12px;box-shadow:0 3px 14px rgba(21,87,163,.06)}
+.gr-mfg-kpi small{display:block;color:#6381a5;font-size:12px;font-weight:650;margin-bottom:10px}
+.gr-mfg-kpi strong{display:block;color:#195bc0;font-size:28px;font-weight:800}
+.gr-mfg-kpi:hover{border-color:#1663c9;background:#f6faff}
+.gr-mfg .gr-mfg-detail-tabs[aria-label$="submenus"]{background:#fff;padding-left:10px;margin-top:10px}

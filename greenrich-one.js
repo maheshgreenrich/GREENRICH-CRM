@@ -203,6 +203,7 @@ async function render(){
  // refreshes whether Dashboard is still open. Stop them on page changes.
  if(page!=='dashboard')window.GreenRichDashboardV2?.stop?.();
  $('#title').textContent=labels[page];const c=$('#content');
+ window.GreenRichERPActivity?.install({db,companies:window.GreenRichCompanies.allowed(),companyId:window.GreenRichCompanies.selected(user.id),userId:user.id,page});
  if(crmMap[page]&&crmCache&&crmCache.company===window.GreenRichCompanies?.selected(user?.id)){
   c.replaceChildren(crmCache.host);window.GreenRichCRM.switchPage(crmMap[page]);return;
  }
@@ -216,7 +217,7 @@ async function render(){
    if(!window.GreenRichInventory)throw Error('Inventory module not loaded. Refresh Greenrich ONE.');
    const manager=window.GreenRichCompanies;
    await window.GreenRichInventory.mount(c,{
-    db,companies:manager.allowed(),scope:manager.selected(user.id),
+    db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
     companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
     can:(module,action='view')=>roleName()==='Admin'||can(module,action)
    });
@@ -456,10 +457,10 @@ async function manufacturing(c){
  if(!window.GreenRichManufacturing)throw Error('Manufacturing module not loaded. Refresh Greenrich ONE.');
  const manager=window.GreenRichCompanies;
  await window.GreenRichManufacturing.mount(c,{
-  db,companies:manager.allowed(),scope:manager.selected(user.id),
+  db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
   companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
   userName:profile?.full_name||profile?.username||'Employee',
-  userId:user.id,
+  userId:user.id,role:roleName(),
   users:people.map(p=>({id:p.id,full_name:p.full_name,username:p.username,active:p.active,company_ids:p.company_ids})),
   can:(module,action='view')=>roleName()==='Admin'||can(module,action),
   openSalesOrders:()=>{page='orders';history.replaceState(null,'','#orders');navigation();void render()}

@@ -1,0 +1,21 @@
+#gr-global-activity{font:600 12px Inter,Arial,sans-serif;color:#1557a8;background:#eef5ff;border:1px solid #bdd4f6;border-radius:9px;padding:9px 13px;cursor:pointer;white-space:nowrap}
+#gr-global-activity:hover{background:#dceaff}
+#gr-activity-panel[hidden]{display:none!important}
+#gr-activity-panel{position:fixed;inset:0;z-index:99999;display:flex;justify-content:flex-end;font-family:Inter,Arial,sans-serif}
+.gr-activity-scrim{position:absolute;inset:0;background:rgba(16,41,78,.43)}
+.gr-activity-drawer{position:relative;background:#fff;width:min(490px,95vw);height:100vh;box-shadow:-10px 0 45px rgba(25,66,118,.2);display:flex;flex-direction:column;color:#173555}
+.gr-activity-header{display:flex;justify-content:space-between;gap:12px;padding:22px;border-bottom:1px solid #d8e6f8}
+.gr-activity-header h2{font-size:23px;margin:4px 0;color:#124f9c}.gr-activity-header small{font-size:10px;letter-spacing:.08em;color:#7092bb;font-weight:800}.gr-activity-header p{font-size:12px;color:#69809b;margin:5px 0}
+.gr-activity-header button{align-self:flex-start;border:1px solid #cddcef;border-radius:8px;background:#fff;color:#1954a2;font-size:22px;cursor:pointer;padding:2px 12px}
+.gr-activity-toolbar{padding:14px 20px;display:flex;gap:8px;border-bottom:1px solid #e6edf8}
+.gr-activity-toolbar select,.gr-activity-toolbar input{border:1px solid #c6d8ed;border-radius:7px;padding:10px;background:#fff;color:#173555;font:inherit;font-size:12px;min-width:0}
+.gr-activity-toolbar input{flex:1}.gr-activity-status{font-size:12px;color:#7890ad;padding:10px 20px;background:#f7faff}
+.gr-activity-feed{flex:1;overflow:auto;padding:8px 20px 20px}
+.gr-activity-entry{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #e4ecf7}
+.gr-activity-avatar{width:32px;height:32px;flex:none;border-radius:9px;background:#dceafd;color:#1457a9;display:grid;place-items:center;font-weight:800}
+.gr-activity-entry>div{flex:1;min-width:0}.gr-activity-line{display:flex;gap:10px;align-items:center;justify-content:space-between}.gr-activity-line strong{font-size:13px}.gr-activity-line time{color:#647e9c;font-size:11px;white-space:nowrap}
+.gr-activity-context{font-size:11px;color:#7190b3;margin:3px 0 5px}.gr-activity-change{font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.gr-activity-previous{color:#b34b44;text-decoration:line-through}
+.gr-activity-empty{font-size:13px;color:#6784a3;margin:20px 0;line-height:1.7}
+.gr-activity-more{margin:12px 20px 25px;padding:11px;border:1px solid #b6cdf0;border-radius:9px;color:#1558a7;background:#eef5ff;font-weight:750;cursor:pointer}
+@media(max-width:720px){#gr-global-activity{padding:7px;font-size:11px}.gr-activity-toolbar{flex-wrap:wrap}.gr-activity-toolbar input{min-width:200px}}

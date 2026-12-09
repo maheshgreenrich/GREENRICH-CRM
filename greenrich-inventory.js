@@ -6,6 +6,7 @@
 (()=>{
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=x=>Number(x||0).toLocaleString('en-IN',{maximumFractionDigits:6});
+ const units=['nos','set','pair','box','roll','sheet','kg','g','ton','mtr','ft','ltr'];
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
@@ -159,7 +160,7 @@
     showMetric(metrics.min,unit)+'. Please check and replenish stock.</div>':'');
  }
  function layout(){
-  const tabs=[['catalog','Product & Material Master'],['warehouses','Warehouse Stock'],['vendors','Vendor Stock'],['bom','Multi-level BOM'],['purchasing','Purchase Shortages'],['activity','Stock Movement Audit']];
+  const tabs=[['catalog','Products'],['bom','Bills of Materials'],['activity','Stock Moves']];
   S.root.innerHTML='<div class="gr-inventory"><header class="gr-inv-head"><div><small>GREENRICH ONE · INVENTORY</small><h2>Inventory & Material Control</h2><p>Saleable · Purchasable · Raw material · Intermediate · Semi-finished · Final goods</p></div>'+
    '<label>Company<select data-inv-company><option value="all"'+(S.scope==='all'?' selected':'')+'>All assigned companies</option>'+companyOptions()+'</select></label></header>'+
    '<p class="gr-inv-warning">Location stock is based on verified physical counts and transfers. Existing CRM saleable stock and production balances are shown separately until reconciled; locations are NOT auto-filled from aggregate stock.</p>'+
@@ -177,8 +178,7 @@
   const box=S.root.querySelector('[data-inventory-content]');if(!box)return;
   if(S.creating){box.innerHTML=newInventoryForm();bind();return;}
   if(S.focus){box.innerHTML=detail(S.focus);bind();return;}
-  box.innerHTML=S.tab==='catalog'?catalog():S.tab==='warehouses'?warehouse():S.tab==='vendors'?vendorStock():
-   S.tab==='bom'?bom():S.tab==='purchasing'?purchase():audit();
+  box.innerHTML=S.tab==='catalog'?catalog():S.tab==='bom'?bom():warehouse()+'<h3>Stock Moves</h3>'+audit();
   bind();
  }
  const kindCount=k=>S.items.filter(i=>inScope(i)&&i.stage===k).length;
@@ -236,7 +236,7 @@
   '<div data-inv-create-stock-area class="gr-inv-new-opening">'+
   input('opening_stock','Opening Stock Quantity','0','number')+
   '<p class="gr-inv-new-stock-hint">Enter confirmed opening On Hand. Sales Orders never change this number. RM, IM and SFG opening balances require a separate approved warehouse / production stock count.</p></div></div><div>'+
-  input('price','Sales Price (₹)','0.00','number')+input('tax','Sales Taxes (%)','0','number')+
+  input('price','Sales Price (₹)','0.00','number')+input('tax','Sales Taxes (%)','0','number')+input('hsn','HSN Code','e.g. 39259090')+
   input('cost','Cost (₹)','0.00','number')+input('purchase_tax','Purchase Taxes (%)','0','number')+
   input('category','Category','e.g. Composting')+
   input('barcode','Barcode','Scan or enter barcode')+input('tags','Tags','Separate by comma')+'</div></div>'+
@@ -251,9 +251,9 @@
   '<p class="gr-inv-create-note">Purchase Orders require an approved vendor in Vendor Master.</p></section>'+
   '<section data-inv-create-pane="inventory" hidden><div class="gr-inv-new-cols"><div><h4>Logistics</h4>'+
   '<label class="gr-inv-new-field"><b>Company *</b><select name="company_id" required>'+companies+'</select></label>'+
-  select('uom','Unit of Measure',[['nos','nos'],['kg','kg'],['g','g'],['ltr','litres'],['m','metres'],['set','set']],'nos')+
+  select('uom','Unit of Measure',[...units.map(u=>[u,u]),['__custom__','+ Add new unit…']],'nos')+input('custom_uom','Custom unit (only when adding a new unit)','e.g. bag')+
   select('source_type','Manufacturing Source',[['Make','Own Factory'],['Buy','Purchase from Vendor'],['Subcontract','Vendor Job Work']],'Make')+
-  input('responsible','Responsible','Employee')+input('weight','Weight (kg)','0','number')+
+  input('responsible','Responsible','Employee')+input('min_stock','Minimum Quantity','0','number')+input('reorder_qty','Reorder Quantity','0','number')+select('bom_type','BoM Type',[['mfg','Manufacture'],['kit','Kit'],['sub','Subcontracting']],'mfg')+select('incoming_qc','Incoming Inspection',[['No','No'],['Yes','Yes']],'No')+input('operation','Operation','Welding / cutting / assembly')+input('weight','Weight (kg)','0','number')+
   input('volume','Volume (m³)','0','number')+input('delivery_time','Delivery Time (Days)','0','number')+
   '</div><div><h4>Counterpart Locations</h4>'+input('production_location','Production','Production location')+
   input('inventory_adjustment_location','Inventory Adjustment','Adjustment location')+'</div></div>'+
@@ -271,7 +271,7 @@
   const materialText=String(input.material_text||'').trim();
   if(materialText.length>80)throw Error('Material text must be at most 80 characters');
   const materialFullText=stage+materialText.toUpperCase();
-  const uom=String(input.uom||'').trim();
+  const uom=String(input.uom==='__custom__'?input.custom_uom:input.uom||'').trim().toLowerCase();
   const reference='';
   const category=String(input.category||'').trim();
   const saleable=!!input.saleable,purchasable=!!input.purchasable;
@@ -280,13 +280,13 @@
   if(!name||name.length>180)throw Error('Enter a product name (maximum 180 characters)');
   if(!/^[A-Z0-9][A-Z0-9._\/-]{0,63}$/.test(code))throw Error('Enter a valid product code (1–64 characters, no spaces)');
   if(!stages.includes(stage))throw Error('Choose a valid inventory level');
-  if(!['nos','kg','g','ltr','m','set'].includes(uom))throw Error('Choose a valid unit of measure');
+  if(!units.includes(uom)&&!/^[a-z][a-z0-9_-]{0,19}$/.test(uom))throw Error('Choose or enter a valid unit of measure');
   if(!['Make','Buy','Subcontract'].includes(source_type))throw Error('Choose a valid manufacturing source');
   if(reference.length>100||category.length>120)throw Error('Reference or category is too long');
   if((existing||[]).some(x=>x.company_id===co&&String(x.code||'').trim().toUpperCase()===code))
    throw Error('Product code '+code+' already exists in the selected company');
   const extra={};
-  for(const name of ['cost','purchase_tax','purchase_price','min_purchase_qty','lead_time','weight','volume','delivery_time']){
+  for(const name of ['cost','purchase_tax','purchase_price','min_purchase_qty','lead_time','min_stock','reorder_qty','weight','volume','delivery_time']){
    const raw=input[name];
    if(raw===undefined||raw===null||raw===''){extra[name]=null;continue;}
    if(!Number.isFinite(Number(raw))||Number(raw)<0)throw Error(name+' must be non-negative');
@@ -299,7 +299,7 @@
    throw Error('Opening stock must be a non-negative number with up to 6 decimal places');
   if(opening>0&&!(stage==='FG'&&saleable))
    throw Error('For raw materials, intermediates or semi-finished goods, save with 0 opening stock and record an approved warehouse or production opening count afterwards.');
-  const settings={product_type:String(input.product_type||'Goods'),invoicing_policy:String(input.invoicing_policy||'Ordered quantities'),
+  const settings={product_type:String(input.product_type||'Goods'),invoicing_policy:String(input.invoicing_policy||'Ordered quantities'),hsn:String(input.hsn||'').trim(),bom_type:String(input.bom_type||'mfg'),incoming_qc:input.incoming_qc==='Yes',operation:String(input.operation||'').trim(),
    track_inventory:tracks,
    barcode:String(input.barcode||'').trim(),tags:String(input.tags||'').split(',').map(x=>x.trim()).filter(Boolean),
    optional_products:String(input.optional_products||'').split(',').map(x=>x.trim()).filter(Boolean),
@@ -436,6 +436,7 @@
   const editable=S.ctx.can('stock','edit');
   const inlineFields={
     'product type':{key:'product_type',options:['Goods','Service','Combo']},
+    'product name':{key:'name'},'unit of measure':{key:'uom',options:units},'hsn code':{key:'hsn'},'gst %':{key:'tax',kind:'number'},'minimum qty':{key:'min_stock',kind:'number'},'reorder qty':{key:'reorder_qty',kind:'number'},'incoming inspection':{key:'incoming_qc',options:['Yes','No']},'bom type':{key:'bom_type',options:['mfg','kit','sub']},'operation':{key:'operation'},
     'invoicing policy':{key:'invoicing_policy',options:['Delivered quantities','Ordered quantities']},
     'track inventory':{key:'track_inventory',options:['Yes','No']},
     'quantity on hand':{key:'stock',kind:'number',crmOnly:true},
@@ -473,6 +474,8 @@
     if(key==='tax')raw=m.sales_tax??m.tax_rate??m.tax;
     if(key==='cost')raw=m.cost??m.cost_price;
     if(key==='track_inventory')raw=m.track_inventory===false?'No':'Yes';
+     if(key==='uom')raw=item.unit;
+     if(key==='incoming_qc')raw=m.incoming_qc?'Yes':'No';
     if(key==='lead_time')raw=m.lead_time??m.delivery_time;
     if(Array.isArray(raw))raw=raw.join(', ');
     if(raw===null||raw===undefined)raw=(spec.options&&spec.options.includes(display))?display:'';
@@ -484,7 +487,7 @@
     else control='<input'+attrs+' type="'+(spec.kind==='number'?'number':'text')+'"'+(spec.kind==='number'?' step="any" min="0"':'')+' value="'+esc(raw)+'" placeholder="Click to edit">';
     return '<label class="gr-inv-field gr-inv-inline-field"><b>'+esc(label)+'</b><span class="gr-inv-inline-control">'+control+'</span></label>';
   };
-  const toolbar='<div class="gr-inv-detail-toolbar"><button type="button" data-inv-back>‹ Products</button><span>'+esc(item.code)+'</span><div class="gr-inv-detail-tools"><button type="button" data-inv-detail-action="warehouses">▥ Warehouses</button><button type="button" data-inv-detail-action="bom">⚗ Bill of Materials <b>'+edges.length+'</b></button><button type="button" data-inv-detail-action="activity">▥ Movements <b>'+recent.length+'</b></button></div></div>';
+  const toolbar='<div class="gr-inv-detail-toolbar"><button type="button" data-inv-back>‹ Products</button><span>'+esc(item.code)+'</span><div class="gr-inv-detail-tools"><button type="button" data-inv-detail-action="activity">⇄ Stock Moves</button><button type="button" data-inv-detail-action="bom">⚗ Bill of Materials <b>'+edges.length+'</b></button><button type="button" data-inv-product-audit>◷ Activities</button></div></div>';
   const intro='<div class="gr-inv-product-hero"><div class="gr-inv-hero-main"><h2>☆ '+esc(item.name)+'</h2>'+renderProductIdentifiers(item,editable)+
    '<div class="gr-inv-flags"><label class="gr-inv-flag"><input type="checkbox" data-inv-flag="saleable" '+(item.saleable?'checked':'')+' '+(!editable?'disabled':'')+'><span>Sales</span></label>'+
    '<label class="gr-inv-flag"><input type="checkbox" data-inv-flag="purchasable" '+(item.purchasable?'checked':'')+' '+(!editable?'disabled':'')+'><span>Purchase</span></label></div>'+
@@ -492,10 +495,10 @@
    '<div class="gr-inv-hero-photo">'+(editable?'<button type="button" class="gr-inv-photo-target" data-inv-photo-trigger title="Click to upload or replace product image" aria-label="Click to upload product image">':'<div class="gr-inv-photo-target">')+(image?'<img alt="'+esc(item.name)+'" src="'+esc(image)+'" onerror="this.hidden=true">':'<div class="gr-inv-product-placeholder">+ Add image</div>')+(editable?'<span class="gr-inv-photo-hint">✎ Change image</span></button><input type="file" data-inv-photo accept="image/png,image/jpeg,image/webp" style="display:none" aria-label="Upload product image">':'</div>')+'</div></div>';
   const tabs=[['general','General Information'],...(item.saleable?[['sales','Sales']]:[]),...(item.purchasable?[['purchase','Purchase']]:[]),['inventory','Inventory']];
   let body='';
-  if(t==='general')body='<div class="gr-inv-detail-columns gr-inv-odoo-general"><section>'+
+  if(t==='general')body='<div class="gr-inv-detail-columns gr-inv-odoo-general"><section>'+field('Product Name',item.name)+field('Unit of Measure',item.unit)+
    field('Product Type',m.product_type||'Goods')+field('Invoicing Policy',m.invoicing_policy||'Delivered quantities')+field('Track Inventory',m.track_inventory===false?'No':'Yes')+(m.track_inventory===false?'':field('Quantity On Hand',item.aggregate===null||item.aggregate===undefined?'Not recorded':fmt(item.aggregate)+' '+item.unit))+
    '</section><section>'+field('Sales Price',m.price??m.selling_price??m.sales_price??'Not set')+field('Sales Taxes',m.sales_tax??m.tax_rate??m.tax??'Not configured')+field('Cost',m.cost??m.cost_price??'Not recorded')+field('Purchase Taxes',m.purchase_tax||'Not configured')+
-   field('Category',m.category||m.category_name)+field('Barcode',m.barcode)+field('Tags',Array.isArray(m.tags)?m.tags.join(', '):m.tags)+
+   field('Category',m.category||m.category_name)+field('HSN code',m.hsn)+field('GST %',m.tax??m.gst??0)+field('Barcode',m.barcode)+field('Tags',Array.isArray(m.tags)?m.tags.join(', '):m.tags)+
    '</section></div><section class="gr-inv-notes"><h4>Internal notes</h4>'+field('Internal notes',m.notes||m.description||'')+'</section>';
   if(t==='sales')body='<div class="gr-inv-detail-columns"><section><h4>Sales settings</h4>'+
     field('Can be sold',item.saleable?'Yes':'No')+field('Sales price',m.price??m.selling_price??m.sales_price??'Not set')+
@@ -512,8 +515,8 @@
     field('Responsible',m.responsible||'Not assigned')+field('Weight',m.weight?m.weight+' kg':'Not recorded')+
     field('Volume',m.volume?m.volume+' m³':'Not recorded')+field('Delivery time',m.delivery_time?m.delivery_time+' days':'Not recorded')+
     field('Aggregate on hand',item.aggregate===null||item.aggregate===undefined?'Not recorded':fmt(item.aggregate)+' '+item.unit)+
-    field('Verified in locations',fmt(getLocBalance(item))+' '+item.unit)+'</section>'+
-    '<section><h4>Warehouse balances</h4>'+
+    field('Verified in locations',fmt(getLocBalance(item))+' '+item.unit)+field('Minimum qty',m.min_stock??m.reorder_level??0)+field('Reorder qty',m.reorder_qty??0)+field('Incoming inspection',m.incoming_qc?'Yes':'No')+'</section>'+
+    '<section><h4>Warehouse balances</h4>'+field('BoM Type',m.bom_type||'mfg')+field('Operation',m.operation||m.op||'')+
     table(['Location','Verified stock'],amounts.map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+fmt(S.balances.find(b=>b.company_id===item.company_id&&b.location_id===l.id&&b.item_id===item.id&&b.item_kind===(item.stockKind||item.stage))?.quantity||0)+' '+esc(item.unit)+'</td></tr>'))+
     '</section></div><div class="gr-inv-detail-columns"><section><h4>Bill of materials</h4>'+
     table(['Component','Quantity','Revision'],edges.map(b=>'<tr><td>'+esc(b.payload.child_code)+'</td><td>'+esc(b.payload.qty)+' '+esc(b.payload.uom)+'</td><td>'+esc(b.payload.revision)+'</td></tr>'))+
@@ -725,7 +728,8 @@
     el.onchange=()=>void saveInlineField(el).catch(err=>{notify(err.message,true);el.disabled=false});
   });
   S.root.querySelectorAll('[data-inv-detail-tab]').forEach(b=>b.onclick=()=>{const item=currentItem();if((b.dataset.invDetailTab==='sales'&&!item?.saleable)||(b.dataset.invDetailTab==='purchase'&&!item?.purchasable))return;S.detailTab=b.dataset.invDetailTab;draw()});
-  S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{const dest=b.dataset.invDetailAction;if(dest==='warehouses'){S.detailTab='inventory';draw()}else{S.focus=null;S.tab=dest;layout();draw()}});
+  S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{S.focus=null;S.tab=b.dataset.invDetailAction;layout();draw()});
+   S.root.querySelector('[data-inv-product-audit]')?.addEventListener('click',()=>{const item=currentItem();if(item)window.GreenRichERPActivity?.open({companyId:item.company_id,entityTable:item.original==='crm'?'gr_crm_records':'gr_ops_records',recordType:item.original==='crm'?'products':'material',entityId:item.id});});
   S.root.querySelector('[data-inv-back]')?.addEventListener('click',()=>{S.focus=null;draw()});
 
   const f=S.root.querySelector('[data-inv-form]');if(f)f.onsubmit=event=>void post(event).catch(e=>notify(e.message,true));
@@ -791,7 +795,7 @@
   const item=currentItem();
   if(!item||!el.isConnected)return;
   const key=el.dataset.invEdit;
-  const allowed=['product_type','invoicing_policy','track_inventory','stock','price','tax','cost','purchase_tax','category','reference','barcode','tags','optional_products','sales_description','preferred_vendor','lead_time','purchase_price','bill_control','purchase_description','responsible','weight','volume','delivery_time','notes'];
+  const allowed=['name','uom','hsn','min_stock','reorder_qty','incoming_qc','bom_type','operation','product_type','invoicing_policy','track_inventory','stock','price','tax','cost','purchase_tax','category','reference','barcode','tags','optional_products','sales_description','preferred_vendor','lead_time','purchase_price','bill_control','purchase_description','responsible','weight','volume','delivery_time','notes'];
   if(!allowed.includes(key))throw Error('This field cannot be edited');
   if(key==='stock'&&item.original!=='crm')throw Error('Use verified warehouse movements for manufactured material stock');
   if(el.value===el.dataset.initial)return;
@@ -804,6 +808,14 @@
     }
   }
   if(key==='track_inventory')value=value==='Yes';
+   if(key==='incoming_qc')value=value==='Yes';
+   if(key==='name'&&!value)throw Error('Product name cannot be empty');
+   if(key==='uom'){
+    if(!units.includes(value)&&!['m','sets'].includes(value))throw Error('Choose a supported unit');
+    const hasStock=Number(item.aggregate||0)!==0||Number(getLocBalance(item))!==0;
+    const openPO=S.pos.some(p=>p.company_id===item.company_id&&!['received','closed','cancelled'].includes(String(p.status).toLowerCase())&&p.payload?.lines?.some(l=>matchesMetricItem(item,l)));
+    if(hasStock||openPO)throw Error('Unit is locked while stock or open purchase orders exist. Reconcile quantities before converting.');
+   }
   if(key==='tags')value=value.split(',').map(x=>x.trim()).filter(Boolean);
   if(key==='optional_products'&&Array.isArray(item.material?.optional_products))
     value=value.split(',').map(x=>x.trim()).filter(Boolean);
@@ -828,6 +840,7 @@
    if(error)throw Error(error.message);
    if(!data?.length)throw Error('Update was not authorised or no matching record was found');
    item.material=payload;
+   item.name=payload.name||item.name;item.unit=payload.uom||item.unit;
    item.code=item.original==='crm'?(payload.sku||payload.code||item.code):(payload.code||item.code);
    if(item.original==='crm'&&Object.prototype.hasOwnProperty.call(changes,'stock'))item.aggregate=payload.stock;
    item.saleable=typeof payload.saleable==='boolean'?payload.saleable:item.saleable;
