@@ -14,10 +14,10 @@ assert(!src.includes('data-mfg-compose'));
 assert(src.includes("p.material_type||p.type||'RM'"));
 assert(css.includes('.gr-mfg-detail-grid{display:block!important'));
 assert(shell.includes('userId:user.id,'));
-assert(shell.includes("else if(page==='manufacturing')await manufacturing(c)"));
+assert(shell.includes("else if(page==='manufacturing'||page==='purchase')await manufacturing(c)"));
 assert(shell.includes("userName:profile?.full_name||profile?.username||'Employee'"));
 assert(!shell.includes("userName:profile?.name||user?.email"));
-assert(html.includes('greenrich-manufacturing.js?v=20261209-record-wo-v4'));
+assert(html.includes('greenrich-manufacturing.js?v=20261209-purchase-sidebar-detail-v3'));
 const cos=['grow-india','enviro-solutions'];
 const rows={
  gr_manufacturing_orders:[],
@@ -50,7 +50,7 @@ const ctx={db,companies:cos,scope:'all',userName:'Employee 0',userId:'employee0'
  await app.mount(host,ctx);
  assert(host.innerHTML.includes('Manufacturing Orders'));
  const btn=(name)=>({disabled:false,dataset:{},hasAttribute:a=>a===name});
- const click=b=>listeners.click({target:{closest:selector=>selector==='button,[data-mfg-open]'?b:null}});
+ const click=b=>listeners.click({target:{closest:selector=>selector==='button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open]'?b:null}});
  click(btn('data-mfg-new'));
  let form=host.innerHTML;
  assert(form.includes('data-mo-field="responsible_id"'));
