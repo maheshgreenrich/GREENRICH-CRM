@@ -489,11 +489,14 @@ async function manufacturing(c){
 }
 async function placeholder(c){c.innerHTML='<div class="panel"><h2>'+labels[page]+'</h2><div class="notice">This ERP module is not yet connected to a secured server-side database. Sales & CRM features are available in this same workspace. Connected CRM records are shared across authorized browsers and devices.</div><p>Other connected CRM features are available from the GreenRich ONE sidebar.</p></div>'}
 $('#setupForm').onsubmit=e=>{e.preventDefault();localStorage.setItem('gr-supabase-url',$('#url').value.trim());localStorage.setItem('gr-supabase-key',$('#key').value.trim());start()};$('#loginForm').onsubmit=async e=>{e.preventDefault();let r=await db.auth.signInWithPassword({email:$('#email').value,password:$('#password').value});if(r.error)toast(r.error.message);else await enter()};$('#reconnect').onclick=()=>{window.GreenRichDashboardV2?.stop?.();localStorage.removeItem('gr-supabase-url');localStorage.removeItem('gr-supabase-key');show('setup')};$('#logout').onclick=async()=>{window.GreenRichFieldGPS?.stop();window.GreenRichDashboardV2?.stop?.();window.GreenRichFollowupAlarm?.stop();document.querySelector('#grFieldTracker')?.remove();await db.auth.signOut();show('login')};document.addEventListener('click',e=>{const link=e.target.closest('a[href="roles.html"]');if(link){e.preventDefault();page='settings';history.replaceState(null,'','#settings-roles');settingsInitialTab='roles';navigation();void render()}});
+// Background tasks must never move the user to another module. Browser navigation
+// and direct sidebar clicks remain available independently of this module API.
+const isUserNavigation=()=>typeof navigator==='undefined'||!navigator.userActivation||navigator.userActivation.isActive;
 window.GreenRichShell={
- openPage:target=>{if(!canOpenPage(target)||page===target)return;page=target;history.replaceState(null,'','#'+target);navigation();void render()},
+ openPage:target=>{if(!isUserNavigation()||!canOpenPage(target)||page===target)return;page=target;history.replaceState(null,'','#'+target);navigation();void render()},
  setPageWithoutRemount:target=>{
-  // Ignore delayed CRM callbacks if the user has already navigated to another module.
-  if(!crmMap[page]||!crmCache?.host?.isConnected||!crmMap[target]||!canOpenPage(target))return;
+  // Ignore delayed CRM callbacks and any non-interactive page-switch attempt.
+  if(!isUserNavigation()||!crmMap[page]||!crmCache?.host?.isConnected||!crmMap[target]||!canOpenPage(target))return;
   page=target;history.replaceState(null,'','#'+target);navigation();$('#title').textContent=labels[target];
  }
 };
