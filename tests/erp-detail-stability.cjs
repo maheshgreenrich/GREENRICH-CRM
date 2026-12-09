@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const read=name=>fs.readFileSync(name,'utf8');
+const mfg=read('greenrich-manufacturing.js'),inv=read('greenrich-inventory.js'),prod=read('greenrich-production.js'),crm=read('greenrich-crm-inline.js'),html=read('secure.html');
+for(const [name,src] of [['manufacturing',mfg],['inventory',inv],['production',prod],['CRM',crm]])new vm.Script(src,{filename:name});
+const mfgMount=mfg.slice(mfg.indexOf('async function mount(host,ctx){'));
+const invMount=inv.slice(inv.indexOf('async function mount(root,context){'));
+assert(!mfgMount.includes('window.setInterval('),'Manufacturing must not automatically redraw an open order');
+assert(!invMount.includes('window.setInterval('),'Inventory must not automatically redraw an open product');
+assert(mfg.includes('restoreDetailLocation();S.persistenceReady=true;draw()'),'MO, WO, requisition and GRN views must restore after reload');
+assert(inv.includes('restoreDetailLocation();S.persistenceReady=true;layout();draw()'),'Inventory product must restore after reload');
+assert(prod.includes('view=restoreRecordView();dirty=false'),'Purchase Order detail must restore after reload');
+assert(prod.includes("case 'back':if(leave()){persistRecordView();draw()}"),'Back must clear the persisted record view');
+assert(crm.includes("if(root?.isConnected&&page==='dashboard')render()"),'Cloud sync must not rebuild CRM detail screens');
+assert(html.includes('greenrich-production.js?'),'Production script must be registered');
+console.log('PASS: no periodic ERP redraw; record details survive reload; CRM sync does not close detail screens');
