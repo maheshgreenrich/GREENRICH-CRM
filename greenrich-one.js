@@ -222,7 +222,7 @@ async function render(){
     can:(module,action='view')=>roleName()==='Admin'||can(module,action)
    });
   }
-  else if(page==='manufacturing')await manufacturing(c)
+  else if(page==='manufacturing'||page==='purchase')await manufacturing(c)
   else if(page==='accounts')await window.GreenRichAccounts.mount(c,{db,companyId:window.GreenRichCompanies.selected(user.id)})
   else if(page==='quotations'){
    if(!window.GreenRichQuotations)throw Error('Quotation module not loaded. Refresh the page.');
@@ -457,6 +457,8 @@ async function manufacturing(c){
  if(!window.GreenRichManufacturing)throw Error('Manufacturing module not loaded. Refresh Greenrich ONE.');
  const manager=window.GreenRichCompanies;
  await window.GreenRichManufacturing.mount(c,{
+  workspace:page==='purchase'?'purchase':'manufacturing',
+  openPurchase:()=>{page='purchase';history.replaceState(null,'','#purchase');navigation();void render()},
   db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
   companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
   userName:profile?.full_name||profile?.username||'Employee',
