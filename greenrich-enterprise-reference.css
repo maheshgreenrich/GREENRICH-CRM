@@ -195,6 +195,44 @@
  border-radius:8px}
 #app.app :is(.gr-mfg-document,.gr-mfg-work-detail,.gr-inv-detail-panel,.gr-inv-product-hero,.gr-prod-po-template){
  border-radius:12px!important;border:1px solid #e2e8f0!important;box-shadow:none!important;background:#fff!important}
+
+/* Read-only Sales Order inspection, always backed by existing order lines. */
+#app.app #sales .gr-orders-table tbody tr[data-sales-inspect]{cursor:pointer}
+#app.app #sales .gr-orders-table tbody tr[data-sales-inspect]:focus-visible{outline:2px solid #194bdf!important;outline-offset:-2px}
+#app.app .gr-enterprise-order-dialog{
+ width:min(870px,94vw);max-height:min(840px,90vh);padding:0;border:1px solid #dce4ef;
+ border-radius:15px;box-shadow:0 22px 70px rgba(17,32,59,.22);background:#fff;color:#182338;
+}
+#app.app .gr-enterprise-order-dialog::backdrop{background:rgba(16,30,52,.42)}
+#app.app .gr-enterprise-order-detail{padding:0;max-height:90vh;overflow:auto}
+#app.app .gr-enterprise-order-detail>header{
+ position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
+ gap:15px;padding:23px 25px 18px;background:#fff;border-bottom:1px solid #e2e8f0
+}
+#app.app .gr-enterprise-order-detail header small{color:#194bdf;font-size:10.5px;letter-spacing:.08em;font-weight:750}
+#app.app .gr-enterprise-order-detail h2{font-size:23px;letter-spacing:-.03em;color:#162640;margin:5px 0}
+#app.app .gr-enterprise-order-detail p{color:#64748b;font-size:12px;margin:0}
+#app.app .gr-enterprise-order-detail header button{border:1px solid #e2e8f0;background:white;color:#64748b;border-radius:8px;padding:8px 11px;cursor:pointer}
+#app.app .gr-enterprise-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;padding:20px 25px}
+#app.app .gr-enterprise-detail-grid>div{border:1px solid #e4eaf2;background:#fafbfe;padding:12px;border-radius:8px;min-width:0}
+#app.app .gr-enterprise-detail-grid small{display:block;color:#718095;font-size:11px;margin-bottom:7px}
+#app.app .gr-enterprise-detail-grid strong{display:block;overflow-wrap:anywhere;color:#182338;font-size:13px}
+#app.app .gr-enterprise-order-detail h3{padding:0 25px;margin:6px 0 13px;font-size:15px;color:#1c2d44}
+#app.app .gr-enterprise-detail-table{overflow-x:auto;margin:0 25px;border:1px solid #e2e8f0;border-radius:9px}
+#app.app .gr-enterprise-detail-table table{width:100%;border-collapse:collapse;min-width:520px;font-size:12px;font-variant-numeric:tabular-nums}
+#app.app .gr-enterprise-detail-table th{text-align:left;background:#f8fafc;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#64748b;padding:12px}
+#app.app .gr-enterprise-detail-table td{border-top:1px solid #e9edf3;padding:12px;color:#182338}
+#app.app .gr-enterprise-detail-table td:not(:first-child),#app.app .gr-enterprise-detail-table th:not(:first-child){text-align:right}
+#app.app .gr-enterprise-detail-table td small{display:block;color:#8a95a5;margin-top:3px}
+#app.app .gr-enterprise-detail-totals{margin:18px 25px 24px auto;width:min(310px,calc(100% - 50px));display:grid;gap:9px}
+#app.app .gr-enterprise-detail-totals div{display:flex;justify-content:space-between;gap:15px;font-size:12.5px;color:#64748b}
+#app.app .gr-enterprise-detail-totals strong{color:#182338;font-variant-numeric:tabular-nums}
+#app.app .gr-enterprise-detail-totals .total{padding-top:12px;border-top:1px solid #dbe4f0;font-weight:700;font-size:14px;color:#182338}
+#app.app .gr-enterprise-order-detail footer{padding:14px 25px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end}
+@media(max-width:760px){#app.app .gr-enterprise-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}
+ #app.app .gr-enterprise-order-detail>header{padding:17px}
+ #app.app .gr-enterprise-detail-table{margin:0 14px}
+}
 @media(max-width:1190px){
  #app.app #orders-status-report{grid-template-columns:repeat(3,minmax(0,1fr))}
  #app.app #dispatch #dispatch-metrics,#app.app .gr-enterprise-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
