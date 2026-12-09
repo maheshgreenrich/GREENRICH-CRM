@@ -76,6 +76,7 @@ jobs:
           node tests/manufacturing-menu.cjs
           node tests/manufacturing-workspace.cjs
           node tests/manufacturing-fullwidth-products-users.cjs
+          node tests/erp-mini-integration.cjs
           node --check greenrich-manufacturing.js
       - name: Validate interactive dashboard assets
         run: |
