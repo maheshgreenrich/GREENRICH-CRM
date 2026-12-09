@@ -1140,7 +1140,7 @@ window.GreenRichCRM={
     if(companyId===activeCompany)data=attachSharedCustomers(store);
     // Background cloud sync updates in-memory data only. Never rebuild an open
     // customer/lead/order form or detail view; user navigation controls redraws.
-    if(root?.isConnected&&page==='dashboard')render();
+    // No background UI redraw in any CRM module. Manual actions can render explicitly.
    },
    onNotice:message=>toast(message)
   });
