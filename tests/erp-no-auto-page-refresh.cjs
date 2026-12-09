@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8');
+const files=['greenrich-dashboard.js','greenrich-dashboard-v2.js','greenrich-crm-inline.js','greenrich-operations.js','greenrich-sheet-manager.js','greenrich-inventory.js','greenrich-manufacturing.js'];
+const src=Object.fromEntries(files.map(path=>[path,read(path)]));
+for(const [file,js] of Object.entries(src))new vm.Script(js,{filename:file});
+assert(!src['greenrich-dashboard.js'].includes('interval=setInterval(()=>{if(isActive())void refresh()}'),'Legacy dashboard must not refresh on interval');
+assert(!src['greenrich-dashboard-v2.js'].includes('timer=setInterval(()=>{if(isActive()'),'Dashboard must not poll');
+assert(!src['greenrich-dashboard-v2.js'].includes("client.channel('gr2-bi-"),'Dashboard data events must not redraw');
+assert(!src['greenrich-dashboard-v2.js'].includes("document.addEventListener('visibilitychange'"),'Returning to the tab must not force UI redraw');
+assert(!src['greenrich-crm-inline.js'].includes("if(root?.isConnected&&page==='dashboard')render()"),'CRM cloud updates must not refresh visible page');
+assert(src['greenrich-operations.js'].includes('const reloadSoon=()=>{};'),'Realtime Operations must not redraw screen');
+assert(!src['greenrich-sheet-manager.js'].includes('st.refreshTimer=setInterval('),'Google Sheet settings must not redraw every two minutes');
+assert(!src['greenrich-inventory.js'].includes('S.refreshTimer=window.setInterval('),'Inventory must not redraw on interval');
+assert(!src['greenrich-manufacturing.js'].includes('S.refreshTimer=window.setInterval('),'Purchase and Manufacturing must not redraw on interval');
+const html=read('secure.html');
+for(const file of files.slice(0,5))assert(new RegExp(file.replaceAll('.','\\.')+'\\?[^"\\s]*no-auto-page-refresh=20261209-v1').test(html),'Cache-bust missing for '+file);
+console.log('PASS: manual-only UI refresh across ERP, CRM, Dashboard, Operations and integration settings.');
