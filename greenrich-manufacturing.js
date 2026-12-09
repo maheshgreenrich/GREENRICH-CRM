@@ -533,11 +533,9 @@
    if(b.hasAttribute('data-mfg-bom-components')){addBOM();return}
   });
   await load();
-  if(typeof window.setInterval==='function')S.refreshTimer=window.setInterval(()=>{
-   if(S.host!==host||!host.isConnected){window.clearInterval(S.refreshTimer);S.refreshTimer=null;return}
-   if(S.screen!=='list'||S.busy||document.visibilityState!=='visible'||host.contains(document.activeElement))return;
-   void load().catch(error=>console.warn('Manufacturing server sync failed',error));
-  },30000);
+  // Deliberately no polling: a Purchase Order or Work Order detail is never reset to its list.
+  // Explicit user actions and manual reloads are the only refresh triggers.
+
  }
  window.GreenRichManufacturing={mount,validateDraft,formatReference:ref,sections:[...sections],tabs:[...tabs]};
 })();
