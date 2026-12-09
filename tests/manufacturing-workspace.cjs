@@ -38,7 +38,7 @@ assert(!s.includes('data-mfg-company'),'Company dropdown removed from module');
 assert(s.includes('loadAllRows('),'Products should load with pagination');
 assert(s.includes('Component Status')&&s.includes('Source')&&s.includes('Next Activity'));
 assert(html.includes('greenrich-manufacturing.js?v=20261209-record-wo-v4'));
-assert(html.includes('greenrich-manufacturing.css?v=20261201-mo-fullwidth-products-users-v3'));
+assert(html.includes('greenrich-manufacturing.css?v=20261209-work-detail-v4'));
 assert(shell.includes("else if(page==='manufacturing')await manufacturing(c)"));
 assert(shell.includes('window.GreenRichManufacturing.mount(c,'),'Production server module is mounted directly');
 assert(shell.includes("(m==='manufacturing'&&can('stock'))"));
