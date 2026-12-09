@@ -82,6 +82,7 @@ jobs:
           node tests/erp-detail-stability.cjs
           node tests/erp-no-auto-page-refresh.cjs
           node tests/google-sheets-minute-sync.cjs
+          node tests/erp-enterprise-reference-layout.cjs
           node --check greenrich-erp-activity.js
           node --check greenrich-manufacturing.js
       - name: Validate interactive dashboard assets
