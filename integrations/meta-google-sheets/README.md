@@ -5,7 +5,7 @@
 ## What was built
 - In GreenRich ONE, **Leads & CRM → Meta Leads Sync** (visible to Admin only).
 - Admin selects the GreenRich company and an active Sales employee, then generates a one-time 256-bit integration token. The source config stays disabled until Admin configures it.
-- Five-minute Google Apps Script polling bridge in `integrations/meta-google-sheets/Code.gs` reads **new rows only** and posts them through a single, token-protected Supabase RPC.
+- One-minute Google Apps Script polling bridge in `integrations/meta-google-sheets/Code.gs` reads **new rows only** and posts them through a single, token-protected Supabase RPC.
 - Database migration `supabase/migrations/20261030184500_meta_sheet_lead_sync.sql` creates source configuration, an idempotency ledger, and scoped ingestion functions.
 - New CRM records automatically enter **New** stage, `source=Meta Ads`, are assigned to the configured salesperson, and appear on their Leads board. An immutable lead-stage history event documents import.
 
@@ -18,9 +18,9 @@
    - `GREENRICH_IMPORT_TOKEN` (64 hex characters; secret, shown once)
 4. In the actual Google Sheet, choose **Extensions → Apps Script**, and paste the complete contents of `integrations/meta-google-sheets/Code.gs` as the bound script. Save.
 5. In Apps Script Project Settings → **Script Properties**, create those three keys with the copied values. Do not paste the secret token into source code or any sheet cell.
-6. Select and run **`greenrichInstallTrigger`** once. Allow the requested Google permissions. It stores the current last row as the starting cursor (currently test row 2) and creates a **5-minute** time-based trigger.
+6. Select and run **`greenrichInstallTrigger`** once. Allow the requested Google permissions. It stores the current last row as the starting cursor (currently test row 2) and creates a **1-minute** time-based trigger.
 7. Run `greenrichTestConnection`; read the execution log for an acknowledgement (zero imported).
-8. Append a brand-new TEST lead to the bottom of the sheet, with name, Indian phone, email and product in A–D. Run `greenrichSyncNow` manually once to verify the first import, then confirm it appears in the assigned employee's **New** lead stage. Thereafter the trigger runs every five minutes.
+8. Append a brand-new TEST lead to the bottom of the sheet, with name, Indian phone, email and product in A–D. Run `greenrichSyncNow` manually once to verify the first import, then confirm it appears in the assigned employee's **New** lead stage. Thereafter the trigger runs every one minute.
 9. Keep existing Meta→Sheet automation working. If Meta adds standard headers, the script switches to header-based mapping automatically.
 
 ### Data mapping
