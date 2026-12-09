@@ -982,12 +982,9 @@
   S.root=root;S.ctx=context;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
   try{await load();layout();draw();
-   // Idle list refresh reads the same Supabase data as CRM Sales Orders.
-   if(typeof window.setInterval==='function')S.refreshTimer=window.setInterval(()=>{
-    if(S.root!==root||!root.isConnected){window.clearInterval(S.refreshTimer);S.refreshTimer=null;return}
-    if(S.creating||S.focus||S.busy||document.visibilityState!=='visible'||root.contains(document.activeElement))return;
-    void load().then(()=>{if(S.root===root&&root.isConnected){layout();draw()}}).catch(error=>console.warn('Inventory background refresh failed',error));
-   },30000);
+   // Do not poll or reconstruct Inventory while a user is viewing/editing a product.
+   // Stock is reloaded by explicit user action or a manual browser refresh.
+
   }catch(e){root.innerHTML='<div class="gr-inventory"><h2>Inventory</h2><p>Could not load inventory: '+esc(e.message)+'</p><button data-retry>Retry</button></div>';root.querySelector('[data-retry]').onclick=()=>void mount(root,context)}
  }
  window.GreenRichInventory={mount,computeProductMetrics:productMetrics,productStatusVisibility,renderProductStatus:stockSummary,renderProductIdentifiers,validateProductCodeChange,prepareInventoryRecord,renderNewInventoryPage:newInventoryForm};
