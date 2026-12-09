@@ -25,7 +25,7 @@ assert(shell.includes('window.GreenRichERPActivity?.install('),'Activity system 
 assert(!act.includes('data-filter')&&!act.includes('button.onclick=()=>open({})'),'No global module selector or global activity button');
 assert(act.includes(".eq('company_id',active.companyId).eq('entity_table',active.entityTable).eq('entity_id',active.entityId)"),'Activity queries must be record-specific');
 assert(mfg.includes('data-mfg-work-audit'),'Work Order detail Activity button');
-assert(html.includes('greenrich-erp-activity.js?v=20261209-record-v2'));
+assert(html.includes('greenrich-erp-activity.js?v=20261209-record-safe-v3'));
 assert(html.includes('greenrich-inventory.js?v=20261209-product-bom-uom-v4'));
 assert(html.includes('greenrich-manufacturing.js?v=20261209-record-wo-v4'));
 console.log('PASS: Source menus, all UOMs, live ERP workflows, company-scoped audit trail.');
