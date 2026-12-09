@@ -5,7 +5,7 @@
 (()=>{
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const names={name:'Product name',sku:'SKU',code:'Product code',material_type:'Material type',material_text:'Material identifier',uom:'Unit of measure',price:'Sales price',sp:'Sales price',stock:'On hand',tax:'GST / Sales tax',gst:'GST',hsn:'HSN code',cost:'Cost',cs:'Cost',min_stock:'Minimum quantity',reorder_level:'Minimum quantity',reorder_qty:'Reorder quantity',lead_time:'Lead time',status:'Status',quantity:'Quantity',qty:'Quantity',source:'Source',supplier:'Supplier',preferred_vendor:'Vendor',purchase_price:'Purchase price',saleable:'Can be sold',purchasable:'Can be purchased',track_inventory:'Track inventory',bill_control:'Vendor bill policy',components:'Components',workorders:'Work orders',byproducts:'By-products',notes:'Notes',image_url:'Product image',__record__:'Record'};
- let ctx=null,active=null,records=[],offset=0,canMore=false,users={},filter='',search='',busy=false,openNow=false;
+ let ctx=null,active=null,records=[],offset=0,canMore=false,users={},filter='',search='',busy=false,openNow=false,requestEpoch=0;
  const isPage=page=>page==='stock'?'Inventory':page==='manufacturing'?'Manufacturing':['sales','orders','dispatch','crm'].includes(page)?'Sales':page==='purchase'?'Purchase':'';
  const group=r=>{
   const t=r.entity_table,kind=r.record_type;
@@ -40,7 +40,7 @@
   document.body.append(overlay);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openNow)close()});
  }
- function close(){const r=root();if(r)r.hidden=true;openNow=false}
+ function close(){++requestEpoch;const r=root();if(r)r.hidden=true;openNow=false;active=null}
  async function open(opts={}){
   if(!ctx?.db)return;
   const companyId=String(opts.companyId||'');
@@ -48,15 +48,17 @@
   const entityId=String(opts.entityId??'');
   // Never fall back to all modules or all products when a record is absent.
   if(!companyId||!(ctx.companies||[]).includes(companyId)||!/^gr_[a-z0-9_]+$/.test(entityTable)||!entityId)return;
+  const request=++requestEpoch;
   active={companyId,entityTable,recordType:opts.recordType||null,entityId};
   offset=0;canMore=true;records=[];users={};filter='';search='';
   const r=root();if(!r)return;
   r.hidden=false;openNow=true;
   r.querySelector('[data-record-title]').textContent=String(opts.recordLabel||entityId)+' · This record only';
-  await load(true);
+  await load(true,request);
  }
- async function load(replace){
-  if(busy||!ctx?.db)return;
+ async function load(replace,epoch=requestEpoch){
+  if(!ctx?.db||!active||epoch!==requestEpoch)return;
+  const scope={...active},fromOffset=offset;
   const r=root();if(!r)return;
   busy=true;r.querySelector('.gr-activity-status').textContent='Loading saved changes…';
   try{
@@ -64,10 +66,11 @@
    if(!companies.length)throw Error('No authorized company selected');
    let q=ctx.db.from('gr_erp_activity')
     .select('id,company_id,entity_table,record_type,entity_id,field_name,action,old_value,new_value,actor_id,occurred_at')
-    .eq('company_id',active.companyId).eq('entity_table',active.entityTable).eq('entity_id',active.entityId)
-    .order('occurred_at',{ascending:false}).range(offset,offset+99);
-   if(active.recordType!==null&&active.recordType!==undefined)q=q.eq('record_type',active.recordType);
+    .eq('company_id',scope.companyId).eq('entity_table',scope.entityTable).eq('entity_id',scope.entityId)
+    .order('occurred_at',{ascending:false}).range(fromOffset,fromOffset+99);
+   if(scope.recordType!==null&&scope.recordType!==undefined)q=q.eq('record_type',scope.recordType);
    const {data,error}=await q;
+   if(epoch!==requestEpoch)return;
    if(error)throw Error(error.message);
    if(replace)records=[];
    records.push(...(data||[]));
@@ -75,11 +78,12 @@
    const missing=[...new Set(records.map(x=>x.actor_id).filter(x=>x&&!users[x]))];
    if(missing.length){
     const profiles=await ctx.db.from('gr_profiles').select('id,full_name,username').in('id',missing);
+    if(epoch!==requestEpoch)return;
     for(const p of profiles.data||[])users[p.id]=p.full_name||p.username||'Employee';
    }
    draw();
-  }catch(e){r.querySelector('.gr-activity-status').textContent='Could not load activities: '+e.message}
-  finally{busy=false}
+  }catch(e){if(epoch===requestEpoch)r.querySelector('.gr-activity-status').textContent='Could not load activities: '+e.message}
+  finally{if(epoch===requestEpoch)busy=false}
  }
  function draw(){
   const r=root();if(!r)return;
