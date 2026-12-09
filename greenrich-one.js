@@ -15,6 +15,7 @@ const crmAccess=()=>({
  channels:roleName()==='Admin',
  reports:roleName()==='Admin'
 });
+let pageRenderEpoch=0;
 const canOpenPage=m=>['channels','reports','users','roles'].includes(m)?false:m==='settings'?roleName()==='Admin':m==='attendance'||m==='service'||can(m)||(m==='manufacturing'&&can('stock'))||
  (m==='crm'&&crmAccess().dashboard)||
  (m==='customers'&&crmAccess().customers)||
@@ -50,6 +51,7 @@ async function enter(){
    userId:user.id,admin:roleName()==='Admin',notify:toast,permission:act=>can('marketing',act),
    canLeads:can('leads','view'),canCustomers:can('customers','view')
   });
+  if(page==='operations'){page='manufacturing';history.replaceState(null,'','#manufacturing')}
   show('app');window.GreenRichFieldGPS?.start(db);window.GreenRichFollowupAlarm?.start({db,userId:user.id,companyIds:window.GreenRichCompanies.allowed(),role:roleName()});window.GreenRichSidebar?.init({userId:user.id});navigation();window.GreenRichBranding?.configure(db);
   // Attendance status is useful but should never block dashboard navigation or first paint.
   void attendanceQuick().catch(e=>{console.warn('Attendance switch could not initialize',e)});
@@ -93,7 +95,7 @@ function configureCompanySelector(){
    manager.choose(select.value,user.id);
    if(label)label.textContent=manager.name(user.id);
    document.title='GreenRich ONE · '+manager.name(user.id);
-   if(crmMap[page]||page==='stock'||page==='manufacturing'||page==='marketing'||page==='quotations')void render();
+   if(crmMap[page]||page==='stock'||page==='manufacturing'||page==='purchase'||page==='marketing'||page==='quotations')void render();
    // Attendance is a completed module: changing company never re-renders it.
   }catch(error){toast(error.message);select.value=manager.selected(user.id)}
  };
@@ -197,17 +199,34 @@ async function removeAttendance(id,date){
 }
 function card(t,v,sub=''){return '<div class="card"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(sub)+'</small></div>'}
 async function render(){
- if(page==='operations'){page='manufacturing';history.replaceState(null,'','#manufacturing');navigation()}
- if(!canOpenPage(page)){page='dashboard';history.replaceState(null,'','#dashboard');navigation()}
+ // Render is NEVER allowed to navigate. Only an explicit user route action can change page.
+ // A separate host per render prevents late responses from a previous page replacing the current view.
+ const renderEpoch=++pageRenderEpoch;
+ const requestedPage=page;
+ if(!canOpenPage(requestedPage)){
+  const content=$('#content');
+  content.replaceChildren();
+  const warning=document.createElement('div');
+  warning.className='notice';
+  warning.textContent='You do not have access to this page. Select another page from the menu.';
+  content.append(warning);
+  return;
+ }
  // The persistent #content element does not tell background dashboard
  // refreshes whether Dashboard is still open. Stop them on page changes.
  if(page!=='dashboard')window.GreenRichDashboardV2?.stop?.();
- $('#title').textContent=labels[page];const c=$('#content');
- window.GreenRichERPActivity?.install({db,companies:window.GreenRichCompanies.allowed(),companyId:window.GreenRichCompanies.selected(user.id),userId:user.id,page});
- if(crmMap[page]&&crmCache&&crmCache.company===window.GreenRichCompanies?.selected(user?.id)){
-  c.replaceChildren(crmCache.host);window.GreenRichCRM.switchPage(crmMap[page]);return;
+ $('#title').textContent=labels[requestedPage];
+ const content=$('#content');
+ window.GreenRichERPActivity?.install({db,companies:window.GreenRichCompanies.allowed(),companyId:window.GreenRichCompanies.selected(user.id),userId:user.id,page:requestedPage});
+ if(crmMap[requestedPage]&&crmCache&&crmCache.company===window.GreenRichCompanies?.selected(user?.id)){
+  content.replaceChildren(crmCache.host);
+  window.GreenRichCRM.switchPage(crmMap[requestedPage]);
+  return;
  }
- c.replaceChildren();
+ const c=document.createElement('div');
+ c.className='gr-route-render-host';
+ c.dataset.routePage=requestedPage;
+ content.replaceChildren(c);
  try{
   if(page==='dashboard')await dashboard(c);
   else if(page==='attendance')await attendance(c);
@@ -237,7 +256,7 @@ async function render(){
    }
   else if(crmMap[page])await crmWorkspace(c,crmMap[page]);
   else await placeholder(c)
- }catch(e){c.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
+ }catch(e){if(renderEpoch===pageRenderEpoch&&c.isConnected)c.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
 }
 async function dashboard(c){
  if(!window.GreenRichExecutiveDashboard)throw Error('Dashboard not loaded. Refresh GreenRich ONE.');
@@ -458,22 +477,23 @@ async function manufacturing(c){
  const manager=window.GreenRichCompanies;
  await window.GreenRichManufacturing.mount(c,{
   workspace:page==='purchase'?'purchase':'manufacturing',
-  openPurchase:()=>{page='purchase';history.replaceState(null,'','#purchase');navigation();void render()},
+  openPurchase:()=>{if(page!=='manufacturing'||!c.isConnected)return;page='purchase';history.replaceState(null,'','#purchase');navigation();void render()},
   db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
   companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
   userName:profile?.full_name||profile?.username||'Employee',
   userId:user.id,role:roleName(),
   users:people.map(p=>({id:p.id,full_name:p.full_name,username:p.username,active:p.active,company_ids:p.company_ids})),
   can:(module,action='view')=>roleName()==='Admin'||can(module,action),
-  openSalesOrders:()=>{page='orders';history.replaceState(null,'','#orders');navigation();void render()}
+  openSalesOrders:()=>{if(!c.isConnected)return;page='orders';history.replaceState(null,'','#orders');navigation();void render()}
  });
 }
 async function placeholder(c){c.innerHTML='<div class="panel"><h2>'+labels[page]+'</h2><div class="notice">This ERP module is not yet connected to a secured server-side database. Sales & CRM features are available in this same workspace. Connected CRM records are shared across authorized browsers and devices.</div><p>Other connected CRM features are available from the GreenRich ONE sidebar.</p></div>'}
 $('#setupForm').onsubmit=e=>{e.preventDefault();localStorage.setItem('gr-supabase-url',$('#url').value.trim());localStorage.setItem('gr-supabase-key',$('#key').value.trim());start()};$('#loginForm').onsubmit=async e=>{e.preventDefault();let r=await db.auth.signInWithPassword({email:$('#email').value,password:$('#password').value});if(r.error)toast(r.error.message);else await enter()};$('#reconnect').onclick=()=>{window.GreenRichDashboardV2?.stop?.();localStorage.removeItem('gr-supabase-url');localStorage.removeItem('gr-supabase-key');show('setup')};$('#logout').onclick=async()=>{window.GreenRichFieldGPS?.stop();window.GreenRichDashboardV2?.stop?.();window.GreenRichFollowupAlarm?.stop();document.querySelector('#grFieldTracker')?.remove();await db.auth.signOut();show('login')};document.addEventListener('click',e=>{const link=e.target.closest('a[href="roles.html"]');if(link){e.preventDefault();page='settings';history.replaceState(null,'','#settings-roles');settingsInitialTab='roles';navigation();void render()}});
 window.GreenRichShell={
- openPage:target=>{if(!canOpenPage(target))return;page=target;history.replaceState(null,'','#'+target);navigation();void render()},
+ openPage:target=>{if(!canOpenPage(target)||page===target)return;page=target;history.replaceState(null,'','#'+target);navigation();void render()},
  setPageWithoutRemount:target=>{
-  if(!crmMap[target]||!canOpenPage(target))return;
+  // Ignore delayed CRM callbacks if the user has already navigated to another module.
+  if(!crmMap[page]||!crmCache?.host?.isConnected||!crmMap[target]||!canOpenPage(target))return;
   page=target;history.replaceState(null,'','#'+target);navigation();$('#title').textContent=labels[target];
  }
 };
