@@ -16,7 +16,7 @@
   ['invoice','Invoice'],['actions','Actions']
  ];
  const defaults=['date','order','company','customer','product','channel','qty','status','total','actions'];
- let root=null,db=null,adapter=null,allowed=[],canApprove=false,canDispatch=false,dispatchRows=[],serviceLinks=[],loading=null,request=0,selectedDispatch=null;
+ let root=null,db=null,adapter=null,allowed=[],canApprove=false,canDispatch=false,dispatchRows=[],serviceLinks=[],loading=null,request=0,selectedDispatch=null,salesViewStatus='all';
  const q=id=>root?.querySelector(id);
  const actionMessage=msg=>adapter?.toast?.(msg);
  const validCompany=id=>allowed.includes(id);
@@ -147,10 +147,25 @@
   if(!root?.isConnected||!q('#sales-table')||!q('#orders-table-head')||!q('#sales-count')||!q('#orders-filter-summary'))return;
   updateChoices();
   const sales=filteredSales(),stats=report(sales),cols=getSelectedColumns();
+  const categories=[
+   ['all','All Orders',()=>true],
+   ['approval','Needs Approval',v=>!isVoided(v)&&!dispatchFor(v)&&v.approval_status!=='Approved'],
+   ['processing','Processing',v=>/processing|approved|pending dispatch|packed|shipped/i.test(approvalStatus(v))],
+   ['partial','Partially Fulfilled',v=>/partial/i.test(approvalStatus(v))],
+   ['overdue','Overdue',v=>/overdue/i.test(approvalStatus(v))],
+   ['completed','Completed',v=>/delivered|completed|fulfilled/i.test(approvalStatus(v))]
+  ];
+  const nav=q('#gr-sales-status-tabs');
+  if(nav)nav.innerHTML=categories.map(([id,label,predicate])=>{
+   const count=new Set(sales.filter(predicate).map(v=>v.internal_order_id||orderKey(v))).size;
+   return '<button type="button" data-sales-status="'+id+'" aria-current="'+(salesViewStatus===id?'page':'false')+'" class="'+(salesViewStatus===id?'active':'')+'">'+esc(label)+' <span class="gr-enterprise-tab-count">'+num(count)+'</span></button>';
+  }).join('');
+  const activeView=categories.find(x=>x[0]===salesViewStatus)||categories[0];
+  const visibleSales=sales.filter(activeView[2]);
   q('#orders-table-head').innerHTML='<tr>'+cols.map(key=>'<th scope="col">'+esc(dataColumns.find(c=>c[0]===key)?.[1]||key)+'</th>').join('')+'</tr>';
-  q('#sales-table').innerHTML=sales.length?sales.map(s=>'<tr>'+cols.map(key=>'<td data-order-cell="'+esc(key)+'">'+cell(s,key)+'</td>').join('')+'</tr>').join(''):
+  q('#sales-table').innerHTML=visibleSales.length?visibleSales.map(s=>'<tr>'+cols.map(key=>'<td data-order-cell="'+esc(key)+'">'+cell(s,key)+'</td>').join('')+'</tr>').join(''):
    '<tr><td colspan="'+cols.length+'" class="empty">No orders match these filters. Try changing the dates, company or search.</td></tr>';
-  q('#sales-count').textContent=num(stats.orderIds.size)+' orders · '+num(sales.length)+' sale lines · '+money(stats.total);
+  q('#sales-count').textContent=num(new Set(visibleSales.map(v=>v.internal_order_id||orderKey(v))).size)+' orders shown · '+num(visibleSales.length)+' sale lines · '+money(visibleSales.filter(v=>!isVoided(v)).reduce((t,v)=>t+(Number(v.total)||0),0));
   q('#orders-filter-summary').textContent='Showing '+num(sales.length)+' records · '+esc(q('#orders-period')?.selectedOptions[0]?.textContent||'All time')+' · '+esc(q('#orders-company')?.selectedOptions[0]?.textContent||'All companies');
  }
  async function refreshDispatch(){
@@ -479,6 +494,13 @@
   actionMessage('Exported '+rows.length+' filtered orders');
  }
  function connect(){
+  const salesTabs=q('#gr-sales-status-tabs');
+  if(salesTabs)salesTabs.onclick=e=>{const b=e.target.closest('[data-sales-status]');if(!b)return;salesViewStatus=b.dataset.salesStatus;renderSales()};
+  const density=q('.gr-enterprise-density');
+  if(density)density.onclick=e=>{const b=e.target.closest('[data-sales-density]');if(!b)return;
+   const mode=b.dataset.salesDensity;root.classList.toggle('gr-enterprise-comfortable',mode==='comfortable');
+   density.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  };
   q('#orders-columns-choices').addEventListener('change',e=>{
    const input=e.target.closest('[data-column]');if(!input)return;
    const keys=[...q('#orders-columns-choices').querySelectorAll('[data-column]:checked')].map(x=>x.dataset.column);
