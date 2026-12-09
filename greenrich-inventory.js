@@ -160,7 +160,7 @@
     showMetric(metrics.min,unit)+'. Please check and replenish stock.</div>':'');
  }
  function layout(){
-  const tabs=[['catalog','Products'],['bom','Bills of Materials'],['activity','Stock Moves']];
+  const tabs=[['catalog','Products'],['activity','Stock Moves']];
   S.root.innerHTML='<div class="gr-inventory"><header class="gr-inv-head"><div><small>GREENRICH ONE · INVENTORY</small><h2>Inventory & Material Control</h2><p>Saleable · Purchasable · Raw material · Intermediate · Semi-finished · Final goods</p></div>'+
    '<label>Company<select data-inv-company><option value="all"'+(S.scope==='all'?' selected':'')+'>All assigned companies</option>'+companyOptions()+'</select></label></header>'+
    '<p class="gr-inv-warning">Location stock is based on verified physical counts and transfers. Existing CRM saleable stock and production balances are shown separately until reconciled; locations are NOT auto-filled from aggregate stock.</p>'+
@@ -178,7 +178,8 @@
   const box=S.root.querySelector('[data-inventory-content]');if(!box)return;
   if(S.creating){box.innerHTML=newInventoryForm();bind();return;}
   if(S.focus){box.innerHTML=detail(S.focus);bind();return;}
-  box.innerHTML=S.tab==='catalog'?catalog():S.tab==='bom'?bom():warehouse()+'<h3>Stock Moves</h3>'+audit();
+  if(S.tab==='bom')S.tab='catalog';
+  box.innerHTML=S.tab==='catalog'?catalog():warehouse()+'<h3>Stock Moves</h3>'+audit();
   bind();
  }
  const kindCount=k=>S.items.filter(i=>inScope(i)&&i.stage===k).length;
@@ -223,7 +224,7 @@
   '<div class="gr-inv-new-code">'+input('code','Product Code / SKU','e.g. GRCOM25','text',true)+'</div>'+
   '<div class="gr-inv-new-material"><label><span>Material Type</span><select name="stage" data-inv-create-material-type>'+stages.map(t=>'<option value="'+t+'">'+t+'</option>').join('')+'</select></label>'+
   '<input name="material_text" data-inv-create-material-text type="text" maxlength="80" aria-label="Material Text" placeholder="Type here, e.g. 001"><output data-inv-create-material-full aria-label="Full Material Text">FG</output></div>'+'<div class="gr-inv-new-flags"><label><input type="checkbox" name="saleable" checked> Sales</label><label><input type="checkbox" name="purchasable" checked> Purchase</label></div>'+
-  '<small>All fields are new. The product is not created until you save.</small></div>'+
+  '<div class="gr-inv-new-uom">'+select('uom','Unit of Measure',[...units.map(u=>[u,u]),['__custom__','+ Add new unit…']],'nos')+input('custom_uom','Custom unit (only when adding custom)','e.g. bag')+'</div>'+'<small>All fields are new. The product is not created until you save.</small></div>'+
   '<div class="gr-inv-new-photo"><button type="button" data-inv-create-photo-trigger aria-label="Click to select product image"><span data-inv-create-photo-icon>📷</span><img data-inv-create-preview hidden alt="New product image preview"><small>+ Add image</small></button>'+
   '<input data-inv-create-photo type="file" accept="image/png,image/jpeg,image/webp" hidden><small>PNG, JPG, WebP · max 3 MB</small></div></div>'+
   '<div class="gr-inv-new-tabs" role="tablist" aria-label="Product settings">'+tabs.map(([id,label])=>
@@ -251,7 +252,6 @@
   '<p class="gr-inv-create-note">Purchase Orders require an approved vendor in Vendor Master.</p></section>'+
   '<section data-inv-create-pane="inventory" hidden><div class="gr-inv-new-cols"><div><h4>Logistics</h4>'+
   '<label class="gr-inv-new-field"><b>Company *</b><select name="company_id" required>'+companies+'</select></label>'+
-  select('uom','Unit of Measure',[...units.map(u=>[u,u]),['__custom__','+ Add new unit…']],'nos')+input('custom_uom','Custom unit (only when adding a new unit)','e.g. bag')+
   select('source_type','Manufacturing Source',[['Make','Own Factory'],['Buy','Purchase from Vendor'],['Subcontract','Vendor Job Work']],'Make')+
   input('responsible','Responsible','Employee')+input('min_stock','Minimum Quantity','0','number')+input('reorder_qty','Reorder Quantity','0','number')+select('bom_type','BoM Type',[['mfg','Manufacture'],['kit','Kit'],['sub','Subcontracting']],'mfg')+select('incoming_qc','Incoming Inspection',[['No','No'],['Yes','Yes']],'No')+input('operation','Operation','Welding / cutting / assembly')+input('weight','Weight (kg)','0','number')+
   input('volume','Volume (m³)','0','number')+input('delivery_time','Delivery Time (Days)','0','number')+
@@ -426,6 +426,28 @@
     throw Error('This product code already exists in the selected company.');
   return code;
  }
+ function productBom(item,edges){
+  const same=S.items.filter(x=>x.company_id===item.company_id),byCode=new Map(same.map(x=>[String(x.code).toLowerCase(),x]));
+  const children=same.filter(x=>x.id!==item.id&&stages.indexOf(x.stage)>stages.indexOf(item.stage));
+  const rows=edges.map(e=>{const p=e.payload||{},child=byCode.get(String(p.child_code||'').toLowerCase());
+   return '<tr><td>'+esc(p.child_code||'—')+' · '+esc(child?.name||'')+'</td><td>'+esc(child?.stage||'—')+'</td><td>'+fmt(p.qty)+' '+esc(p.uom||child?.unit||'')+'</td><td>'+esc(p.revision||'—')+'</td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.status||'Draft')+'</td></tr>'});
+  let form='';
+  if(item.stage!=='RM'&&children.length&&S.ctx.can('stock','create')){
+   const childOptions=children.map(c=>'<option value="'+esc(item.company_id+'|'+c.id)+'" data-uom="'+esc(c.unit)+'">'+esc(c.code+' · '+c.name+' ['+c.stage+']')+'</option>').join('');
+   const unitOptions=[...new Set(children.map(x=>x.unit))].map(u=>'<option value="'+esc(u)+'">'+esc(u)+'</option>').join('');
+   form='<form data-inv-bom class="gr-inv-form"><h4>Add BOM component · '+esc(item.name)+'</h4>'+
+    '<p>Parent product is fixed. Draft lines require technical verification before production.</p>'+
+    '<input type="hidden" name="company" value="'+esc(item.company_id)+'"><input type="hidden" name="parent" value="'+esc(item.company_id+'|'+item.id)+'">'+
+    '<div class="gr-inv-grid"><label>Component<select name="child" required>'+childOptions+'</select></label>'+
+    '<label>Quantity per product<input type="number" name="qty" min="0.000001" step="0.000001" required></label>'+
+    '<label>Component unit<select name="uom">'+unitOptions+'</select></label>'+
+    e('revision','BOM revision','R1')+e('operation','Operation / work centre','',false)+
+    e('source','Make / Buy / Job work','',false)+e('notes','Remarks','',false)+'</div><button type="submit">Save Draft BOM Line</button></form>';
+  }
+  return '<h3>Bill of Materials · '+esc(item.name)+'</h3><p>Product '+esc(item.code)+' · '+esc(item.stage)+' · Inventory unit '+esc(item.unit)+'. Only this product’s components appear below.</p>'+
+   table(['Component','Type','Qty / Unit','Revision','Operation','Status'],rows)+
+   (item.stage==='RM'?'<p>Raw materials have no manufacturing BOM.</p>':form||'<p>No eligible component or BOM creation permission.</p>');
+ }
  function detail(index){
   const item=S.items.find(i=>i.company_id===index.co&&i.id===index.id&&i.original===index.original);
   if(!item)return '<p>Product not found</p>';
@@ -436,7 +458,7 @@
   const editable=S.ctx.can('stock','edit');
   const inlineFields={
     'product type':{key:'product_type',options:['Goods','Service','Combo']},
-    'product name':{key:'name'},'unit of measure':{key:'uom',options:units},'hsn code':{key:'hsn'},'gst %':{key:'tax',kind:'number'},'minimum qty':{key:'min_stock',kind:'number'},'reorder qty':{key:'reorder_qty',kind:'number'},'incoming inspection':{key:'incoming_qc',options:['Yes','No']},'bom type':{key:'bom_type',options:['mfg','kit','sub']},'operation':{key:'operation'},
+    'product name':{key:'name'},'unit of measure':{key:'uom',options:[...new Set([...units,item.unit||'nos'])]},'hsn code':{key:'hsn'},'gst %':{key:'tax',kind:'number'},'minimum qty':{key:'min_stock',kind:'number'},'reorder qty':{key:'reorder_qty',kind:'number'},'incoming inspection':{key:'incoming_qc',options:['Yes','No']},'bom type':{key:'bom_type',options:['mfg','kit','sub']},'operation':{key:'operation'},
     'invoicing policy':{key:'invoicing_policy',options:['Delivered quantities','Ordered quantities']},
     'track inventory':{key:'track_inventory',options:['Yes','No']},
     'quantity on hand':{key:'stock',kind:'number',crmOnly:true},
@@ -482,7 +504,7 @@
     if(spec.kind==='number'&&typeof raw==='string')raw=raw.replace(/[^0-9.-]/g,'');
     const attrs=' data-inv-edit="'+esc(key)+'" data-inv-kind="'+esc(spec.kind||'text')+'" aria-label="'+esc(label)+'"';
     let control;
-    if(spec.options)control='<select'+attrs+'>'+spec.options.map(v=>'<option value="'+esc(v)+'"'+(String(raw)===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
+    if(spec.options)control='<select'+attrs+'>'+spec.options.map(v=>'<option value="'+esc(v)+'"'+(String(raw)===v?' selected':'')+'>'+esc(v)+'</option>').join('')+(key==='uom'?'<option value="__custom__">+ Add new unit…</option>':'')+'</select>';
     else if(spec.kind==='textarea')control='<textarea'+attrs+' rows="2">'+esc(raw)+'</textarea>';
     else control='<input'+attrs+' type="'+(spec.kind==='number'?'number':'text')+'"'+(spec.kind==='number'?' step="any" min="0"':'')+' value="'+esc(raw)+'" placeholder="Click to edit">';
     return '<label class="gr-inv-field gr-inv-inline-field"><b>'+esc(label)+'</b><span class="gr-inv-inline-control">'+control+'</span></label>';
@@ -495,8 +517,9 @@
    '<div class="gr-inv-hero-photo">'+(editable?'<button type="button" class="gr-inv-photo-target" data-inv-photo-trigger title="Click to upload or replace product image" aria-label="Click to upload product image">':'<div class="gr-inv-photo-target">')+(image?'<img alt="'+esc(item.name)+'" src="'+esc(image)+'" onerror="this.hidden=true">':'<div class="gr-inv-product-placeholder">+ Add image</div>')+(editable?'<span class="gr-inv-photo-hint">✎ Change image</span></button><input type="file" data-inv-photo accept="image/png,image/jpeg,image/webp" style="display:none" aria-label="Upload product image">':'</div>')+'</div></div>';
   const tabs=[['general','General Information'],...(item.saleable?[['sales','Sales']]:[]),...(item.purchasable?[['purchase','Purchase']]:[]),['inventory','Inventory']];
   let body='';
-  if(t==='general')body='<div class="gr-inv-detail-columns gr-inv-odoo-general"><section>'+field('Product Name',item.name)+field('Unit of Measure',item.unit)+
-   field('Product Type',m.product_type||'Goods')+field('Invoicing Policy',m.invoicing_policy||'Delivered quantities')+field('Track Inventory',m.track_inventory===false?'No':'Yes')+(m.track_inventory===false?'':field('Quantity On Hand',item.aggregate===null||item.aggregate===undefined?'Not recorded':fmt(item.aggregate)+' '+item.unit))+
+  if(t==='bom')body=productBom(item,edges);
+  if(t==='moves')body='<h3>Stock Moves · '+esc(item.name)+'</h3>'+table(['Date','Movement','Qty','From','To','Reference'],recent.map(r=>'<tr><td>'+esc(new Date(r.posted_at).toLocaleString('en-IN'))+'</td><td>'+esc(r.action)+'</td><td>'+fmt(r.quantity)+' '+esc(r.uom||item.unit)+'</td><td>'+esc(locName(r.from_location))+'</td><td>'+esc(locName(r.to_location))+'</td><td>'+esc(r.reference||'—')+'</td></tr>'));
+  if(t==='general')body='<div class="gr-inv-detail-columns gr-inv-odoo-general"><section>'+field('Product Name',item.name)+field('Product Type',m.product_type||'Goods')+field('Invoicing Policy',m.invoicing_policy||'Delivered quantities')+field('Track Inventory',m.track_inventory===false?'No':'Yes')+field('Unit of Measure',item.unit)+(m.track_inventory===false?'':field('Quantity On Hand',item.aggregate===null||item.aggregate===undefined?'Not recorded':fmt(item.aggregate)+' '+item.unit))+
    '</section><section>'+field('Sales Price',m.price??m.selling_price??m.sales_price??'Not set')+field('Sales Taxes',m.sales_tax??m.tax_rate??m.tax??'Not configured')+field('Cost',m.cost??m.cost_price??'Not recorded')+field('Purchase Taxes',m.purchase_tax||'Not configured')+
    field('Category',m.category||m.category_name)+field('HSN code',m.hsn)+field('GST %',m.tax??m.gst??0)+field('Barcode',m.barcode)+field('Tags',Array.isArray(m.tags)?m.tags.join(', '):m.tags)+
    '</section></div><section class="gr-inv-notes"><h4>Internal notes</h4>'+field('Internal notes',m.notes||m.description||'')+'</section>';
@@ -511,7 +534,7 @@
     '<p class="gr-inv-footnote">Vendor prices and purchase orders are not generated automatically without approved supplier information.</p></section>'+
     '<section><h4>Purchase policy</h4>'+field('Bill control',m.bill_control||'On received quantities')+
     field('Purchase description',m.purchase_description||m.description)+'</section></div>';
-  if(t==='inventory')body='<div class="gr-inv-detail-columns"><section><h4>Logistics</h4>'+
+  if(t==='inventory')body='<div class="gr-inv-detail-columns"><section><h4>Logistics</h4>'+field('Unit of Measure',item.unit)+
     field('Responsible',m.responsible||'Not assigned')+field('Weight',m.weight?m.weight+' kg':'Not recorded')+
     field('Volume',m.volume?m.volume+' m³':'Not recorded')+field('Delivery time',m.delivery_time?m.delivery_time+' days':'Not recorded')+
     field('Aggregate on hand',item.aggregate===null||item.aggregate===undefined?'Not recorded':fmt(item.aggregate)+' '+item.unit)+
@@ -728,8 +751,11 @@
     el.onchange=()=>void saveInlineField(el).catch(err=>{notify(err.message,true);el.disabled=false});
   });
   S.root.querySelectorAll('[data-inv-detail-tab]').forEach(b=>b.onclick=()=>{const item=currentItem();if((b.dataset.invDetailTab==='sales'&&!item?.saleable)||(b.dataset.invDetailTab==='purchase'&&!item?.purchasable))return;S.detailTab=b.dataset.invDetailTab;draw()});
-  S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{S.focus=null;S.tab=b.dataset.invDetailAction;layout();draw()});
-   S.root.querySelector('[data-inv-product-audit]')?.addEventListener('click',()=>{const item=currentItem();if(item)window.GreenRichERPActivity?.open({companyId:item.company_id,entityTable:item.original==='crm'?'gr_crm_records':'gr_ops_records',recordType:item.original==='crm'?'products':'material',entityId:item.id});});
+  S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{if(!S.focus)return;S.detailTab=b.dataset.invDetailAction==='bom'?'bom':'moves';draw()});
+  const childSelect=S.root.querySelector('[data-inv-bom] select[name="child"]');
+  if(childSelect){const fixUnit=()=>{const unit=childSelect.selectedOptions[0]?.dataset.uom,box=S.root.querySelector('[data-inv-bom] select[name="uom"]');if(box&&unit)box.value=unit};childSelect.onchange=fixUnit;fixUnit()}
+
+   S.root.querySelector('[data-inv-product-audit]')?.addEventListener('click',()=>{const item=currentItem();if(item)window.GreenRichERPActivity?.open({companyId:item.company_id,entityTable:item.original==='crm'?'gr_crm_records':'gr_ops_records',recordType:item.original==='crm'?'products':'material',entityId:item.id,recordLabel:item.name+' · '+item.code});});
   S.root.querySelector('[data-inv-back]')?.addEventListener('click',()=>{S.focus=null;draw()});
 
   const f=S.root.querySelector('[data-inv-form]');if(f)f.onsubmit=event=>void post(event).catch(e=>notify(e.message,true));
@@ -807,11 +833,16 @@
       value=num;
     }
   }
+  if(key==='uom'&&value==='__custom__'){
+    const entered=window.prompt('New unit of measure (e.g. bag or sheet)','')?.trim().toLowerCase();
+    if(!entered){el.value=el.dataset.initial;return;}
+    value=entered;
+  }
   if(key==='track_inventory')value=value==='Yes';
    if(key==='incoming_qc')value=value==='Yes';
    if(key==='name'&&!value)throw Error('Product name cannot be empty');
    if(key==='uom'){
-    if(!units.includes(value)&&!['m','sets'].includes(value))throw Error('Choose a supported unit');
+    if(!units.includes(value)&&!['m','sets'].includes(value)&&!/^[a-z][a-z0-9_-]{0,19}$/.test(value))throw Error('Choose or enter a valid unit of measure');
     const hasStock=Number(item.aggregate||0)!==0||Number(getLocBalance(item))!==0;
     const openPO=S.pos.some(p=>p.company_id===item.company_id&&!['received','closed','cancelled'].includes(String(p.status).toLowerCase())&&p.payload?.lines?.some(l=>matchesMetricItem(item,l)));
     if(hasStock||openPO)throw Error('Unit is locked while stock or open purchase orders exist. Reconcile quantities before converting.');
@@ -881,11 +912,12 @@
   event.preventDefault();if(S.busy||!S.ctx.can('stock','create'))throw Error('Stock create permission required');
   const fd=new FormData(event.target),co=String(fd.get('company'));
   if(!S.ctx.companies.includes(co))throw Error('Company permission denied');
-  const parent=S.items.find(i=>i.company_id===co&&i.original==='ops'&&co+'|'+i.id===fd.get('parent'));
-  const child=S.items.find(i=>i.company_id===co&&i.original==='ops'&&co+'|'+i.id===fd.get('child'));
+  const parent=S.items.find(i=>i.company_id===co&&co+'|'+i.id===fd.get('parent'));
+  const child=S.items.find(i=>i.company_id===co&&co+'|'+i.id===fd.get('child'));
   if(!parent||!child)throw Error('Select parent and child in the same company');
   if(stages.indexOf(child.stage)<=stages.indexOf(parent.stage))throw Error('BOM must flow from FG → SFG → IM → RM (parent must be a higher production stage)');
   const qty=Number(fd.get('qty'));if(!(qty>0))throw Error('Positive quantity required');
+  if(String(fd.get('uom'))!==String(child.unit))throw Error('Component unit must match the product inventory unit; convert units before adding this BOM line.');
   const previous=S.bom.some(b=>b.company_id===co&&b.payload.parent_code===parent.code&&b.payload.child_code===child.code&&b.payload.revision===fd.get('revision'));
   if(previous)throw Error('This BOM component already exists in the selected revision');
   if(!window.confirm('Save draft BOM component '+parent.code+' ← '+child.code+'?'))return;
