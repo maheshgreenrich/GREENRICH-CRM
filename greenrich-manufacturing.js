@@ -224,11 +224,11 @@
     '<button class="gr-mfg-primary" type="submit">Create Requisition</button></div></form>':'';
    return '<h3>Requisitions</h3>'+form+
     rowsHtml(['Reference','Material','Quantity','UOM','Source','Needed by','Status'],byCompany(S.requisitions).map(r=>{
-     const p=r.payload||{};return ['<button type="button" class="gr-mfg-link" data-mfg-purchase-open="pr" data-mfg-record-id="'+esc(r.record_id)+'" data-mfg-company="'+esc(r.company_id)+'">'+esc(p.order_ref||r.record_id)+'</button>',esc(p.material_code||p.product_code||'—'),esc(p.quantity??'—'),esc(p.uom||'—'),esc(p.source||'—'),esc(p.needed_by||'—'),pill(p.status||'Draft')];
+     const p=r.payload||{};return ['<button type="button" class="gr-mfg-link" data-mfg-purchase-open="pr" data-mfg-record-id="'+esc(r.record_id)+'" data-mfg-record-company="'+esc(r.company_id)+'">'+esc(p.order_ref||r.record_id)+'</button>',esc(p.material_code||p.product_code||'—'),esc(p.quantity??'—'),esc(p.uom||'—'),esc(p.source||'—'),esc(p.needed_by||'—'),pill(p.status||'Draft')];
     }),'No purchase requisitions recorded.');
   }
   return '<h3>Receipts (GRN)</h3>'+rowsHtml(['GRN','PO reference','Received','Lines','Status'],byCompany(S.docs).filter(d=>d.kind==='receipt').map(d=>{
-   const p=d.payload||{};return ['<button type="button" class="gr-mfg-link" data-mfg-purchase-open="grn" data-mfg-record-id="'+esc(d.id)+'" data-mfg-company="'+esc(d.company_id)+'">'+esc(d.number||'—')+'</button>',esc(p.po_number||'—'),esc(d.created_at?new Date(d.created_at).toLocaleDateString('en-IN'):'—'),esc((p.lines||[]).length),pill(d.status)];
+   const p=d.payload||{};return ['<button type="button" class="gr-mfg-link" data-mfg-purchase-open="grn" data-mfg-record-id="'+esc(d.id)+'" data-mfg-record-company="'+esc(d.company_id)+'">'+esc(d.number||'—')+'</button>',esc(p.po_number||'—'),esc(d.created_at?new Date(d.created_at).toLocaleDateString('en-IN'):'—'),esc((p.lines||[]).length),pill(d.status)];
   }),'No GRN records. Open Purchase Orders to receive approved supplies.');
  }
  function purchaseRecordDetail(){
@@ -262,7 +262,7 @@
   const jobs=byCompany(S.docs).filter(d=>d.kind==='job'&&!['completed','closed','cancelled'].includes(norm(d.status)));
   return '<h3>Vendors</h3>'+rowsHtml(['Vendor','Company','Role','Open jobs','Material balance','Notes'],byCompany(S.vendors).map(v=>{
    const p=v.payload||{},name=p.name||v.record_id,matching=jobs.filter(j=>norm(j.payload?.vendor?.name)===norm(name));
-   return ['<button type="button" class="gr-mfg-link" data-mfg-vendor-open="'+esc(v.record_id)+'" data-mfg-company="'+esc(v.company_id)+'">'+esc(name)+'</button>',esc(labelCo(v.company_id)),esc(p.category||p.source||'Vendor'),fmt(matching.length),
+   return ['<button type="button" class="gr-mfg-link" data-mfg-vendor-open="'+esc(v.record_id)+'" data-mfg-record-company="'+esc(v.company_id)+'">'+esc(name)+'</button>',esc(labelCo(v.company_id)),esc(p.category||p.source||'Vendor'),fmt(matching.length),
     esc(matching.map(j=>fmt(j.payload?.remaining||0)+' '+(j.payload?.material?.uom||'')).join(', ')||'—'),esc(p.notes||'—')];
   }),'No vendors recorded in Vendor Master.');
  }
@@ -503,11 +503,11 @@
    if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;draw()}return}
    if(b.dataset.mfgOverview){if(b.dataset.mfgOverview==='purchase'&&S.ctx.workspace!=='purchase'){S.ctx.openPurchase?.();return}S.section=b.dataset.mfgOverview;if(b.dataset.mfgOverviewSub&&S.sub[S.section])S.sub[S.section]=b.dataset.mfgOverviewSub;draw();return}
    if(b.hasAttribute('data-mfg-vendor-back')){S.selectedVendor=null;draw();return}
-   if(b.dataset.mfgVendorOpen){const x=S.vendors.find(v=>v.record_id===b.dataset.mfgVendorOpen&&v.company_id===b.dataset.mfgCompany&&inScope(v.company_id));if(x){S.selectedVendor={id:x.record_id,company:x.company_id};draw()}return}
+   if(b.dataset.mfgVendorOpen){const x=S.vendors.find(v=>v.record_id===b.dataset.mfgVendorOpen&&v.company_id===b.dataset.mfgRecordCompany&&inScope(v.company_id));if(x){S.selectedVendor={id:x.record_id,company:x.company_id};draw()}return}
    if(b.hasAttribute('data-mfg-scrap-back')){S.selectedScrap=null;draw();return}
    if(b.dataset.mfgScrapOpen!==undefined){const i=Number(b.dataset.mfgScrapOpen);if(Number.isInteger(i)&&i>=0&&i<byCompany(S.scrapEntries||[]).length){S.selectedScrap=i;draw()}return}
    if(b.hasAttribute('data-mfg-purchase-back')){S.purchaseDetail=null;draw();return}
-   if(b.dataset.mfgPurchaseOpen){const record=b.dataset.mfgPurchaseOpen==='pr'?S.requisitions.find(x=>x.record_id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgCompany):S.docs.find(x=>x.kind==='receipt'&&x.id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgCompany);if(record){S.purchaseDetail={kind:b.dataset.mfgPurchaseOpen,id:b.dataset.mfgRecordId,company:b.dataset.mfgCompany};draw()}return}
+   if(b.dataset.mfgPurchaseOpen){const record=b.dataset.mfgPurchaseOpen==='pr'?S.requisitions.find(x=>x.record_id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany):S.docs.find(x=>x.kind==='receipt'&&x.id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany);if(record){S.purchaseDetail={kind:b.dataset.mfgPurchaseOpen,id:b.dataset.mfgRecordId,company:b.dataset.mfgRecordCompany};draw()}return}
    if(b.hasAttribute('data-mfg-purchase-audit')){const d=S.purchaseDetail;if(d)window.GreenRichERPActivity?.open({companyId:d.company,entityTable:d.kind==='pr'?'gr_ops_records':'gr_production_documents',recordType:d.kind==='pr'?'requisition':'receipt',entityId:d.id,recordLabel:d.id});return}
    if(b.dataset.mfgWorkOpen){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkOpen&&inScope(x.company_id));if(w){S.selectedWork=w.record_id;draw()}return}
    if(b.hasAttribute('data-mfg-work-back')){S.selectedWork=null;draw();return}
