@@ -26,5 +26,5 @@ assert(source.includes('p_expected_code:item.code,p_material_type:materialType,p
 assert(source.includes("materialStage.addEventListener('change',updateMaterialPreview)"));
 assert(source.includes("typeTextInput.addEventListener('input',updatePreview)"));
 assert(source.includes("S.materialFilter==='all'||i.stage===S.materialFilter"));
-assert.match(html,/greenrich-inventory[.]js[?]v=20261123-material-full-text-v16/);
+assert.match(html,/greenrich-inventory[.]js[?]v=20261209-live-inventory-v1/);
 console.log('PASS: Material Type + text produces full display, without changing SKU; filter retained.');
