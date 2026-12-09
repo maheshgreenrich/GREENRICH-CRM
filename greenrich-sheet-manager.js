@@ -38,7 +38,8 @@ window.GreenRichSheetManager=(function(){
    catch(e){root.innerHTML=heading()+'<div class="gsi"><div class="panel warning">'+esc(e.message)+'</div></div>'}
   };
   root.innerHTML=heading()+'<div class="gsi"><div class="panel">Loading integration settings…</div></div>';
-  void st.refresh();st.refreshTimer=setInterval(()=>{if(root.isConnected&&!st.syncing.size)void st.refresh();else if(!root.isConnected)clearInterval(st.refreshTimer)},120000);return st;
+  void st.refresh(); // Manual Refresh remains available; do not repaint the integration page on a timer.
+  return st;
  }
  function draw(st){
   const d=st.data,dupes=d.imports.filter(x=>x.duplicate_type!=='none'),err=d.imports.filter(x=>x.import_error);
