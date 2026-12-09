@@ -6,7 +6,7 @@
  *  GREENRICH_PUBLISHABLE_KEY      browser-safe sb_publishable_... key
  *  GREENRICH_IMPORT_TOKEN         one-time 64-character token from CRM admin setup
  * Then run greenrichInstallTrigger once and approve Google permissions.
- * Polls every five minutes because API-driven Google Sheets updates do not fire onEdit.
+ * Polls every one minute because API-driven Google Sheets updates do not fire onEdit.
  */
 const GREENRICH_SOURCE_ID='1oyrt_jUpmOCoHDJYecdvipyHGL0BKeeG00jVOqs3GdI';
 const GREENRICH_SOURCE_TAB='Sheet1';
@@ -98,7 +98,7 @@ function greenrichInstallTrigger(){
     p.setProperty(GREENRICH_LAST_ROW_KEY,String(sh.getLastRow()));
   ScriptApp.getProjectTriggers().filter(x=>x.getHandlerFunction()==='greenrichSyncNow')
     .forEach(ScriptApp.deleteTrigger);
-  ScriptApp.newTrigger('greenrichSyncNow').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('greenrichSyncNow').timeBased().everyMinutes(1).create();
   Logger.log('GreenRich sync installed. Existing rows preserved. First new row begins after row '+p.getProperty(GREENRICH_LAST_ROW_KEY));
 }
 function greenrichTestConnection(){
