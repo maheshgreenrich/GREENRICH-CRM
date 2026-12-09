@@ -26,38 +26,33 @@
  const readableTime=t=>{try{return new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})}catch{return t||'—'}};
  function root(){return document.getElementById('gr-activity-panel')}
  function install(args){
-  ctx=args;let button=document.getElementById('gr-global-activity');
-  if(!button){
-   button=document.createElement('button');button.id='gr-global-activity';button.type='button';button.textContent='◷ Activities';
-   button.setAttribute('aria-label','Open CRM activity history');
-   button.onclick=()=>open({});
-   document.querySelector('.gr-header-controls')?.prepend(button);
-  }
-  if(!root()){
-   const overlay=document.createElement('div');overlay.id='gr-activity-panel';overlay.hidden=true;
-   overlay.innerHTML='<div class="gr-activity-scrim" data-close></div><aside class="gr-activity-drawer" role="dialog" aria-modal="true" aria-label="Activities">'+
-    '<div class="gr-activity-header"><div><small>GREENRICH ONE</small><h2>Activities</h2><p>Who changed what, and when · saved on the server</p></div><button type="button" data-close aria-label="Close activities">×</button></div>'+
-    '<div class="gr-activity-toolbar"><select data-filter aria-label="Filter activities by module">'+
-     '<option value="">All modules</option><option>Inventory</option><option>Manufacturing</option><option>Purchase</option><option>Sales</option><option>CRM</option></select>'+
-     '<input type="search" data-search placeholder="Search user, field, record…" aria-label="Search activities"></div>'+
+  ctx=args;
+  // Activities belong to the selected record, never a global module feed.
+  document.getElementById('gr-global-activity')?.remove();
+  if(openNow)close();
+  if(root())return;
+  const overlay=document.createElement('div');overlay.id='gr-activity-panel';overlay.hidden=true;
+  overlay.innerHTML='<div class="gr-activity-scrim" data-close></div><aside class="gr-activity-drawer" role="dialog" aria-modal="true" aria-label="Record Activities">'+
+    '<div class="gr-activity-header"><div><small>GREENRICH ONE</small><h2>Activities</h2><p data-record-title>Selected record history</p></div><button type="button" data-close aria-label="Close Activities">×</button></div>'+
     '<div class="gr-activity-status" role="status"></div><div class="gr-activity-feed"></div>'+
-    '<button type="button" class="gr-activity-more" data-more hidden>Load older activities</button></aside>';
-   overlay.addEventListener('click',e=>{if(e.target.closest('[data-close]'))close();if(e.target.closest('[data-more]'))void load(false)});
-   overlay.querySelector('[data-filter]').onchange=e=>{filter=e.target.value;draw()};
-   overlay.querySelector('[data-search]').oninput=e=>{search=e.target.value.trim().toLowerCase();draw()};
-   document.body.append(overlay);
-   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openNow)close()});
-  }
+    '<button type="button" class="gr-activity-more" data-more hidden>Load older changes</button></aside>';
+  overlay.addEventListener('click',e=>{if(e.target.closest('[data-close]'))close();if(e.target.closest('[data-more]'))void load(false)});
+  document.body.append(overlay);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openNow)close()});
  }
  function close(){const r=root();if(r)r.hidden=true;openNow=false}
  async function open(opts={}){
-  if(!ctx)return;
-  active={companyId:opts.companyId||ctx.companyId||null,entityTable:opts.entityTable||null,recordType:opts.recordType||null,entityId:opts.entityId||null};
-  offset=0;canMore=true;records=[];users={};filter=opts.filter||'';search='';
+  if(!ctx?.db)return;
+  const companyId=String(opts.companyId||'');
+  const entityTable=String(opts.entityTable||'');
+  const entityId=String(opts.entityId??'');
+  // Never fall back to all modules or all products when a record is absent.
+  if(!companyId||!(ctx.companies||[]).includes(companyId)||!/^gr_[a-z0-9_]+$/.test(entityTable)||!entityId)return;
+  active={companyId,entityTable,recordType:opts.recordType||null,entityId};
+  offset=0;canMore=true;records=[];users={};filter='';search='';
   const r=root();if(!r)return;
   r.hidden=false;openNow=true;
-  r.querySelector('[data-filter]').value=filter;
-  r.querySelector('[data-search]').value='';
+  r.querySelector('[data-record-title]').textContent=String(opts.recordLabel||entityId)+' · This record only';
   await load(true);
  }
  async function load(replace){
@@ -69,11 +64,9 @@
    if(!companies.length)throw Error('No authorized company selected');
    let q=ctx.db.from('gr_erp_activity')
     .select('id,company_id,entity_table,record_type,entity_id,field_name,action,old_value,new_value,actor_id,occurred_at')
-    .in('company_id',active.companyId&&companies.includes(active.companyId)?[active.companyId]:companies)
+    .eq('company_id',active.companyId).eq('entity_table',active.entityTable).eq('entity_id',active.entityId)
     .order('occurred_at',{ascending:false}).range(offset,offset+99);
-   if(active.entityTable)q=q.eq('entity_table',active.entityTable);
    if(active.recordType!==null&&active.recordType!==undefined)q=q.eq('record_type',active.recordType);
-   if(active.entityId)q=q.eq('entity_id',active.entityId);
    const {data,error}=await q;
    if(error)throw Error(error.message);
    if(replace)records=[];
@@ -90,10 +83,8 @@
  }
  function draw(){
   const r=root();if(!r)return;
-  const list=records.filter(x=>(!filter||group(x)===filter)&&(!search||[
-    x.entity_id,x.record_type,x.field_name,names[x.field_name],users[x.actor_id]||'',display(x.old_value),display(x.new_value)
-   ].join(' ').toLowerCase().includes(search)));
-  r.querySelector('.gr-activity-status').textContent=(active?.entityId?'Record history · ':'')+list.length+' visible changes'+(canMore?' · older available':'');
+  const list=records;
+  r.querySelector('.gr-activity-status').textContent='Record '+active.entityId+' · '+list.length+' saved changes'+(canMore?' · older available':'');
   r.querySelector('.gr-activity-feed').innerHTML=list.map(x=>{
    const actor=x.actor_id?(users[x.actor_id]||'Employee '+x.actor_id.slice(0,8)):'System / service';
    const subject=x.entity_id||x.record_type||x.entity_table;
@@ -102,7 +93,7 @@
    return '<article class="gr-activity-entry"><span class="gr-activity-avatar">'+esc(actor.charAt(0).toUpperCase())+'</span><div><div class="gr-activity-line"><strong>'+esc(actor)+'</strong><time datetime="'+esc(x.occurred_at)+'">'+esc(readableTime(x.occurred_at))+'</time></div>'+
     '<div class="gr-activity-context">'+esc(group(x))+' · '+esc(subject)+' · '+esc(what)+'</div>'+
     '<div class="gr-activity-change">'+esc(label)+(x.field_name!=='__record__'?' : <span class="gr-activity-previous">'+esc(display(x.old_value))+'</span> → <b>'+esc(display(x.new_value))+'</b>':'')+'</div></div></article>';
-  }).join('')||'<p class="gr-activity-empty">No matching changes have been recorded yet. Existing historical test-browser edits are not treated as live server changes.</p>';
+  }).join('')||'<p class="gr-activity-empty">No changes recorded for this record yet.</p>';
   r.querySelector('[data-more]').hidden=!canMore;
  }
  window.GreenRichERPActivity={install,open,close,moduleForPage:isPage};
