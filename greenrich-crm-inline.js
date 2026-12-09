@@ -1138,7 +1138,9 @@ window.GreenRichCRM={
    client,companyIds:permittedCompanies,
    onData:(companyId,store)=>{
     if(companyId===activeCompany)data=attachSharedCustomers(store);
-    if(root?.isConnected)render();
+    // Background cloud sync updates in-memory data only. Never rebuild an open
+    // customer/lead/order form or detail view; user navigation controls redraws.
+    if(root?.isConnected&&page==='dashboard')render();
    },
    onNotice:message=>toast(message)
   });
