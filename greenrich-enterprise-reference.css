@@ -1,0 +1,220 @@
+/* Greenrich ONE professional enterprise ERP — Screenshot-aligned visual architecture.
+ * Presentation only. No stock, financial, approval, CRM, manufacturing or sync logic.
+ * Existing controls keep their original events and permissions. */
+#app.app{
+ --erp-brand:#194bdf;--erp-brand-dark:#143bb0;--erp-brand-soft:#f0f3ff;
+ --erp-accent:#4f46e5;--erp-ink:#182338;--erp-body:#475569;--erp-muted:#83909e;
+ --erp-white:#fff;--erp-bg:#f8fafc;--erp-edge:#e2e8f0;--erp-soft-edge:#edf0f5;
+ background:#f8fafc;color:#182338;
+}
+#app.app #content{padding:20px 22px 32px;max-width:none}
+#app.app .gr-crm-inner,#app.app .gr-mfg,#app.app .gr-inventory,#app.app .gr-prod{max-width:none;width:100%;min-width:0}
+#app.app .gr-crm-header{
+ display:flex;align-items:flex-start;justify-content:space-between;gap:24px;
+ padding:3px 0 20px;background:transparent!important;border:0!important;
+ box-shadow:none!important
+}
+#app.app .gr-crm-header small{color:#63758e;font-size:11px;letter-spacing:.065em;font-weight:700}
+#app.app #page-heading{font-size:25px!important;letter-spacing:-.045em;line-height:1.2;font-weight:750;color:#152238;margin:4px 0 8px}
+#app.app #page-subtitle{font-size:13px;line-height:1.55;color:#64748b;max-width:650px;margin:0}
+#app.app .gr-crm-header-right{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+#app.app #primary-action,#app.app .gr-inv-add-new,#app.app .gr-contact-add,#app.app .gr-mfg-primary,
+#app.app .gr-prod .gr-ops-primary{background:#194bdf!important;border:1px solid #194bdf!important;color:#fff!important;
+ padding:10px 16px!important;border-radius:9px!important;font-size:13px!important;font-weight:700!important;
+ box-shadow:0 2px 5px rgba(25,75,223,.09)!important}
+#app.app :is(#primary-action,.gr-inv-add-new,.gr-contact-add,.gr-mfg-primary):hover{background:#153fc1!important;border-color:#153fc1!important}
+#app.app :is(#sales,#dispatch,#customers,#tasks,#products,#leads){min-width:0}
+#app.app #sales.gr-enterprise-list-page{display:flex;flex-direction:column;gap:0}
+#app.app #orders-status-report{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
+ background:transparent!important;padding:0!important;margin:0 0 22px!important;border:0!important;
+ box-shadow:none!important
+}
+#app.app #orders-status-report .gr-order-stat{
+ background:#fff!important;min-width:0;min-height:124px;border:1px solid #e2e8f0!important;
+ border-radius:12px!important;box-shadow:none!important;padding:19px 20px!important;
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px!important
+}
+#app.app #orders-status-report .gr-order-stat span{font-size:12px!important;font-weight:500;color:#64748b}
+#app.app #orders-status-report .gr-order-stat strong{font-size:23px!important;font-weight:750;color:#182338;letter-spacing:-.035em;line-height:1.17;font-variant-numeric:tabular-nums}
+#app.app #orders-status-report .gr-order-stat small{font-size:11px!important;color:#7c8b9a;line-height:1.3}
+#app.app .gr-enterprise-workspace{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;
+ box-shadow:0 1px 3px rgba(15,23,42,.02)}
+#app.app .gr-enterprise-status-tabs{
+ display:flex;align-items:stretch;gap:4px;overflow-x:auto;padding:10px 18px 0;
+ border-bottom:1px solid #e7ecf2;background:#fff;white-space:nowrap
+}
+#app.app .gr-enterprise-status-tabs button{
+ appearance:none;flex:none;display:inline-flex;gap:9px;align-items:center;
+ border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;
+ background:transparent!important;color:#64748b!important;padding:13px 15px 12px!important;
+ font-size:12.8px!important;font-weight:600!important;box-shadow:none!important
+}
+#app.app .gr-enterprise-status-tabs button.active,#app.app .gr-enterprise-status-tabs button[aria-current=page]{
+ color:#194bdf!important;border-bottom-color:#194bdf!important
+}
+#app.app .gr-enterprise-status-tabs button:hover{background:#f8faff!important;color:#194bdf!important}
+#app.app .gr-enterprise-tab-count{
+ border-radius:999px;background:#f1f5f9;padding:1px 7px;color:#64748b;
+ font-size:11px;font-variant-numeric:tabular-nums
+}
+#app.app .gr-enterprise-status-tabs button.active .gr-enterprise-tab-count{background:#eff2ff;color:#194bdf}
+#app.app .gr-enterprise-filter-row{
+ display:flex;align-items:flex-end;gap:12px;justify-content:space-between;flex-wrap:wrap;
+ padding:13px 18px;background:#fafbfe;border-bottom:1px solid #e7ecf2
+}
+#app.app #sales .gr-order-filters{flex:1 1 800px;display:flex;align-items:flex-end;flex-wrap:wrap;gap:9px;
+ padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+#app.app #sales .gr-order-filters label{display:flex;flex-direction:column;gap:3px;min-width:110px;font-size:10px;color:#708093}
+#app.app #sales .gr-order-filters .gr-order-search{flex:1 1 250px;min-width:220px;order:-1}
+#app.app #sales .gr-order-filters :is(select,input){font-size:12px!important;border:1px solid #dce3ed!important;
+ height:37px!important;padding:7px 9px!important;background:#fff!important;border-radius:8px!important;min-width:0!important}
+#app.app #sales .gr-order-filter-reset{align-self:flex-end}
+#app.app .gr-enterprise-density{
+ display:flex;align-items:center;gap:2px;align-self:flex-end;white-space:nowrap;color:#718095;font-size:11px;padding-bottom:1px
+}
+#app.app .gr-enterprise-density span{margin-right:7px}
+#app.app .gr-enterprise-density button{
+ padding:9px 10px!important;background:#fff!important;color:#64748b!important;
+ border:1px solid #e1e6ee!important;border-radius:6px!important;font-weight:500!important;font-size:11px!important;box-shadow:none!important
+}
+#app.app .gr-enterprise-density button[aria-pressed=true]{background:#eff2ff!important;color:#194bdf!important;font-weight:700!important;border-color:#cbd5ff!important}
+#app.app #sales .gr-orders-table-head{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+ margin:0!important;padding:14px 18px!important;border-bottom:1px solid #e7ecf2;
+ background:#fff!important;box-shadow:none!important
+}
+#app.app #sales .gr-orders-table-head h3{font-size:14px;font-weight:700;color:#1d2b43;margin:0 0 2px}
+#app.app #sales .gr-orders-table-head p{margin:0;font-size:11px;color:#7c899b}
+#app.app #sales .gr-orders-card{margin:0!important;border:0!important;box-shadow:none!important;border-radius:0!important;background:#fff!important}
+#app.app #sales .gr-orders-scroll{max-width:100%;overflow:auto;margin:0}
+#app.app #sales .gr-orders-table{width:100%;min-width:990px;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#app.app #sales .gr-orders-table thead th{position:sticky;top:0;z-index:1;background:#f8fafc!important;
+ color:#64748b!important;border-bottom:1px solid #e2e8f0!important;
+ font-size:10.7px!important;letter-spacing:.065em!important;text-transform:uppercase!important;
+ font-weight:750!important;text-align:left;padding:13px 16px!important;white-space:nowrap}
+#app.app #sales .gr-orders-table tbody td{background:#fff!important;border-bottom:1px solid #ebeff5!important;
+ padding:11px 16px!important;min-height:50px;font-size:12.5px!important;color:#1e293b;vertical-align:middle}
+#app.app #sales .gr-orders-table tbody tr:hover td{background:#f7f9ff!important}
+#app.app .gr-enterprise-comfortable #sales .gr-orders-table tbody td{padding-top:20px!important;padding-bottom:20px!important}
+#app.app #sales .gr-orders-footer{background:#fff!important;border-top:1px solid #e7ecf2;padding:12px 16px!important;font-size:12px;color:#66768b}
+#app.app #sales .gr-order-approval-tag{border-radius:999px!important;padding:5px 10px!important;font-size:11px!important;font-weight:650}
+#app.app #sales .gr-orders-card :is(button,a):focus-visible,
+#app.app .gr-enterprise-status-tabs button:focus-visible{outline:2px solid #194bdf!important;outline-offset:2px}
+#app.app #dispatch{display:flex;flex-direction:column;gap:12px}
+#app.app #dispatch .gr-dispatch-heading{order:0;margin:0!important;padding:0 0 7px!important;background:transparent!important;border:0!important}
+#app.app #dispatch .gr-dispatch-heading h3{color:#182338;font-size:22px;letter-spacing:-.035em}
+#app.app #dispatch .gr-dispatch-heading p{color:#64748b;font-size:12px}
+#app.app #dispatch #dispatch-metrics{order:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px!important;margin:0 0 10px!important}
+#app.app #dispatch #dispatch-metrics > *{border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:17px 18px;box-shadow:none}
+#app.app #dispatch .gr-dispatch-filters{order:2;display:flex;flex-wrap:wrap;align-items:flex-end;gap:9px!important;
+ border:1px solid #e2e8f0;border-bottom:0;border-radius:12px 12px 0 0;padding:13px 16px!important;margin:0!important;background:#fafbfe}
+#app.app #dispatch .gr-dispatch-filters label{font-size:10px;color:#718095;flex:0 1 140px}
+#app.app #dispatch .gr-dispatch-filters label:has(#dispatch-search){flex:1 1 230px;order:-1}
+#app.app #dispatch .gr-dispatch-filters :is(input,select){font-size:12px;min-height:36px;border-radius:7px!important}
+#app.app #dispatch .table-card{order:3;margin-top:-12px!important;border:1px solid #e2e8f0!important;border-top:0!important;
+ border-radius:0 0 12px 12px!important;overflow:hidden;box-shadow:none!important}
+#app.app #dispatch table{width:100%;font-variant-numeric:tabular-nums;font-size:12.5px}
+#app.app #dispatch thead th{position:sticky;top:0;background:#f8fafc!important;
+ text-transform:uppercase;letter-spacing:.06em;font-size:10.7px;color:#64748b;padding:12px 13px!important}
+#app.app #dispatch tbody td{padding:12px 13px!important;border-bottom:1px solid #e9edf3!important;vertical-align:middle}
+#app.app #dispatch tbody tr:hover td{background:#f7f9ff}
+#app.app .gr-enterprise-kpis{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 20px;min-width:0
+}
+#app.app .gr-enterprise-kpi{
+ min-width:0;display:flex;flex-direction:column;gap:9px;justify-content:center;
+ background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px 19px;
+ min-height:103px;box-shadow:none
+}
+#app.app .gr-enterprise-kpi small{font-size:12px;font-weight:500;color:#64748b}
+#app.app .gr-enterprise-kpi strong{font-weight:750;font-size:24px;line-height:1.15;color:#182338;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+#app.app .gr-mfg-heading{padding:2px 0 10px!important;margin-bottom:9px!important}
+#app.app .gr-mfg-heading h2{font-size:25px!important;letter-spacing:-.045em}
+#app.app .gr-mfg-topnav{border:0!important;border-bottom:1px solid #e2e8f0!important;border-radius:0!important;
+ padding:0 4px!important;box-shadow:none!important;background:transparent!important;margin:0 0 12px!important}
+#app.app .gr-mfg-topnav button{border:0!important;border-bottom:2px solid transparent!important;
+ border-radius:0!important;background:transparent!important;padding:12px 15px!important;color:#64748b!important}
+#app.app .gr-mfg-topnav button.active{background:transparent!important;color:#194bdf!important;border-bottom-color:#194bdf!important}
+#app.app .gr-mfg-detail-tabs{background:#fff!important;border:1px solid #e2e8f0!important;border-radius:10px!important;
+ padding:5px!important;margin-bottom:16px}
+#app.app .gr-mfg-detail-tabs button.active{color:#194bdf!important;background:#eff2ff!important}
+#app.app .gr-mfg-toolbar,#app.app .gr-inv-catalog-head,#app.app .gr-prod-head{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ gap:13px;padding:15px 17px!important;margin:0!important;border:1px solid #e2e8f0!important;
+ border-radius:12px 12px 0 0!important;background:#fff!important;box-shadow:none!important
+}
+#app.app .gr-mfg-toolbar h3,#app.app .gr-inv-catalog-head h3,#app.app .gr-prod-head h3{
+ color:#182338;font-size:16px;letter-spacing:-.025em;font-weight:700
+}
+#app.app .gr-mfg-toolbar-end{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px}
+#app.app .gr-mfg-toolbar-end input{min-width:min(270px,100%)}
+#app.app .gr-mfg-tablewrap{border:1px solid #e2e8f0!important;border-top:0!important;
+ border-radius:0 0 12px 12px!important;box-shadow:none!important;margin-bottom:18px}
+#app.app .gr-mfg-table thead th,#app.app .gr-prod table thead th{
+ position:sticky;top:0;background:#f8fafc!important;color:#63748b;font-size:10.7px!important;
+ text-transform:uppercase;letter-spacing:.06em;padding:12px 14px!important;border-bottom:1px solid #e2e8f0
+}
+#app.app .gr-mfg-table tbody td,#app.app .gr-prod table tbody td{padding:13px 14px!important;
+ background:#fff;border-bottom:1px solid #ebeff5;vertical-align:middle;font-size:12.5px;color:#25354a}
+#app.app .gr-mfg-table tbody tr:hover td,#app.app .gr-prod table tbody tr:hover td{background:#f7f9ff}
+#app.app .gr-mfg-link{color:#194bdf!important;font-size:12.5px;font-weight:700!important}
+#app.app .gr-prod{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+#app.app .gr-prod-head{border-radius:12px!important;margin-bottom:17px!important}
+#app.app .gr-prod > table,#app.app .gr-prod .gr-prod-table{border:1px solid #e2e8f0;border-radius:10px;background:#fff;overflow:hidden}
+#app.app .gr-inv-head{padding:4px 0 14px!important;align-items:center}
+#app.app .gr-inv-head h2{font-size:25px!important}
+#app.app .gr-inv-tabs{margin:0 0 17px!important;border:0!important;border-bottom:1px solid #e2e8f0!important;
+ padding:0!important;border-radius:0!important;background:transparent!important}
+#app.app .gr-inv-tabs button{border-radius:0!important;border-bottom:2px solid transparent!important}
+#app.app .gr-inv-tabs button.active{border-bottom-color:#194bdf!important;background:transparent!important}
+#app.app .gr-inv-controls{background:#fafbfe!important;border-radius:0!important;border-top:0!important;
+ border-bottom:0!important;padding:12px 16px!important}
+#app.app .gr-inv-stats{gap:12px;margin:16px 0}
+#app.app .gr-inv-stats article{background:#fff!important;border:1px solid #e2e8f0!important;
+ border-radius:12px!important;padding:17px 19px!important;box-shadow:none!important}
+#app.app .gr-inv-stats article strong{color:#182338;font-size:23px;font-weight:750;font-variant-numeric:tabular-nums}
+#app.app .gr-inv-scroll{border:1px solid #e2e8f0!important;border-radius:0 0 12px 12px!important;box-shadow:none!important}
+#app.app .gr-inv-scroll th{background:#f8fafc!important;font-size:10.7px!important;letter-spacing:.055em;
+ color:#66778b;text-transform:uppercase;padding:13px 15px!important}
+#app.app .gr-inv-scroll td{padding:12px 15px!important;font-size:12.5px;color:#24354b;border-bottom:1px solid #e9edf3}
+#app.app .gr-inv-scroll tbody tr:hover td{background:#f7f9ff!important}
+#app.app .gr-contact-manager,#app.app .gr-contact-top,#app.app .gr-contact-toolbar,
+#app.app .gr-contact-metrics,#app.app .gr-contact-table{max-width:none}
+#app.app .gr-contact-top,#app.app .gr-contact-toolbar{background:#fff!important;border:1px solid #e2e8f0!important;
+ border-radius:11px!important;padding:14px 16px!important;box-shadow:none!important}
+#app.app .gr-contact-metrics > *{background:#fff!important;border:1px solid #e2e8f0!important;
+ border-radius:12px!important;box-shadow:none!important}
+#app.app .gr-contact-table{border:1px solid #e2e8f0!important;border-radius:10px;overflow:auto;background:#fff}
+#app.app .gr-contact-table th{font-size:10.7px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;background:#f8fafc}
+#app.app :is(.gr-contact-manager,.gr-invoice-settings,.gr-hsn-settings) :is(input,select,textarea,button):focus-visible{
+ outline:2px solid #194bdf!important;outline-offset:2px}
+#app.app :is(.gr-mfg-table,.gr-inv-scroll table,.gr-prod table,.gr-orders-table,#dispatch table,.gr-contact-table)
+ :is(td.numeric,th.numeric,td[align="right"],th[align="right"]){text-align:right;font-variant-numeric:tabular-nums}
+#app.app .gr-ops-outline,#app.app .gr-inventory button:not(.gr-inv-add-new):not(.gr-inv-create-submit){
+ border-radius:8px}
+#app.app :is(.gr-mfg-document,.gr-mfg-work-detail,.gr-inv-detail-panel,.gr-inv-product-hero,.gr-prod-po-template){
+ border-radius:12px!important;border:1px solid #e2e8f0!important;box-shadow:none!important;background:#fff!important}
+@media(max-width:1190px){
+ #app.app #orders-status-report{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #app.app #dispatch #dispatch-metrics,#app.app .gr-enterprise-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app.app .gr-enterprise-filter-row{align-items:stretch}
+}
+@media(max-width:760px){
+ #app.app #content{padding:12px}
+ #app.app #page-heading{font-size:21px!important}
+ #app.app .gr-crm-header{gap:12px;flex-direction:column}
+ #app.app #orders-status-report,#app.app #dispatch #dispatch-metrics,#app.app .gr-enterprise-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #app.app #orders-status-report .gr-order-stat{padding:13px!important;min-height:95px}
+ #app.app #orders-status-report .gr-order-stat strong{font-size:19px!important}
+ #app.app .gr-enterprise-kpi{padding:13px;min-height:90px}
+ #app.app .gr-enterprise-kpi strong{font-size:20px}
+ #app.app .gr-enterprise-status-tabs{padding-left:7px;padding-right:7px}
+ #app.app .gr-enterprise-status-tabs button{padding:11px!important}
+ #app.app .gr-enterprise-filter-row{padding:10px}
+ #app.app #sales .gr-order-filters .gr-order-search{flex-basis:100%}
+ #app.app .gr-mfg-toolbar-end input{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){
+ #app.app .gr-enterprise-workspace *{transition:none!important;animation:none!important}
+}
