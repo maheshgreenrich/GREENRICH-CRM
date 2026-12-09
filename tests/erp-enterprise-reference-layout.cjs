@@ -17,7 +17,9 @@ assert(css.includes('#app.app #sales.gr-enterprise-list-page.active')&&css.inclu
 assert(sale.includes('data-sales-status=')&&sale.includes('const visibleSales=sales.filter(activeView[2])'),'Status tabs filter existing real orders');
 assert(sale.includes("root.classList.toggle('gr-enterprise-comfortable'"),'Density selector changes table layout');
 assert(mfg.includes('gr-enterprise-kpis')&&mfg.includes('+ Create Manufacturing Order'),'Manufacturing has KPI row and contextual creation');
+assert(mfg.includes('data-mfg-status-tab=')&&mfg.includes('data-mfg-work-status-tab='),'Manufacturing and Work Order tabs must filter by actual status');
 assert(production.includes('gr-enterprise-kpis')&&production.includes('+ Create Purchase Order'),'Purchase has KPI row and contextual creation');
+assert(production.includes('data-prod-po-view=')&&production.includes('poViewStatus'),'Purchase Orders need real status tabs');
 for(const sel of ['#app.app #sales','#app.app #dispatch','#app.app .gr-enterprise-kpis','#app.app .gr-inv-scroll','#app.app .gr-contact-table'])assert(css.includes(sel),'Shared style selector missing: '+sel);
 assert(!/setInterval\s*\(/.test(css),'Layout stylesheet cannot auto-refresh pages');
 console.log('PASS: screenshot-aligned ERP layout, real-order status tabs, density and cross-module styling');
