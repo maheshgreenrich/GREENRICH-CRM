@@ -20,7 +20,7 @@ Keep these 3 existing private Script Properties:
 - `GREENRICH_PUBLISHABLE_KEY`
 - `GREENRICH_IMPORT_TOKEN`
 
-The token remains private in Google Apps Script Properties and is never saved in the public frontend. In Apps Script **Code.gs**, replace old code with the new central code, **Save**, run `greenrichTestConnection` (should list active configured sources), run `greenrichInstallTrigger` once to reinstall the five-minute time-driven trigger, then run `greenrichSyncNow` for an immediate test.
+The token remains private in Google Apps Script Properties and is never saved in the public frontend. In Apps Script **Code.gs**, replace old code with the new central code, **Save**, run `greenrichTestConnection` (should list active configured sources), run `greenrichInstallTrigger` once to reinstall the one-minute time-driven trigger, then run `greenrichSyncNow` for an immediate test.
 
 **Do not deploy as a Web App.** The new script runs inside the existing Apps Script project using the Google account's authorized access to each connected Sheet. This account must have access to every registered spreadsheet. If access is missing, the manager shows a source-specific error instead of silently dropping leads.
 
@@ -38,12 +38,12 @@ The token remains private in Google Apps Script Properties and is never saved in
 - Do not auto-import historical rows until the correct company, mapping, and assignment are reviewed.
 - This implementation processes appended rows. It does **not** retroactively update previously imported enquiries if an old spreadsheet row is edited.
 - Source credentials are based on the existing company's Admin-managed integration token. Other Admin accounts need their own configured token; rotation requires updating the Google Script Property.
-- The current scheduler polls every five minutes; it is near-real-time, not instantaneous. Google Apps Script and Supabase usage quotas apply.
+- The intended scheduler polls every one minute once the Google Apps Script trigger is installed and authorized; it is near-real-time, not instantaneous. Google Apps Script and Supabase usage quotas apply.
 - New connections are settings-only until the Google Apps Script owner replaces the script and authorizes the trigger. GitHub/Supabase cannot remotely install that trigger.
 - For high-volume or immediate webhook delivery, migrate to a central Google Sheets API/Meta webhook service with monitored queues.
 
 ## Confirm production readiness
-1. Add a new Sheet with only test leads, verify **new-only** cursor and 5-minute sync.
+1. Add a new Sheet with only test leads, verify **new-only** cursor and 1-minute sync.
 2. Confirm source and company, employee assignment, product interest and raw answer mapping.
 3. Submit two *different rows* using the same phone; both leads must appear, second flagged duplicate.
 4. Rerun the same batch; no third copy.
