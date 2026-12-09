@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,refreshTimer:null,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[]});
+ const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -139,6 +139,8 @@
   const boms=byCompany(S.boms).filter(x=>x.company_id===company&&x.payload?.parent_code===d.product_code);
   const revisions=[...new Set(boms.map(x=>x.payload?.revision||'Draft 0'))];
   const statusInfo=stage==='Cancelled'?' · Cancelled':'';
+  const creator=S.users.find(u=>u.id===S.selected?.created_by||u.id===d.created_by);
+  const createdBy=creator?.full_name||creator?.username||d.created_by_name||S.selected?.created_by||d.created_by||'Not recorded';
   return '<div class="gr-mfg-detail-header"><div class="gr-mfg-document-nav">'+
     '<button type="button" class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>New</button>'+
     '<div class="gr-mfg-breadcrumb"><span>Manufacturing Orders</span><strong>'+esc(existing?ref(S.selected):'New')+'</strong></div>'+
@@ -151,7 +153,7 @@
     '<span>'+pill(stage)+'</span>')+
    '</div>'+steps(stage)+'<small>'+esc(statusInfo)+'</small></div>'+
    '<div class="gr-mfg-detail-grid"><div class="gr-mfg-document">'+
-   '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+
+   '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+ (existing?'<p class="gr-mfg-muted">Created on: '+esc(S.selected.created_at?new Date(S.selected.created_at).toLocaleString('en-IN'):'Not recorded')+' · Created by: '+esc(createdBy)+'</p>':'')+
    '<div class="gr-mfg-grid">'+
    '<label class="gr-mfg-field"><span>Source Sales Order</span><select data-mo-field="source_sale_id"'+(readOnly?' disabled':'')+'>'+saleOptions()+'</select><small>Live CRM source · select an SO to fill product and quantity.</small></label>'+
    '<label class="gr-mfg-field"><span>Product <sup>*</sup></span><select data-mo-field="product_code"'+(readOnly?' disabled':'')+'>'+productOptions(company,d.product_code,true)+'</select></label>'+
@@ -169,7 +171,8 @@
   const record=byCompany(S.work).find(x=>x.record_id===S.selectedWork);
   if(!record)return '<div class="gr-mfg-empty">Work Order not found in this company.</div>';
   const p=record.payload||{},reference=p.work_order_no||p.work_order_ref||p.work_number||record.record_id;
-  const fields=[['Product',p.product_name||p.product_code||p.material_code||'—'],['Operation',p.operation||'—'],['Quantity',(p.quantity??p.planned_qty??p.qty??'—')+' '+(p.uom||'nos')],['Work Centre / Vendor',p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—'],['Responsible',p.responsible||p.operator||'—'],['Scheduled Date',p.scheduled_date||p.scheduled_at||'—'],['Status',p.status||'Draft'],['Manufacturing Order',p.mo_ref||p.mo_number||p.manufacturing_order||'—']];
+  const author=S.users.find(u=>u.id===(p.created_by||record.created_by));
+  const fields=[['Created On',p.created_at||record.created_at||'Not recorded'],['Created By',author?.full_name||author?.username||p.created_by_name||p.created_by||record.created_by||'Not recorded'],['Product',p.product_name||p.product_code||p.material_code||'—'],['Operation',p.operation||'—'],['Quantity',(p.quantity??p.planned_qty??p.qty??'—')+' '+(p.uom||'nos')],['Work Centre / Vendor',p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—'],['Responsible',p.responsible||p.operator||'—'],['Scheduled Date',p.scheduled_date||p.scheduled_at||'—'],['Status',p.status||'Draft'],['Manufacturing Order',p.mo_ref||p.mo_number||p.manufacturing_order||'—']];
   const components=Array.isArray(p.components)?p.components:[];
   return '<div class="gr-mfg-detail-header"><div class="gr-mfg-document-nav"><button type="button" class="gr-mfg-outline" data-mfg-work-back>‹ Work Orders</button><strong>'+esc(reference)+'</strong></div>'+
    '<button type="button" class="gr-mfg-outline" data-mfg-work-audit>◷ Activities</button></div>'+
@@ -181,16 +184,17 @@
   const list=byCompany(S.work);
   return '<div class="gr-mfg-toolbar"><div><h3>Work Orders</h3><p class="gr-mfg-muted">Linked production operations (existing records)</p></div></div>'+
    '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Reference</th><th>Operation</th><th>Product</th><th>Work Centre / Vendor</th><th>Quantity</th><th>Status</th></tr></thead><tbody>'+
-  (list.length?list.map(r=>{const p=r.payload||{};return '<tr><td><button type="button" class="gr-mfg-link" data-mfg-work-open="'+esc(r.record_id)+'">'+esc(p.work_order_no||p.work_order_ref||p.work_number||r.record_id)+'</button></td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—')+'</td><td>'+esc(p.quantity??p.planned_qty??p.qty??'—')+' '+esc(p.uom||'nos')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
+  (list.length?list.map(r=>{const p=r.payload||{};return '<tr data-mfg-work-open="'+esc(r.record_id)+'"><td><button type="button" class="gr-mfg-link" data-mfg-work-open="'+esc(r.record_id)+'">'+esc(p.work_order_no||p.work_order_ref||p.work_number||r.record_id)+'</button></td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—')+'</td><td>'+esc(p.quantity??p.planned_qty??p.qty??'—')+' '+esc(p.uom||'nos')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
    '<tr><td colspan="6" class="gr-mfg-empty">No Work Orders recorded. This section is ready for the next manufacturing workflow instructions.</td></tr>')+
    '</tbody></table></div>';
  }
  function scrapList(){
   const records=(S.scrapEntries||[]).filter(x=>inScope(x));
   const h='<div class="gr-mfg-toolbar"><div><h3>Scrap & Wastage</h3><p class="gr-mfg-muted">Live production ledger · read-only. No physical stock adjustments here.</p></div></div>';
+  if(S.selectedScrap!==null){const x=records[S.selectedScrap];if(!x)return '<button type="button" data-mfg-scrap-back>← Scrap</button><p>Record no longer available.</p>';return '<button type="button" class="gr-mfg-outline" data-mfg-scrap-back>← Scrap & Wastage</button><h2>'+esc(x.reference||x.movement||'Scrap entry')+'</h2><div class="gr-mfg-work-detail">'+[['Date',x.created_at],['Material ID',x.material_id],['Product ID',x.product_id],['Reference',x.reference],['Movement',x.movement],['Quantity',x.quantity],['Company',labelCo(x.company_id)]].map(([key,value])=>'<div class="gr-mfg-work-detail-field"><span>'+esc(key)+'</span><strong>'+esc(value??'—')+'</strong></div>').join('')+'</div>'}
   if(S.scrapEntries===null)return h+'<div class="gr-mfg-empty">Production ledger not accessible for this user.</div>';
   return h+'<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Date</th><th>Material / Product</th><th>Reference</th><th>Movement</th><th>Quantity</th></tr></thead><tbody>'+
-   (records.length?records.map(x=>'<tr><td>'+esc(x.created_at?new Date(x.created_at).toLocaleDateString('en-IN'):'—')+'</td><td>'+esc(x.material_id||x.product_id||'—')+'</td><td>'+esc(x.reference||'—')+'</td><td>'+esc(x.movement||'—')+'</td><td>'+fmt(x.quantity)+'</td></tr>').join(''):'<tr><td colspan="5" class="gr-mfg-empty">No recorded scrap or wastage.</td></tr>')+'</tbody></table></div>';
+   (records.length?records.map((x,i)=>'<tr><td>'+ '<button type="button" class="gr-mfg-link" data-mfg-scrap-open="'+i+'">'+esc(x.created_at?new Date(x.created_at).toLocaleDateString('en-IN'):'—')+'</button></td><td>'+esc(x.material_id||x.product_id||'—')+'</td><td>'+esc(x.reference||'—')+'</td><td>'+esc(x.movement||'—')+'</td><td>'+fmt(x.quantity)+'</td></tr>').join(''):'<tr><td colspan="5" class="gr-mfg-empty">No recorded scrap or wastage.</td></tr>')+'</tbody></table></div>';
  }
  function rowsHtml(head,rows,empty){
   return '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
@@ -254,10 +258,11 @@
   return S.sub.quality==='scrap'?scrapList():'<div data-mfg-production-tab="quality">Loading live Quality Check…</div>';
  }
  function vendorsView(){
+  if(S.selectedVendor){const record=byCompany(S.vendors).find(v=>v.record_id===S.selectedVendor.id&&v.company_id===S.selectedVendor.company);if(!record)return '<button type="button" data-mfg-vendor-back>← Vendors</button><p>Vendor unavailable.</p>';const p=record.payload||{};return '<button type="button" class="gr-mfg-outline" data-mfg-vendor-back>← Vendors</button><h2>'+esc(p.name||record.record_id)+'</h2><div class="gr-mfg-work-detail">'+[['Company',labelCo(record.company_id)],['Role',p.category||p.source],['Contact',p.contact_person],['Phone',p.phone||p.mobile],['Email',p.email],['Address',p.address],['Created On',p.created_at||record.created_at],['Created By',p.created_by_name||p.created_by],['Notes',p.notes]].map(([key,value])=>'<div class="gr-mfg-work-detail-field"><span>'+esc(key)+'</span><strong>'+esc(value??'Not recorded')+'</strong></div>').join('')+'</div>'}
   const jobs=byCompany(S.docs).filter(d=>d.kind==='job'&&!['completed','closed','cancelled'].includes(norm(d.status)));
   return '<h3>Vendors</h3>'+rowsHtml(['Vendor','Company','Role','Open jobs','Material balance','Notes'],byCompany(S.vendors).map(v=>{
    const p=v.payload||{},name=p.name||v.record_id,matching=jobs.filter(j=>norm(j.payload?.vendor?.name)===norm(name));
-   return [esc(name),esc(labelCo(v.company_id)),esc(p.category||p.source||'Vendor'),fmt(matching.length),
+   return ['<button type="button" class="gr-mfg-link" data-mfg-vendor-open="'+esc(v.record_id)+'" data-mfg-company="'+esc(v.company_id)+'">'+esc(name)+'</button>',esc(labelCo(v.company_id)),esc(p.category||p.source||'Vendor'),fmt(matching.length),
     esc(matching.map(j=>fmt(j.payload?.remaining||0)+' '+(j.payload?.material?.uom||'')).join(', ')||'—'),esc(p.notes||'—')];
   }),'No vendors recorded in Vendor Master.');
  }
@@ -478,7 +483,7 @@
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
   S.host=host;S.ctx=ctx;S.section=ctx.workspace==='purchase'?'purchase':'orders';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
-  S.purchaseDetail=null;S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];S.selectedWork=null;
+  S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];S.selectedWork=null;
   S.problem='';S.search='';S.statusFilter='all';
   host.addEventListener('input',e=>{
    if(e.target.matches('[data-mfg-search]')){S.search=e.target.value;const field=e.target;const pos=field.selectionStart;draw();const next=host.querySelector('[data-mfg-search]');if(next){next.focus();next.setSelectionRange(pos,pos)}return}
@@ -494,9 +499,13 @@
    const b=e.target.closest('button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open]');
    if(!b||b.disabled)return;
    const section=b.dataset.mfgSection;
-   if(section&&(sections.includes(section)||(S.ctx.workspace==='purchase'&&section==='purchase'))){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.selectedWork=null;S.purchaseDetail=null;S.draft=null;S.problem='';draw();return}
-   if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;S.selectedWork=null;S.purchaseDetail=null;draw()}return}
+   if(section&&(sections.includes(section)||(S.ctx.workspace==='purchase'&&section==='purchase'))){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.draft=null;S.problem='';draw();return}
+   if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;draw()}return}
    if(b.dataset.mfgOverview){if(b.dataset.mfgOverview==='purchase'&&S.ctx.workspace!=='purchase'){S.ctx.openPurchase?.();return}S.section=b.dataset.mfgOverview;if(b.dataset.mfgOverviewSub&&S.sub[S.section])S.sub[S.section]=b.dataset.mfgOverviewSub;draw();return}
+   if(b.hasAttribute('data-mfg-vendor-back')){S.selectedVendor=null;draw();return}
+   if(b.dataset.mfgVendorOpen){const x=S.vendors.find(v=>v.record_id===b.dataset.mfgVendorOpen&&v.company_id===b.dataset.mfgCompany&&inScope(v.company_id));if(x){S.selectedVendor={id:x.record_id,company:x.company_id};draw()}return}
+   if(b.hasAttribute('data-mfg-scrap-back')){S.selectedScrap=null;draw();return}
+   if(b.dataset.mfgScrapOpen!==undefined){const i=Number(b.dataset.mfgScrapOpen);if(Number.isInteger(i)&&i>=0&&i<byCompany(S.scrapEntries||[]).length){S.selectedScrap=i;draw()}return}
    if(b.hasAttribute('data-mfg-purchase-back')){S.purchaseDetail=null;draw();return}
    if(b.dataset.mfgPurchaseOpen){const record=b.dataset.mfgPurchaseOpen==='pr'?S.requisitions.find(x=>x.record_id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgCompany):S.docs.find(x=>x.kind==='receipt'&&x.id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgCompany);if(record){S.purchaseDetail={kind:b.dataset.mfgPurchaseOpen,id:b.dataset.mfgRecordId,company:b.dataset.mfgCompany};draw()}return}
    if(b.hasAttribute('data-mfg-purchase-audit')){const d=S.purchaseDetail;if(d)window.GreenRichERPActivity?.open({companyId:d.company,entityTable:d.kind==='pr'?'gr_ops_records':'gr_production_documents',recordType:d.kind==='pr'?'requisition':'receipt',entityId:d.id,recordLabel:d.id});return}
