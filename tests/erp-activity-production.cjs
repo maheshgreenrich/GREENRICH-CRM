@@ -13,7 +13,8 @@ assert(inv.includes('function productBom(item,edges)')&&inv.includes("S.detailTa
 for(const u of ['nos','set','pair','box','roll','sheet','kg','g','ton','mtr','ft','ltr'])assert(inv.includes("'"+u+"'"),'Missing source unit '+u);
 assert(inv.includes("data-inv-product-audit"),'Activity in product detail');
 assert(inv.includes("min_stock")&&inv.includes("reorder_qty")&&inv.includes("incoming_qc"),'Product replenishment fields');
-assert(mfg.includes("['overview','purchase','orders','work','quality','vendors']"),'Exact source Manufacturing menus');
+assert(mfg.includes("['overview','orders','work','quality','vendors']"),'Manufacturing must not include Purchase top tab');
+assert(mfg.includes("purchase:[['pr','Requisitions'],['po','Purchase Orders'],['grn','Receipts (GRN)']]"),'Dedicated Purchase Orders workspace must include PR, PO and GRN');
 for(const word of ['Requisitions','Purchase Orders','Receipts (GRN)','Work Orders','Job Work','Rejections (NCR)','Scrap'])assert(mfg.includes(word),'Missing source submenu '+word);
 assert(mfg.includes('window.GreenRichProduction.render'),'Use existing production workflows');
 assert(mfg.includes('data-mfg-audit'),'MO Activity button');
@@ -27,5 +28,5 @@ assert(act.includes(".eq('company_id',scope.companyId).eq('entity_table',scope.e
 assert(mfg.includes('data-mfg-work-audit'),'Work Order detail Activity button');
 assert(html.includes('greenrich-erp-activity.js?v=20261209-record-safe-v3'));
 assert(html.includes('greenrich-inventory.js?v=20261209-product-bom-uom-v4'));
-assert(html.includes('greenrich-manufacturing.js?v=20261209-record-wo-v4'));
+assert(html.includes('greenrich-manufacturing.js?v=20261209-purchase-sidebar-detail-v3'));
 console.log('PASS: Source menus, all UOMs, live ERP workflows, company-scoped audit trail.');
