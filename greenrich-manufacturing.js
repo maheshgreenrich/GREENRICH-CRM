@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[]});
+ const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -266,8 +266,36 @@
     esc(matching.map(j=>fmt(j.payload?.remaining||0)+' '+(j.payload?.material?.uom||'')).join(', ')||'—'),esc(p.notes||'—')];
   }),'No vendors recorded in Vendor Master.');
  }
+ const detailStorageKey=()=>`gr-one-mfg-view:${S.ctx?.userId||'anonymous'}:${S.ctx?.workspace||'manufacturing'}:${S.company}`;
+ function saveDetailLocation(){
+  if(!S.persistenceReady||S.loading||!S.host?.isConnected)return;
+  try{sessionStorage.setItem(detailStorageKey(),JSON.stringify({
+   section:S.section,sub:S.sub,moId:S.screen==='detail'?S.selected?.id:null,
+   workId:S.selectedWork||null,purchaseDetail:S.purchaseDetail||null,
+   vendor:S.selectedVendor||null
+  }))}catch{}
+ }
+ function restoreDetailLocation(){
+  let saved;try{saved=JSON.parse(sessionStorage.getItem(detailStorageKey())||'null')}catch{return}
+  if(!saved||typeof saved!=='object')return;
+  if(S.ctx.workspace==='purchase')S.section='purchase';
+  else if(sections.includes(saved.section))S.section=saved.section;
+  if(saved.sub&&typeof saved.sub==='object'){
+   for(const key of Object.keys(S.sub))if((SUBS[key]||[]).some(x=>x[0]===saved.sub[key]))S.sub[key]=saved.sub[key];
+  }
+  const mo=S.rows.find(x=>x.id===saved.moId&&inScope(x.company_id));
+  if(S.section==='orders'&&mo){S.selected=mo;S.screen='detail';S.draft={...blank(),...(mo.payload||{})}}
+  const work=S.work.find(x=>x.record_id===saved.workId&&inScope(x.company_id));
+  if(S.section==='work'&&work)S.selectedWork=work.record_id;
+  const pd=saved.purchaseDetail;
+  if(S.section==='purchase'&&pd&&S.ctx.companies.includes(pd.company)&&
+   (pd.kind==='pr'?S.requisitions.some(x=>x.record_id===pd.id&&x.company_id===pd.company):S.docs.some(x=>x.id===pd.id&&x.company_id===pd.company&&x.kind==='receipt')))S.purchaseDetail=pd;
+  const v=saved.vendor;
+  if(S.section==='vendors'&&v&&S.vendors.some(x=>x.record_id===v.id&&x.company_id===v.company&&inScope(x.company_id)))S.selectedVendor=v;
+ }
  function draw(){
   if(!S.host)return;
+  saveDetailLocation();
   S.host.innerHTML='<section class="gr-mfg">'+heading(S.ctx?.workspace==='purchase'?'Purchase Orders':'Manufacturing',S.ctx?.workspace==='purchase'?'Requisitions · Purchase Orders · Receipts (GRN)':'Overview · Manufacturing Orders · Work Orders · Quality · Vendors')+
    topNav()+subNav()+(S.problem?'<div role="alert" class="gr-mfg-alert">'+esc(S.problem)+'</div>':'')+
    (S.loading?'<div class="gr-mfg-loading">Loading manufacturing data…</div>':
@@ -482,7 +510,7 @@
  async function mount(host,ctx){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.host=host;S.ctx=ctx;S.section=ctx.workspace==='purchase'?'purchase':'orders';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
+  S.host=host;S.ctx=ctx;S.persistenceReady=false;S.section=ctx.workspace==='purchase'?'purchase':'orders';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
   S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];S.selectedWork=null;
   S.problem='';S.search='';S.statusFilter='all';
   host.addEventListener('input',e=>{
@@ -533,6 +561,7 @@
    if(b.hasAttribute('data-mfg-bom-components')){addBOM();return}
   });
   await load();
+  restoreDetailLocation();S.persistenceReady=true;draw();
   // Deliberately no polling: a Purchase Order or Work Order detail is never reset to its list.
   // Explicit user actions and manual reloads are the only refresh triggers.
 
