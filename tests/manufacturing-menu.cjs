@@ -15,6 +15,6 @@ assert(js.includes('async function mountGreenrichErpTest('),'ERP frame renderer 
 assert(js.includes("mountGreenrichErpTest(c,'manufacturing')"),'Manufacturing must open new workspace');
 assert(!js.match(/const modules=\[[^\]]*'operations'/),'Operations & Production hidden from sidebar');
 assert(js.includes("page==='manufacturing'")&&js.includes("'manufacturing','marketing'"),'Refresh must preserve Manufacturing URL hash');
-assert(html.includes('greenrich-one.js?v=20261209-erp-mini-integrated-v1'),'Cache-busted script must be included');
+assert(html.includes('greenrich-one.js?v=20261209-erp-mini-secure-v2'),'Cache-busted script must be included');
 assert(!js.includes("Manufacturing Order Created"),'Menu addition must not create manufacturing orders');
 console.log('PASS: Manufacturing sidebar link below Inventory; authorized route; workspace loaded; Inventory unchanged.');
