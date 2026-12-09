@@ -163,7 +163,7 @@
   const activeView=categories.find(x=>x[0]===salesViewStatus)||categories[0];
   const visibleSales=sales.filter(activeView[2]);
   q('#orders-table-head').innerHTML='<tr>'+cols.map(key=>'<th scope="col">'+esc(dataColumns.find(c=>c[0]===key)?.[1]||key)+'</th>').join('')+'</tr>';
-  q('#sales-table').innerHTML=visibleSales.length?visibleSales.map(s=>'<tr>'+cols.map(key=>'<td data-order-cell="'+esc(key)+'">'+cell(s,key)+'</td>').join('')+'</tr>').join(''):
+  q('#sales-table').innerHTML=visibleSales.length?visibleSales.map(s=>'<tr tabindex="0" role="button" aria-label="View order '+esc(orderId(s))+' details" data-sales-inspect="'+esc(s.id)+'" data-sales-inspect-company="'+esc(s._companyId)+'">'+cols.map(key=>'<td data-order-cell="'+esc(key)+'">'+cell(s,key)+'</td>').join('')+'</tr>').join(''):
    '<tr><td colspan="'+cols.length+'" class="empty">No orders match these filters. Try changing the dates, company or search.</td></tr>';
   q('#sales-count').textContent=num(new Set(visibleSales.map(v=>v.internal_order_id||orderKey(v))).size)+' orders shown · '+num(visibleSales.length)+' sale lines · '+money(visibleSales.filter(v=>!isVoided(v)).reduce((t,v)=>t+(Number(v.total)||0),0));
   q('#orders-filter-summary').textContent='Showing '+num(sales.length)+' records · '+esc(q('#orders-period')?.selectedOptions[0]?.textContent||'All time')+' · '+esc(q('#orders-company')?.selectedOptions[0]?.textContent||'All companies');
@@ -493,6 +493,27 @@
   link.href=URL.createObjectURL(blob);link.download='greenrich-filtered-orders-'+date()+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
   actionMessage('Exported '+rows.length+' filtered orders');
  }
+ function inspectSalesOrder(id,company){
+  const sale=getRows().find(s=>s.id===id&&s._companyId===company);
+  if(!sale){actionMessage('Sales order is no longer available. Use manual Refresh to check current records.');return}
+  const sourceId=sale.internal_order_id||orderKey(sale);
+  const lines=getRows().filter(s=>s._companyId===company&&(s.internal_order_id||orderKey(s))===sourceId);
+  const totals=lines.reduce((sum,s)=>({taxable:sum.taxable+(Number(s.taxable)||0),tax:sum.tax+(Number(s.tax_amount)||0),
+   shipping:sum.shipping+(Number(s.shipping_charge)||0),total:sum.total+(Number(s.total)||0)}),{taxable:0,tax:0,shipping:0,total:0});
+  let dialog=root.querySelector('#gr-enterprise-order-dialog');
+  if(!dialog){dialog=document.createElement('dialog');dialog.id='gr-enterprise-order-dialog';dialog.className='gr-enterprise-order-dialog';root.append(dialog)}
+  dialog.innerHTML='<div class="gr-enterprise-order-detail"><header><div><small>SALES ORDERS / RECORD DETAILS</small><h2>'+esc(orderId(sale))+'</h2><p>'+esc(customerName(sale))+' · '+esc(companyName(sale))+'</p></div><button type="button" data-sales-close aria-label="Close order details">✕</button></header>'+
+   '<div class="gr-enterprise-detail-grid">'+[
+    ['Customer',customerName(sale)],['Order date',sale.date||'—'],['Order status',approvalStatus(sale)],
+    ['Channel',channelName(sale)],['Company',companyName(sale)],['Platform Order ID',sale.order_id||'—']
+   ].map(([name,value])=>'<div><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+
+   '<h3>Order line items</h3><div class="gr-enterprise-detail-table"><table><thead><tr><th>Product / SKU</th><th>Qty</th><th>Taxable</th><th>GST</th><th>Total</th></tr></thead><tbody>'+
+   lines.map(s=>'<tr><td><strong>'+esc(productName(s))+'</strong><small>'+esc(s.sku||'')+'</small></td><td>'+num(s.qty)+'</td><td>'+money(s.taxable)+'</td><td>'+money(s.tax_amount)+'</td><td>'+money(s.total)+'</td></tr>').join('')+
+   '</tbody></table></div><div class="gr-enterprise-detail-totals"><div>Taxable <strong>'+money(totals.taxable)+'</strong></div><div>GST <strong>'+money(totals.tax)+'</strong></div><div>Shipping <strong>'+money(totals.shipping)+'</strong></div><div class="total">Grand Total <strong>'+money(totals.total)+'</strong></div></div>'+
+   '<footer><button type="button" class="btn soft" data-sales-close>Close</button></footer></div>';
+  dialog.querySelectorAll('[data-sales-close]').forEach(b=>b.onclick=()=>dialog.close());
+  if(!dialog.open)dialog.showModal();
+ }
  function connect(){
   const salesTabs=q('#gr-sales-status-tabs');
   if(salesTabs)salesTabs.onclick=e=>{const b=e.target.closest('[data-sales-status]');if(!b)return;salesViewStatus=b.dataset.salesStatus;renderSales()};
@@ -550,7 +571,12 @@
    const edit=event.target.closest('[data-dispatch-edit]');
    if(edit&&root.contains(edit)){openDispatch(edit.dataset.dispatchEdit);return}
    const details=event.target.closest('[data-dispatch-details]');
-   if(details&&root.contains(details)){openDispatch(details.dataset.dispatchDetails,true)}
+   if(details&&root.contains(details)){openDispatch(details.dataset.dispatchDetails,true);return}
+   const orderRow=event.target.closest('tr[data-sales-inspect]');
+   if(orderRow&&root.contains(orderRow)&&!event.target.closest('button,a,input,select,textarea,[role="menuitem"]'))inspectSalesOrder(orderRow.dataset.salesInspect,orderRow.dataset.salesInspectCompany);
+  });
+  q('#sales-table').addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;
+   if(event.target.matches('tr[data-sales-inspect]')){event.preventDefault();inspectSalesOrder(event.target.dataset.salesInspect,event.target.dataset.salesInspectCompany)}
   });
  }
  async function mount(container,{client,companies,approve,dispatch,source}){
