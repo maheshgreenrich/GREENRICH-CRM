@@ -15,7 +15,7 @@
   ['taxable','Taxable ₹'],['tax','Tax ₹'],['shipping','Shipping ₹'],['total','Total ₹'],
   ['invoice','Invoice'],['actions','Actions']
  ];
- const defaults=['date','order','company','customer','product','channel','qty','status','total','actions'];
+ const defaults=['order','customer','status','product','qty','date','company','channel','total','actions'];
  let root=null,db=null,adapter=null,allowed=[],canApprove=false,canDispatch=false,dispatchRows=[],serviceLinks=[],loading=null,request=0,selectedDispatch=null,salesViewStatus='all';
  const q=id=>root?.querySelector(id);
  const actionMessage=msg=>adapter?.toast?.(msg);
