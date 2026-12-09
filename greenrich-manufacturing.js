@@ -80,6 +80,7 @@
   const all=byCompany(S.rows),totalQty=all.reduce((v,r)=>v+(Number(r.payload?.quantity)||0),0);
   const metrics=[['All Orders',all.length],['Draft',all.filter(r=>r.status==='Draft').length],['Confirmed',all.filter(r=>r.status==='Confirmed').length],['Cancelled',all.filter(r=>r.status==='Cancelled').length]];
   return '<div class="gr-enterprise-kpis">'+metrics.map(([name,value])=>'<article class="gr-enterprise-kpi"><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></article>').join('')+'<article class="gr-enterprise-kpi"><small>Planned Quantity</small><strong>'+esc(fmt(totalQty))+'</strong></article></div>'+
+   '<nav class="gr-enterprise-status-tabs" aria-label="Manufacturing order status">'+[['all','All Orders'],['Draft','Draft'],['Confirmed','Confirmed'],['Cancelled','Cancelled']].map(([id,label])=>'<button type="button" data-mfg-status-tab="'+id+'" class="'+(S.statusFilter===id?'active':'')+'" aria-current="'+(S.statusFilter===id?'page':'false')+'">'+label+' <span class="gr-enterprise-tab-count">'+(id==='all'?all.length:all.filter(r=>r.status===id).length)+'</span></button>').join('')+'</nav>'+
    '<div class="gr-mfg-toolbar"><div class="gr-mfg-toolbar-start"><h3>Manufacturing Orders</h3></div>'+
   '<div class="gr-mfg-toolbar-end"><input data-mfg-search aria-label="Search manufacturing orders" placeholder="Search reference, product, source…" value="'+esc(S.search)+'">'+
   '<select data-mfg-status aria-label="Filter by state">'+selectOpts([['all','All states'],['Draft','Draft'],['Confirmed','Confirmed'],['Cancelled','Cancelled']],S.statusFilter)+'</select>'+
@@ -185,9 +186,13 @@
    '<p class="gr-mfg-muted">All production postings remain controlled by authorised workflows.</p>';
  }
  function workList(){
-  const list=byCompany(S.work);
+  const allWork=byCompany(S.work);
+  const workView=S.workStatusFilter||'all';
+  const statusMatch=(x,mode)=>mode==='all'||(mode==='pending'?/draft|pending|confirm/i.test(x.payload?.status||'Draft'):mode==='progress'?/progress|started/i.test(x.payload?.status||''):mode==='complete'?/done|complete/i.test(x.payload?.status||''):false);
+  const list=allWork.filter(x=>statusMatch(x,workView));
   const workMetrics=[['All Work Orders',list.length],['In Progress',list.filter(r=>/progress|started/i.test(r.payload?.status||'')).length],['Completed',list.filter(r=>/done|complete/i.test(r.payload?.status||'')).length],['Pending',list.filter(r=>/draft|pending|confirm/i.test(r.payload?.status||'Draft')).length]];
   return '<div class="gr-enterprise-kpis">'+workMetrics.map(([name,value])=>'<article class="gr-enterprise-kpi"><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></article>').join('')+'</div>'+
+   '<nav class="gr-enterprise-status-tabs" aria-label="Work order status">'+[['all','All Work Orders'],['pending','Pending'],['progress','In Progress'],['complete','Completed']].map(([id,label])=>'<button type="button" data-mfg-work-status-tab="'+id+'" class="'+(workView===id?'active':'')+'" aria-current="'+(workView===id?'page':'false')+'">'+label+' <span class="gr-enterprise-tab-count">'+allWork.filter(x=>statusMatch(x,id)).length+'</span></button>').join('')+'</nav>'+
    '<div class="gr-mfg-toolbar"><div><h3>Work Orders</h3><p class="gr-mfg-muted">Linked production operations (existing records)</p></div></div>'+
    '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Reference</th><th>Operation</th><th>Product</th><th>Work Centre / Vendor</th><th>Quantity</th><th>Status</th></tr></thead><tbody>'+
   (list.length?list.map(r=>{const p=r.payload||{};return '<tr data-mfg-work-open="'+esc(r.record_id)+'"><td><button type="button" class="gr-mfg-link" data-mfg-work-open="'+esc(r.record_id)+'">'+esc(p.work_order_no||p.work_order_ref||p.work_number||r.record_id)+'</button></td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—')+'</td><td>'+esc(p.quantity??p.planned_qty??p.qty??'—')+' '+esc(p.uom||'nos')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
@@ -532,6 +537,8 @@
   host.addEventListener('click',e=>{
    const b=e.target.closest('button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open]');
    if(!b||b.disabled)return;
+   if(b.dataset.mfgStatusTab){S.statusFilter=b.dataset.mfgStatusTab;draw();return}
+   if(b.dataset.mfgWorkStatusTab){S.workStatusFilter=b.dataset.mfgWorkStatusTab;draw();return}
    const section=b.dataset.mfgSection;
    if(section&&(sections.includes(section)||(S.ctx.workspace==='purchase'&&section==='purchase'))){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.draft=null;S.problem='';draw();return}
    if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;draw()}return}
