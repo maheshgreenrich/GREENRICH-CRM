@@ -67,7 +67,7 @@
   try{await fetchRows();if(token!==version||!host?.isConnected)return;draw()}
   catch(error){actionAlert('Operations cloud: '+error.message)}
  }
- const reloadSoon=()=>{if(refreshTimer)clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>void reload(),250)};
+ const reloadSoon=()=>{}; // Never auto-redraw an open Operations record after realtime events.
  function drawOverview(){
   const available=['material','vendor','bom','work_order','requisition','purchase_order','job_work','qc','dispatch_check','receivable','service'];
   const summary=available.filter(allowedType).map(x=>({name:TYPES[x].label,count:scopeRows(x).length}));
