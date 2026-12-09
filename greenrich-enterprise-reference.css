@@ -24,7 +24,7 @@
  box-shadow:0 2px 5px rgba(25,75,223,.09)!important}
 #app.app :is(#primary-action,.gr-inv-add-new,.gr-contact-add,.gr-mfg-primary):hover{background:#153fc1!important;border-color:#153fc1!important}
 #app.app :is(#sales,#dispatch,#customers,#tasks,#products,#leads){min-width:0}
-#app.app #sales.gr-enterprise-list-page{display:flex;flex-direction:column;gap:0}
+#app.app #sales.gr-enterprise-list-page.active{display:flex;flex-direction:column;gap:0}
 #app.app #orders-status-report{
  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
  background:transparent!important;padding:0!important;margin:0 0 22px!important;border:0!important;
@@ -101,7 +101,7 @@
 #app.app #sales .gr-order-approval-tag{border-radius:999px!important;padding:5px 10px!important;font-size:11px!important;font-weight:650}
 #app.app #sales .gr-orders-card :is(button,a):focus-visible,
 #app.app .gr-enterprise-status-tabs button:focus-visible{outline:2px solid #194bdf!important;outline-offset:2px}
-#app.app #dispatch{display:flex;flex-direction:column;gap:12px}
+#app.app #dispatch.active{display:flex;flex-direction:column;gap:12px}
 #app.app #dispatch .gr-dispatch-heading{order:0;margin:0!important;padding:0 0 7px!important;background:transparent!important;border:0!important}
 #app.app #dispatch .gr-dispatch-heading h3{color:#182338;font-size:22px;letter-spacing:-.035em}
 #app.app #dispatch .gr-dispatch-heading p{color:#64748b;font-size:12px}
