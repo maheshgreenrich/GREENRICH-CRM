@@ -24,7 +24,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[]});
+ const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],refreshTimer:null});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -62,7 +62,7 @@
  function topNav(){
   return '<nav class="gr-mfg-topnav" aria-label="Manufacturing Operations">'+
   sections.map((key)=>'<button type="button" data-mfg-section="'+key+'" class="'+(S.section===key?'active':'')+'">'+esc(title[key])+'</button>').join('')+
-  '</nav>';
+  '<button type="button" data-mfg-refresh aria-label="Refresh manufacturing from server">↻ Refresh</button></nav>';
  }
  function heading(label,desc){
   return '<header class="gr-mfg-heading"><div><span>GREENRICH ONE · MANUFACTURING</span><h2>'+esc(label)+'</h2>'+(desc?'<p>'+esc(desc)+'</p>':'')+'</div></header>';
@@ -299,6 +299,11 @@
   if(!S.draft||S.busy)return;
   try{
    validateDraft(S.draft);
+   if(S.draft.source_sale_id){
+    const sale=(S.sales||[]).find(r=>r.company_id===(S.selected?.company_id||S.company)&&r.record_id===S.draft.source_sale_id);
+    if(!sale||!openSale(sale))throw Error('Linked Sales Order was cancelled or completed. Refresh before saving.');
+    if(norm(sale.payload?.sku)&&norm(sale.payload.sku)!==norm(S.draft.product_code))throw Error('Manufacturing product SKU does not match linked Sales Order');
+   }
    const company=S.selected?.company_id||S.company;
    if(company==='all'||!S.ctx.companies.includes(company))throw Error('Choose a single company before creating an order');
    if(!access(S.selected?'edit':'create'))throw Error('Manufacturing edit permission required');
@@ -352,6 +357,8 @@
   S.problem='';draw();
  }
  async function mount(host,ctx){
+  if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
+  S.refreshTimer=null;
   S.host=host;S.ctx=ctx;S.section='orders';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
   S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];
   S.problem='';S.search='';S.statusFilter='all';
@@ -368,6 +375,7 @@
    const b=e.target.closest('button,[data-mfg-open]');
    if(!b||b.disabled)return;
    const section=b.dataset.mfgSection;
+   if(b.hasAttribute('data-mfg-refresh')){if(S.screen==='detail'){notice('Save your Manufacturing Order before refreshing.',true);return}void load();return}
    if(section&&sections.includes(section)){S.section=section;S.screen='list';S.selected=null;S.draft=null;S.problem='';draw();return}
    if(b.hasAttribute('data-mfg-new')){
     S.section='orders';S.screen='detail';S.selected=null;S.tab='components';S.draft=blank();S.draft.responsible=S.ctx.userName||'';S.draft.responsible_id=S.ctx.userId||'';S.problem='';
@@ -389,6 +397,11 @@
    if(b.hasAttribute('data-mfg-bom-components')){addBOM();return}
   });
   await load();
+  if(typeof window.setInterval==='function')S.refreshTimer=window.setInterval(()=>{
+   if(S.host!==host||!host.isConnected){window.clearInterval(S.refreshTimer);S.refreshTimer=null;return}
+   if(S.screen!=='list'||S.busy||document.visibilityState!=='visible'||host.contains(document.activeElement))return;
+   void load().catch(error=>console.warn('Manufacturing server sync failed',error));
+  },30000);
  }
  window.GreenRichManufacturing={mount,validateDraft,formatReference:ref,sections:[...sections],tabs:[...tabs]};
 })();

@@ -24,7 +24,7 @@ for(const dead of ['mountGreenrichErpTest','gr-erp-demo','gr_erp_test_templates'
 assert(!html.includes('grErpTestHostStyle'),'No demo iframe styling');
 assert(html.includes('greenrich-one.js?v=20261209-erp-live-production-v1'));
 assert(html.includes('greenrich-inventory.js?v=20261209-live-inventory-v1'));
-assert(html.includes('greenrich-manufacturing.js?v=20261209-live-sales-link-v1'));
+assert(html.includes('greenrich-manufacturing.js?v=20261209-live-sales-link-v2'));
 assert(!inv.includes('data-inv-legacy')&&!inv.includes('data-inv-operations'),'No embedded Operations / Legacy buttons');
 assert(inv.includes("q=>q.eq('kind','sales')"),'Inventory must read CRM Sales Orders');
 assert(inv.includes("const forecast=onHand===null||outgoing===null?null:onHand+incoming-outgoing"),'On Hand plus incoming minus outgoing');
