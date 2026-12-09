@@ -14,7 +14,7 @@ assert(nav.includes("'orders'"),'Sales Orders remains separate');
 assert(!nav.includes("'operations'"),'Remove Operations & Production sidebar entry');
 assert(shell.includes("else if(page==='stock'){"),'Inventory route');
 assert(shell.includes('window.GreenRichInventory.mount(c,'),'Live Inventory mount');
-assert(shell.includes("else if(page==='manufacturing')await manufacturing(c)"),'Manufacturing route');
+assert(shell.includes("else if(page==='manufacturing'||page==='purchase')await manufacturing(c)"),'Manufacturing and Purchase routes');
 assert(shell.includes('window.GreenRichManufacturing.mount(c,'),'Live Manufacturing mount');
 assert(shell.includes('userId:user.id,'),'CRM authenticated user context');
 assert(shell.includes("openSalesOrders:()=>{page='orders'"),'Sales Orders stay in their own menu');
@@ -22,9 +22,9 @@ for(const dead of ['mountGreenrichErpTest','gr-erp-demo','gr_erp_test_templates'
  assert(!shell.includes(dead),'No prototype shell reference: '+dead);
 }
 assert(!html.includes('grErpTestHostStyle'),'No demo iframe styling');
-assert(html.includes('greenrich-one.js?v=20261209-erp-activity-v1'));
+assert(html.includes('greenrich-one.js?v=20261209-purchase-sidebar-detail-v3'));
 assert(html.includes('greenrich-inventory.js?v=20261209-product-bom-uom-v4'));
-assert(html.includes('greenrich-manufacturing.js?v=20261209-record-wo-v4'));
+assert(html.includes('greenrich-manufacturing.js?v=20261209-purchase-sidebar-detail-v3'));
 assert(!inv.includes('data-inv-legacy')&&!inv.includes('data-inv-operations'),'No embedded Operations / Legacy buttons');
 assert(inv.includes("q=>q.eq('kind','sales')"),'Inventory must read CRM Sales Orders');
 assert(inv.includes("const forecast=onHand===null||outgoing===null?null:onHand+incoming-outgoing"),'On Hand plus incoming minus outgoing');
