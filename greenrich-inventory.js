@@ -159,17 +159,19 @@
     showMetric(metrics.min,unit)+'. Please check and replenish stock.</div>':'');
  }
  function layout(){
-  const tabs=[['catalog','Product & Material Master'],['warehouses','Warehouse Stock'],['vendors','Vendor / Job Work Stock'],['bom','Multi-level BOM'],['purchasing','Purchase Shortages'],['activity','Stock Movement Audit']];
+  const tabs=[['catalog','Product & Material Master'],['warehouses','Warehouse Stock'],['vendors','Vendor Stock'],['bom','Multi-level BOM'],['purchasing','Purchase Shortages'],['activity','Stock Movement Audit']];
   S.root.innerHTML='<div class="gr-inventory"><header class="gr-inv-head"><div><small>GREENRICH ONE · INVENTORY</small><h2>Inventory & Material Control</h2><p>Saleable · Purchasable · Raw material · Intermediate · Semi-finished · Final goods</p></div>'+
    '<label>Company<select data-inv-company><option value="all"'+(S.scope==='all'?' selected':'')+'>All assigned companies</option>'+companyOptions()+'</select></label></header>'+
    '<p class="gr-inv-warning">Location stock is based on verified physical counts and transfers. Existing CRM saleable stock and production balances are shown separately until reconciled; locations are NOT auto-filled from aggregate stock.</p>'+
    '<div class="gr-inv-tabs">'+tabs.map(([key,name])=>'<button type="button" data-inv-tab="'+key+'"'+(S.tab===key?' class="active"':'')+'>'+name+'</button>').join('')+
-   '<button type="button" data-inv-legacy>Open Saleable Product Editor</button><button type="button" data-inv-operations>Operations & Production</button></div>'+
+   '<button type="button" data-inv-refresh aria-label="Refresh inventory from server">↻ Refresh</button></div>'+
    '<div data-inventory-notice role="status" hidden></div><div data-inventory-content></div></div>';
   S.root.querySelector('[data-inv-company]').onchange=e=>{S.scope=e.target.value;S.focus=null;layout();draw()};
   S.root.querySelectorAll('[data-inv-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.invTab;S.focus=null;layout();draw()});
-  S.root.querySelector('[data-inv-legacy]').onclick=()=>S.ctx.openLegacy(S.root);
-  S.root.querySelector('[data-inv-operations]').onclick=()=>S.ctx.openOperations();
+  S.root.querySelector('[data-inv-refresh]').onclick=async()=>{
+   try{await load();layout();draw();notify('Inventory refreshed from live server records.');}
+   catch(e){notify('Could not refresh inventory: '+e.message,true)}
+  };
  }
  function draw(){
   const box=S.root.querySelector('[data-inventory-content]');if(!box)return;
@@ -552,7 +554,7 @@
     '</td><td>'+fmt(p.issued)+' '+esc(p.material?.uom||'')+'</td><td>'+fmt(p.used)+'</td><td>'+fmt(p.waste)+'</td><td>'+fmt(p.returned)+'</td><td><strong>'+fmt(p.remaining)+'</strong></td><td>'+esc(d.status)+'</td></tr>'}))+
    '<h4>Vendor-wise outstanding balances</h4>'+table(['Company','Vendor','Outstanding','Unit'],Object.entries(atVendor).map(([key,value])=>{
     const [company,vendor,uom]=key.split('|');return '<tr><td>'+esc(companyName(company))+'</td><td>'+esc(vendor)+'</td><td>'+fmt(value)+'</td><td>'+esc(uom)+'</td></tr>'}))+
-   '<button data-inv-operations>Open vendor issue, usage, wastage, returns & QC</button>'+
+   '<p class="gr-inv-hint">Vendor issue, production usage, scrap and QC are managed in the Manufacturing module.</p>'+
    '<p class="gr-inv-warning">Job-work material is not saleable warehouse stock. Issued and consumed quantities are linked to vendor STN, not invented as warehouse transfers.</p>';
  }
  function bom(){
@@ -592,7 +594,7 @@
    '<h4>Reorder alerts</h4>'+table(['Code','Material','Stock','Reorder level','Preferred source'],shortages.map(i=>'<tr><td>'+esc(i.code)+'</td><td>'+esc(i.name)+'</td><td>'+fmt(i.aggregate)+' '+esc(i.unit)+'</td><td>'+fmt(i.material.reorder_level)+'</td><td>'+esc(i.material.preferred_vendor||i.material.preferred_vendor_id||'—')+'</td></tr>'))+
    '<h4>Purchase requisitions</h4>'+table(['Reference','Material','Requested','Need by','Approval status'],pr.map(r=>'<tr><td>'+esc(r.payload.order_ref||r.record_id)+'</td><td>'+esc(r.payload.material_code)+'</td><td>'+fmt(r.payload.quantity)+' '+esc(r.payload.uom)+'</td><td>'+esc(r.payload.need_by||'—')+'</td><td>'+esc(r.payload.status)+'</td></tr>'))+
    '<h4>Live Purchase Orders</h4>'+table(['PO','Company','Vendor','Status','Date'],po.map(d=>'<tr><td>'+esc(d.number)+'</td><td>'+esc(companyName(d.company_id))+'</td><td>'+esc(d.payload.vendor?.name||'—')+'</td><td>'+esc(d.status)+'</td><td>'+esc(new Date(d.created_at).toLocaleDateString('en-IN'))+'</td></tr>'))+
-   form+'<p><button data-inv-operations>Open Purchase Order / Production Planning</button></p>';
+   form+'<p class="gr-inv-hint">Purchasing and production operations are managed in their own modules.</p>';
  }
  function audit(){
   return '<h3>Verified physical stock movement audit</h3>'+
@@ -725,7 +727,7 @@
   S.root.querySelectorAll('[data-inv-detail-tab]').forEach(b=>b.onclick=()=>{const item=currentItem();if((b.dataset.invDetailTab==='sales'&&!item?.saleable)||(b.dataset.invDetailTab==='purchase'&&!item?.purchasable))return;S.detailTab=b.dataset.invDetailTab;draw()});
   S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{const dest=b.dataset.invDetailAction;if(dest==='warehouses'){S.detailTab='inventory';draw()}else{S.focus=null;S.tab=dest;layout();draw()}});
   S.root.querySelector('[data-inv-back]')?.addEventListener('click',()=>{S.focus=null;draw()});
-  S.root.querySelectorAll('[data-inv-operations]').forEach(b=>b.onclick=()=>S.ctx.openOperations());
+
   const f=S.root.querySelector('[data-inv-form]');if(f)f.onsubmit=event=>void post(event).catch(e=>notify(e.message,true));
   const bomForm=S.root.querySelector('[data-inv-bom]');if(bomForm)bomForm.onsubmit=e=>void saveBom(e).catch(err=>notify(err.message,true));
   const prForm=S.root.querySelector('[data-inv-pr]');if(prForm)prForm.onsubmit=e=>void savePr(e).catch(err=>notify(err.message,true));
@@ -930,9 +932,18 @@
   }finally{S.busy=false;button.disabled=false}
  }
  async function mount(root,context){
+  if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
+  S.refreshTimer=null;
   S.root=root;S.ctx=context;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
-  try{await load();layout();draw()}catch(e){root.innerHTML='<div class="gr-inventory"><h2>Inventory</h2><p>Could not load inventory: '+esc(e.message)+'</p><button data-retry>Retry</button></div>';root.querySelector('[data-retry]').onclick=()=>void mount(root,context)}
+  try{await load();layout();draw();
+   // Idle list refresh reads the same Supabase data as CRM Sales Orders.
+   if(typeof window.setInterval==='function')S.refreshTimer=window.setInterval(()=>{
+    if(S.root!==root||!root.isConnected){window.clearInterval(S.refreshTimer);S.refreshTimer=null;return}
+    if(S.creating||S.focus||S.busy||document.visibilityState!=='visible'||root.contains(document.activeElement))return;
+    void load().then(()=>{if(S.root===root&&root.isConnected){layout();draw()}}).catch(error=>console.warn('Inventory background refresh failed',error));
+   },30000);
+  }catch(e){root.innerHTML='<div class="gr-inventory"><h2>Inventory</h2><p>Could not load inventory: '+esc(e.message)+'</p><button data-retry>Retry</button></div>';root.querySelector('[data-retry]').onclick=()=>void mount(root,context)}
  }
  window.GreenRichInventory={mount,computeProductMetrics:productMetrics,productStatusVisibility,renderProductStatus:stockSummary,renderProductIdentifiers,validateProductCodeChange,prepareInventoryRecord,renderNewInventoryPage:newInventoryForm};
 })();

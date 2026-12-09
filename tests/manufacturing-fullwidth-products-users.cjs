@@ -13,11 +13,11 @@ assert(!src.includes('data-mfg-company'));
 assert(!src.includes('data-mfg-compose'));
 assert(src.includes("p.material_type||p.type||'RM'"));
 assert(css.includes('.gr-mfg-detail-grid{display:block!important'));
-assert(shell.includes("storagePrefix='gr-erp-demo-v1:'+user.id+':'"));
-assert(shell.includes("else if(page==='manufacturing')await mountGreenrichErpTest(c,'manufacturing')"));
-assert(shell.includes("name:profile?.full_name||profile?.username||''"));
+assert(shell.includes('userId:user.id,'));
+assert(shell.includes("else if(page==='manufacturing')await manufacturing(c)"));
+assert(shell.includes("userName:profile?.full_name||profile?.username||'Employee'"));
 assert(!shell.includes("userName:profile?.name||user?.email"));
-assert(html.includes('greenrich-manufacturing.js?v=20261201-mo-fullwidth-products-users-v3'));
+assert(html.includes('greenrich-manufacturing.js?v=20261209-live-sales-link-v1'));
 const cos=['grow-india','enviro-solutions'];
 const rows={
  gr_manufacturing_orders:[],

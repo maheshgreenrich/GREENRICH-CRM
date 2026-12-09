@@ -197,7 +197,7 @@ async function removeAttendance(id,date){
 }
 function card(t,v,sub=''){return '<div class="card"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(sub)+'</small></div>'}
 async function render(){
- if(page==='operations'){page='manufacturing';history.replaceState(null,'','#manufacturing')}
+ if(page==='operations'){page='manufacturing';history.replaceState(null,'','#manufacturing');navigation()}
  if(!canOpenPage(page)){page='dashboard';history.replaceState(null,'','#dashboard');navigation()}
  // The persistent #content element does not tell background dashboard
  // refreshes whether Dashboard is still open. Stop them on page changes.
@@ -212,8 +212,16 @@ async function render(){
   else if(page==='attendance')await attendance(c);
   else if(page==='settings'){crmCache=null;await settings(c)}
   else if(page==='service')serviceInstallation(c)
-  else if(page==='stock')await mountGreenrichErpTest(c,'inventory')
-  else if(page==='manufacturing')await mountGreenrichErpTest(c,'manufacturing')
+  else if(page==='stock'){
+   if(!window.GreenRichInventory)throw Error('Inventory module not loaded. Refresh Greenrich ONE.');
+   const manager=window.GreenRichCompanies;
+   await window.GreenRichInventory.mount(c,{
+    db,companies:manager.allowed(),scope:manager.selected(user.id),
+    companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
+    can:(module,action='view')=>roleName()==='Admin'||can(module,action)
+   });
+  }
+  else if(page==='manufacturing')await manufacturing(c)
   else if(page==='accounts')await window.GreenRichAccounts.mount(c,{db,companyId:window.GreenRichCompanies.selected(user.id)})
   else if(page==='quotations'){
    if(!window.GreenRichQuotations)throw Error('Quotation module not loaded. Refresh the page.');
@@ -444,61 +452,18 @@ function serviceInstallation(c){
  c.innerHTML='<iframe id="grFieldTracker" title="Service & Installation Visits" src="./field-tracker.html?embedded=1&build=20261118-customer-visit-map-v1'+(gpsView?'&view=monitor':'')+'" allow="geolocation; camera" style="display:block;width:100%;height:calc(100dvh - 140px);min-height:620px;border:0;border-radius:12px;margin:0"></iframe>';
 }
 
-// Royal blue Mini ERP is a self-contained test workspace. Live Supabase stock,
-// CRM orders and manufacturing records are deliberately not modified.
-let __grErpMessageHandler=null;
-const __grErpBridge='greenrich-mini-erp-demo-v1';
-const __grErpKeys=['merp4','merp4a','merp4u','merp4cp','merp4cpt'];
-async function mountGreenrichErpTest(container,module){
- if(!['inventory','manufacturing'].includes(module))throw Error('Invalid ERP module');
- if(!user?.id)throw Error('Please sign in to open the ERP test workspace');
- const {data:template,error:templateError}=await db.from('gr_erp_test_templates')
-  .select('html').eq('template_key','mini-erp-v1').single();
- if(templateError||!template?.html)throw Error('Secure ERP test template unavailable. Ask Admin to verify ERP access.');
-
- if(__grErpMessageHandler){window.removeEventListener('message',__grErpMessageHandler);__grErpMessageHandler=null}
- const wrap=document.createElement('section');
- wrap.className='gr-erp-host';
- const head=document.createElement('header');
- head.className='gr-erp-host-header';
- head.innerHTML='<div><small>GREENRICH ONE / ERP TEST WORKSPACE</small><h2>'+
-   (module==='inventory'?'Inventory':'Manufacturing')+
-   '</h2><p>Uploaded Mini ERP screens · Royal Blue & White · Browser-only test data</p></div>'+
-   '<span class="gr-erp-test-chip">TEST MODE</span>';
- const notice=document.createElement('p');
- notice.className='gr-erp-safety';
- notice.textContent='Prototype actions are saved only for this user in this browser. Existing live CRM stock, sales orders and manufacturing records are unchanged.';
- const frame=document.createElement('iframe');
- frame.className='gr-erp-frame';
- frame.setAttribute('title',module==='inventory'?'Inventory ERP test':'Manufacturing ERP test');
- // Uploaded HTML has an opaque origin. No access to Supabase auth tokens or parent DOM.
- frame.setAttribute('sandbox','allow-scripts');
- frame.setAttribute('referrerpolicy','no-referrer');
- frame.setAttribute('loading','eager');
- frame.srcdoc=template.html; // fetched only after authenticated RLS check
- wrap.append(head,notice,frame);
- container.replaceChildren(wrap);
- const storagePrefix='gr-erp-demo-v1:'+user.id+':';
- const allowed=new Set(__grErpKeys);
- const init=()=>{
-  const snapshot={};
-  for(const k of __grErpKeys){try{const v=localStorage.getItem(storagePrefix+k);
-   if(typeof v==='string'&&v.length<=1500000)snapshot[k]=v;}catch(e){console.warn('ERP test read storage',e)}}
-  frame.contentWindow?.postMessage({channel:__grErpBridge,action:'init',snapshot,module,
-   name:profile?.full_name||profile?.username||''},'*');
- };
- __grErpMessageHandler=e=>{
-  if(e.source!==frame.contentWindow||e.origin!=='null'||!frame.isConnected)return;
-  const msg=e.data;if(!msg||msg.channel!==__grErpBridge)return;
-  if(msg.action==='ready'){init();return}
-  if(!allowed.has(msg.key))return;
-  try{
-   if(msg.action==='save'&&typeof msg.value==='string'&&msg.value.length<=1500000)
-    localStorage.setItem(storagePrefix+msg.key,msg.value);
-   else if(msg.action==='remove')localStorage.removeItem(storagePrefix+msg.key);
-  }catch(error){console.warn('ERP test write storage',error)}
- };
- window.addEventListener('message',__grErpMessageHandler);
+async function manufacturing(c){
+ if(!window.GreenRichManufacturing)throw Error('Manufacturing module not loaded. Refresh Greenrich ONE.');
+ const manager=window.GreenRichCompanies;
+ await window.GreenRichManufacturing.mount(c,{
+  db,companies:manager.allowed(),scope:manager.selected(user.id),
+  companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
+  userName:profile?.full_name||profile?.username||'Employee',
+  userId:user.id,
+  users:people.map(p=>({id:p.id,full_name:p.full_name,username:p.username,active:p.active,company_ids:p.company_ids})),
+  can:(module,action='view')=>roleName()==='Admin'||can(module,action),
+  openSalesOrders:()=>{page='orders';history.replaceState(null,'','#orders');navigation();void render()}
+ });
 }
 async function placeholder(c){c.innerHTML='<div class="panel"><h2>'+labels[page]+'</h2><div class="notice">This ERP module is not yet connected to a secured server-side database. Sales & CRM features are available in this same workspace. Connected CRM records are shared across authorized browsers and devices.</div><p>Other connected CRM features are available from the GreenRich ONE sidebar.</p></div>'}
 $('#setupForm').onsubmit=e=>{e.preventDefault();localStorage.setItem('gr-supabase-url',$('#url').value.trim());localStorage.setItem('gr-supabase-key',$('#key').value.trim());start()};$('#loginForm').onsubmit=async e=>{e.preventDefault();let r=await db.auth.signInWithPassword({email:$('#email').value,password:$('#password').value});if(r.error)toast(r.error.message);else await enter()};$('#reconnect').onclick=()=>{window.GreenRichDashboardV2?.stop?.();localStorage.removeItem('gr-supabase-url');localStorage.removeItem('gr-supabase-key');show('setup')};$('#logout').onclick=async()=>{window.GreenRichFieldGPS?.stop();window.GreenRichDashboardV2?.stop?.();window.GreenRichFollowupAlarm?.stop();document.querySelector('#grFieldTracker')?.remove();await db.auth.signOut();show('login')};document.addEventListener('click',e=>{const link=e.target.closest('a[href="roles.html"]');if(link){e.preventDefault();page='settings';history.replaceState(null,'','#settings-roles');settingsInitialTab='roles';navigation();void render()}});

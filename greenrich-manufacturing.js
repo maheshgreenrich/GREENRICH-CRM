@@ -11,9 +11,20 @@
  const title={orders:'Manufacturing Orders',work:'Work Orders',scrap:'Scrap'};
  const tabTitle={components:'Components',workorders:'Work Orders',byproducts:'By-Products',misc:'Miscellaneous'};
  const labelCo=id=>S.ctx?.companyName?.(id)||id;
+ const norm=x=>String(x??'').trim().toLowerCase();
+ const openSale=r=>!!r?.payload?.status&&!['cancelled','canceled','delivered','completed','fulfilled','closed','deleted','rejected'].includes(norm(r.payload.status));
+ const saleRef=r=>String(r.payload?.internal_order_id||r.payload?.order_id||r.record_id);
+ function saleOptions(){
+  const current=S.draft?.source_sale_id||'',company=S.selected?.company_id||S.company;
+  return '<option value="">Internal / stock manufacturing</option>'+
+    (S.sales||[]).filter(r=>S.ctx.companies.includes(r.company_id)&&(!S.selected||r.company_id===company)&&(openSale(r)||r.record_id===current)).map(r=>{
+     const p=r.payload||{},selected=r.record_id===current&&r.company_id===company;
+     return '<option value="'+esc(r.company_id+'|'+r.record_id)+'"'+(selected?' selected':'')+'>'+esc('SO '+saleRef(r)+' · '+(p.customer_name||'Customer')+' · '+(p.product_name||p.sku||'Product')+' × '+(p.qty||0))+'</option>';
+    }).join('');
+ }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
- const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[]});
+ const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
+ const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -136,6 +147,7 @@
    '<div class="gr-mfg-detail-grid"><div class="gr-mfg-document">'+
    '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+
    '<div class="gr-mfg-grid">'+
+   '<label class="gr-mfg-field"><span>Source Sales Order</span><select data-mo-field="source_sale_id"'+(readOnly?' disabled':'')+'>'+saleOptions()+'</select><small>Live CRM source · select an SO to fill product and quantity.</small></label>'+
    '<label class="gr-mfg-field"><span>Product <sup>*</sup></span><select data-mo-field="product_code"'+(readOnly?' disabled':'')+'>'+productOptions(company,d.product_code,true)+'</select></label>'+
    input('scheduled_at','Scheduled Date','datetime-local',(readOnly?'disabled':''))+
    '<label class="gr-mfg-field"><span>Bill of Material</span><select data-mo-field="bom_revision"'+(readOnly?' disabled':'')+'>'+selectOpts([['','Select BOM revision…'],...revisions.map(x=>[x,x])],d.bom_revision)+'</select></label>'+
@@ -156,10 +168,11 @@
    '</tbody></table></div>';
  }
  function scrapList(){
-  return '<div class="gr-mfg-toolbar"><h3>Scrap</h3></div><div class="gr-mfg-blank">'+
-    '<span class="gr-mfg-blank-icon">♻</span><h3>Scrap register</h3>'+
-    '<p>The Scrap section has been added. Material consumption, scrap quantity, UOM conversion, vendor job work and approval workflow will be configured next.</p>'+
-    '<p>No scrap quantities are recorded or adjusted from this screen yet.</p></div>';
+  const records=(S.scrapEntries||[]).filter(x=>inScope(x));
+  const h='<div class="gr-mfg-toolbar"><div><h3>Scrap & Wastage</h3><p class="gr-mfg-muted">Live production ledger · read-only. No physical stock adjustments here.</p></div></div>';
+  if(S.scrapEntries===null)return h+'<div class="gr-mfg-empty">Production ledger not accessible for this user.</div>';
+  return h+'<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Date</th><th>Material / Product</th><th>Reference</th><th>Movement</th><th>Quantity</th></tr></thead><tbody>'+
+   (records.length?records.map(x=>'<tr><td>'+esc(x.created_at?new Date(x.created_at).toLocaleDateString('en-IN'):'—')+'</td><td>'+esc(x.material_id||x.product_id||'—')+'</td><td>'+esc(x.reference||'—')+'</td><td>'+esc(x.movement||'—')+'</td><td>'+fmt(x.quantity)+'</td></tr>').join(''):'<tr><td colspan="5" class="gr-mfg-empty">No recorded scrap or wastage.</td></tr>')+'</tbody></table></div>';
  }
  function draw(){
   if(!S.host)return;
@@ -200,6 +213,12 @@
     db.from('gr_profiles').select('id,full_name,username,active,company_ids').eq('active',true).limit(1000)
    ]);
    if(mo.error)throw Error('Manufacturing Orders: '+mo.error.message);
+   const [sr,er]=await Promise.allSettled([
+    loadAllRows(()=>db.from('gr_crm_records').select('company_id,record_id,payload').eq('kind','sales').in('company_id',cos)),
+    Promise.resolve().then(()=>db.from('gr_production_events').select('company_id,material_id,product_id,movement,quantity,reference,created_at').in('company_id',cos).in('movement',['WASTAGE','SCRAP','REJECTED']).order('created_at',{ascending:false}).limit(300))
+   ]);
+   S.sales=sr.status==='fulfilled'?sr.value:null;
+   S.scrapEntries=er.status==='fulfilled'&&!er.value.error?er.value.data||[]:null;
    S.rows=mo.data||[];
    S.materials=opsRows.filter(x=>x.kind==='material');
    S.boms=opsRows.filter(x=>x.kind==='bom');
@@ -212,7 +231,7 @@
      const p=r.payload||{},code=String(p.sku||p.code||r.record_id).trim();
      if(!code)return;
      byKey.set(r.company_id+'|'+code.toLowerCase(),{
-       company_id:r.company_id,code,name:p.name||code,stage:p.material_type||'FG'
+       company_id:r.company_id,id:r.record_id,code,name:p.name||code,stage:p.material_type||'FG'
      });
    });
    S.materials.forEach(r=>{
@@ -228,11 +247,24 @@
    if(S.selected)S.selected=S.rows.find(x=>x.id===S.selected.id)||null;
   }catch(error){S.problem=error.message}finally{S.loading=false;draw()}
  }
+ function chooseSale(raw){
+  if(!raw){S.draft.source_sale_id='';S.draft.source='';draw();return}
+  const sep=raw.indexOf('|'),company=raw.slice(0,sep),id=raw.slice(sep+1);
+  const row=(S.sales||[]).find(r=>r.company_id===company&&r.record_id===id),p=row?.payload||{};
+  if(!row||!S.ctx.companies.includes(company)||!openSale(row))throw Error('Sales Order unavailable or not open');
+  if(S.selected&&S.selected.company_id!==company)throw Error('Manufacturing company cannot change');
+  const product=S.products.find(x=>x.company_id===company&&(norm(x.code)===norm(p.sku||p.product_code)||(p.product_id&&x.id===p.product_id)));
+  if(!product)throw Error('Selected Sales Order product not found in Inventory');
+  if(S.draft.product_code!==product.code){S.draft.components=[];S.draft.workorders=[];S.draft.byproducts=[];S.draft.bom_revision=''}
+  S.company=company;S.draft.source_sale_id=id;S.draft.source='SO '+saleRef(row);
+  S.draft.product_code=product.code;S.draft.product_name=product.name;S.draft.quantity=String(p.qty||1);draw();
+ }
  function readField(el){
   if(!S.draft)return;
   const field=el.dataset.moField;
   if(field){
-   if(field==='product_code'){
+   if(field==='source_sale_id'){chooseSale(el.value);return}
+    if(field==='product_code'){
     const raw=String(el.value||'');
     let company=S.selected?.company_id||S.company,code=raw;
     if(!S.selected&&raw.includes('|')){
@@ -247,7 +279,8 @@
      S.draft.components=[];S.draft.byproducts=[];S.draft.workorders=[];
     }
     S.company=company;
-    S.draft.product_code=code;
+    if(S.draft.source_sale_id){S.draft.source_sale_id='';S.draft.source=''}
+     S.draft.product_code=code;
     S.draft.product_name=S.products.find(x=>x.company_id===company&&x.code===code)?.name||code;
     S.draft.bom_revision='';
     draw();

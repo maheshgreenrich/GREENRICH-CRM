@@ -10,11 +10,11 @@ assert.equal(items.indexOf('manufacturing'),items.indexOf('stock')+1,'Manufactur
 assert(js.includes("manufacturing:'Manufacturing'"),'Manufacturing label is required');
 assert(js.includes("manufacturing:'<path"),'Manufacturing menu icon is required');
 assert(js.includes("'manufacturing'&&can('stock')"),'Manufacturing must follow existing stock permissions');
-assert(js.includes("else if(page==='manufacturing')await mountGreenrichErpTest(c,'manufacturing')"),'Manufacturing route must show uploaded ERP');
-assert(js.includes('async function mountGreenrichErpTest('),'ERP frame renderer must exist');
-assert(js.includes("mountGreenrichErpTest(c,'manufacturing')"),'Manufacturing must open new workspace');
+assert(js.includes("else if(page==='manufacturing')await manufacturing(c)"),'Manufacturing route must show uploaded ERP');
+assert(js.includes('async function manufacturing(c){'),'Production manufacturing renderer must exist');
+assert(js.includes('window.GreenRichManufacturing.mount(c,'),'Manufacturing must mount the live server module');
 assert(!js.match(/const modules=\[[^\]]*'operations'/),'Operations & Production hidden from sidebar');
 assert(js.includes("page==='manufacturing'")&&js.includes("'manufacturing','marketing'"),'Refresh must preserve Manufacturing URL hash');
-assert(html.includes('greenrich-one.js?v=20261209-erp-mini-secure-v2'),'Cache-busted script must be included');
+assert(html.includes('greenrich-one.js?v=20261209-erp-live-production-v1'),'Cache-busted script must be included');
 assert(!js.includes("Manufacturing Order Created"),'Menu addition must not create manufacturing orders');
 console.log('PASS: Manufacturing sidebar link below Inventory; authorized route; workspace loaded; Inventory unchanged.');
