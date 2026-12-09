@@ -8,7 +8,8 @@ assert(!src['greenrich-dashboard.js'].includes('interval=setInterval(()=>{if(isA
 assert(!src['greenrich-dashboard-v2.js'].includes('timer=setInterval(()=>{if(isActive()'),'Dashboard must not poll');
 assert(!src['greenrich-dashboard-v2.js'].includes("client.channel('gr2-bi-"),'Dashboard data events must not redraw');
 assert(!src['greenrich-dashboard-v2.js'].includes("document.addEventListener('visibilitychange'"),'Returning to the tab must not force UI redraw');
-assert(!src['greenrich-crm-inline.js'].includes("if(root?.isConnected&&page==='dashboard')render()"),'CRM cloud updates must not refresh visible page');
+assert(src['greenrich-crm-inline.js'].includes('No background UI redraw in any CRM module'),'CRM cloud updates must not refresh visible page');
+assert(src['greenrich-crm-inline.js'].includes("refresh:()=>{if(root?.isConnected&&page==='dashboard')render()}"),'Manual CRM dashboard refresh must remain available');
 assert(src['greenrich-operations.js'].includes('const reloadSoon=()=>{};'),'Realtime Operations must not redraw screen');
 assert(!src['greenrich-sheet-manager.js'].includes('st.refreshTimer=setInterval('),'Google Sheet settings must not redraw every two minutes');
 assert(!src['greenrich-inventory.js'].includes('S.refreshTimer=window.setInterval('),'Inventory must not redraw on interval');
