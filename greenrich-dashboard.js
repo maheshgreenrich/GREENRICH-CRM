@@ -225,7 +225,7 @@
    host.querySelector('#gr-exec-excel').onclick=()=>void exportExcel();
    host.querySelector('#gr-exec-pdf').onclick=()=>void exportPdf();
   }
-  void refresh();interval=setInterval(()=>{if(isActive())void refresh()},60000);
+  void refresh(); // No automatic dashboard redraw; use the existing Refresh button.
  }
  async function preferences(container,{db,people,notify}){
   const peopleActive=people.filter(p=>p.active);
