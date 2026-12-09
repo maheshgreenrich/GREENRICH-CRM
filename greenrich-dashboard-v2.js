@@ -587,15 +587,10 @@
   await refresh();
   // Navigation may have removed this dashboard while its initial query ran.
   if(!isActive())return;
-  timer=setInterval(()=>{if(isActive()&&document.visibilityState!=='hidden')void refresh()},45000);
-  if(client?.channel){
-   try{subscription=client.channel('gr2-bi-'+Date.now()).on('postgres_changes',{event:'*',schema:'public',table:'gr_crm_records'},()=>{
-    if(debounce)clearTimeout(debounce);
-    debounce=setTimeout(()=>{if(isActive())void refresh()},750);
-   }).subscribe()}catch(err){console.warn('Dashboard realtime channel unavailable; polling remains active',err)}
-  }
+  // Dashboard stays still until the user chooses Refresh or changes filters.
+  // Do not subscribe to data events that replace cards/charts during inspection.
  }
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&isActive())void refresh()});
+ // Visibility changes must not refresh the page automatically.
  window.GreenRichExecutiveDashboard={...previous,mount,widgets:W,periodStart:previous.periodStart||periodStart};
  window.GreenRichDashboardV2={filtered,filters,refresh,stop,isActive};
 })();
