@@ -452,6 +452,10 @@ const __grErpKeys=['merp4','merp4a','merp4u','merp4cp','merp4cpt'];
 async function mountGreenrichErpTest(container,module){
  if(!['inventory','manufacturing'].includes(module))throw Error('Invalid ERP module');
  if(!user?.id)throw Error('Please sign in to open the ERP test workspace');
+ const {data:template,error:templateError}=await db.from('gr_erp_test_templates')
+  .select('html').eq('template_key','mini-erp-v1').single();
+ if(templateError||!template?.html)throw Error('Secure ERP test template unavailable. Ask Admin to verify ERP access.');
+
  if(__grErpMessageHandler){window.removeEventListener('message',__grErpMessageHandler);__grErpMessageHandler=null}
  const wrap=document.createElement('section');
  wrap.className='gr-erp-host';
@@ -471,7 +475,7 @@ async function mountGreenrichErpTest(container,module){
  frame.setAttribute('sandbox','allow-scripts');
  frame.setAttribute('referrerpolicy','no-referrer');
  frame.setAttribute('loading','eager');
- frame.src='./greenrich-erp-test.html?module='+encodeURIComponent(module)+'&v=20261209-royal-blue-v1';
+ frame.srcdoc=template.html; // fetched only after authenticated RLS check
  wrap.append(head,notice,frame);
  container.replaceChildren(wrap);
  const storagePrefix='gr-erp-demo-v1:'+user.id+':';
@@ -480,7 +484,7 @@ async function mountGreenrichErpTest(container,module){
   const snapshot={};
   for(const k of __grErpKeys){try{const v=localStorage.getItem(storagePrefix+k);
    if(typeof v==='string'&&v.length<=1500000)snapshot[k]=v;}catch(e){console.warn('ERP test read storage',e)}}
-  frame.contentWindow?.postMessage({channel:__grErpBridge,action:'init',snapshot,
+  frame.contentWindow?.postMessage({channel:__grErpBridge,action:'init',snapshot,module,
    name:profile?.full_name||profile?.username||''},'*');
  };
  __grErpMessageHandler=e=>{
