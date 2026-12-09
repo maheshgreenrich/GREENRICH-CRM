@@ -17,7 +17,7 @@ assert(shell.includes('window.GreenRichInventory.mount(c,'),'Live Inventory moun
 assert(shell.includes("else if(page==='manufacturing'||page==='purchase')await manufacturing(c)"),'Manufacturing and Purchase routes');
 assert(shell.includes('window.GreenRichManufacturing.mount(c,'),'Live Manufacturing mount');
 assert(shell.includes('userId:user.id,'),'CRM authenticated user context');
-assert(shell.includes("openSalesOrders:()=>{page='orders'"),'Sales Orders stay in their own menu');
+assert(shell.includes("openSalesOrders:()=>{if(!c.isConnected)return;page='orders'"),'Sales Orders stay in their own menu and stale views cannot navigate');
 for(const dead of ['mountGreenrichErpTest','gr-erp-demo','gr_erp_test_templates','srcdoc=template.html','TEST MODE']){
  assert(!shell.includes(dead),'No prototype shell reference: '+dead);
 }
