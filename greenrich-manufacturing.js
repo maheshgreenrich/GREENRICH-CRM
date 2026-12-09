@@ -77,10 +77,14 @@
  function ordersList(){
   const rows=byCompany(S.rows).filter(x=>(S.statusFilter==='all'||x.status===S.statusFilter)&&
     (!S.search||[ref(x),x.payload.product_name,x.payload.product_code,x.payload.source].join(' ').toLowerCase().includes(S.search.toLowerCase())));
-  return '<div class="gr-mfg-toolbar"><div class="gr-mfg-toolbar-start"><button type="button" class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>New</button><h3>Manufacturing Orders</h3></div>'+
+  const all=byCompany(S.rows),totalQty=all.reduce((v,r)=>v+(Number(r.payload?.quantity)||0),0);
+  const metrics=[['All Orders',all.length],['Draft',all.filter(r=>r.status==='Draft').length],['Confirmed',all.filter(r=>r.status==='Confirmed').length],['Cancelled',all.filter(r=>r.status==='Cancelled').length]];
+  return '<div class="gr-enterprise-kpis">'+metrics.map(([name,value])=>'<article class="gr-enterprise-kpi"><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></article>').join('')+'<article class="gr-enterprise-kpi"><small>Planned Quantity</small><strong>'+esc(fmt(totalQty))+'</strong></article></div>'+
+   '<div class="gr-mfg-toolbar"><div class="gr-mfg-toolbar-start"><h3>Manufacturing Orders</h3></div>'+
   '<div class="gr-mfg-toolbar-end"><input data-mfg-search aria-label="Search manufacturing orders" placeholder="Search reference, product, source…" value="'+esc(S.search)+'">'+
   '<select data-mfg-status aria-label="Filter by state">'+selectOpts([['all','All states'],['Draft','Draft'],['Confirmed','Confirmed'],['Cancelled','Cancelled']],S.statusFilter)+'</select>'+
-  '<span class="gr-mfg-count">'+rows.length+' / '+byCompany(S.rows).length+'</span></div></div>'+
+  '<span class="gr-mfg-count">'+rows.length+' / '+byCompany(S.rows).length+'</span>'+
+  '<button type="button" class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>+ Create Manufacturing Order</button></div></div>'+
   '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Reference</th><th>Start</th><th>Product</th><th>Next Activity</th><th>Source</th><th>Component Status</th><th class="numeric">Quantity</th><th>State</th></tr></thead><tbody>'+
   (rows.length?rows.map(row=>{const d=row.payload||{},count=Array.isArray(d.components)?d.components.length:0;
   return '<tr data-mfg-open="'+row.id+'"><td><button class="gr-mfg-link" data-mfg-open="'+row.id+'">'+esc(ref(row))+'</button></td><td>'+esc(d.scheduled_at?new Date(d.scheduled_at).toLocaleDateString('en-IN'):'—')+'</td><td><b>'+esc(d.product_name||'—')+'</b><small>'+esc(d.product_code||'')+'</small></td>'+
@@ -182,7 +186,9 @@
  }
  function workList(){
   const list=byCompany(S.work);
-  return '<div class="gr-mfg-toolbar"><div><h3>Work Orders</h3><p class="gr-mfg-muted">Linked production operations (existing records)</p></div></div>'+
+  const workMetrics=[['All Work Orders',list.length],['In Progress',list.filter(r=>/progress|started/i.test(r.payload?.status||'')).length],['Completed',list.filter(r=>/done|complete/i.test(r.payload?.status||'')).length],['Pending',list.filter(r=>/draft|pending|confirm/i.test(r.payload?.status||'Draft')).length]];
+  return '<div class="gr-enterprise-kpis">'+workMetrics.map(([name,value])=>'<article class="gr-enterprise-kpi"><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></article>').join('')+'</div>'+
+   '<div class="gr-mfg-toolbar"><div><h3>Work Orders</h3><p class="gr-mfg-muted">Linked production operations (existing records)</p></div></div>'+
    '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Reference</th><th>Operation</th><th>Product</th><th>Work Centre / Vendor</th><th>Quantity</th><th>Status</th></tr></thead><tbody>'+
   (list.length?list.map(r=>{const p=r.payload||{};return '<tr data-mfg-work-open="'+esc(r.record_id)+'"><td><button type="button" class="gr-mfg-link" data-mfg-work-open="'+esc(r.record_id)+'">'+esc(p.work_order_no||p.work_order_ref||p.work_number||r.record_id)+'</button></td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—')+'</td><td>'+esc(p.quantity??p.planned_qty??p.qty??'—')+' '+esc(p.uom||'nos')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
    '<tr><td colspan="6" class="gr-mfg-empty">No Work Orders recorded. This section is ready for the next manufacturing workflow instructions.</td></tr>')+
