@@ -3,7 +3,7 @@
  * access to every connected Google Sheet. Keep the existing 3 Script Properties:
  * GREENRICH_SUPABASE_URL, GREENRICH_PUBLISHABLE_KEY, GREENRICH_IMPORT_TOKEN.
  * Update this code in the existing project and run greenrichInstallTrigger once.
- * Do not Deploy as Web App. Only the 5-minute time-driven trigger is required.
+ * Do not Deploy as Web App. Only the 1-minute time-driven trigger is required.
  */
 const GREENRICH_BATCH_SIZE=40;
 const GREENRICH_SOURCE_TAB='Sheet1'; // legacy sheet name; sources are now loaded dynamically
