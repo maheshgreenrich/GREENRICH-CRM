@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],refreshTimer:null,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[]});
+ const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,refreshTimer:null,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -144,7 +144,7 @@
     '<button type="button" class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>New</button>'+
     '<div class="gr-mfg-breadcrumb"><span>Manufacturing Orders</span><strong>'+esc(existing?ref(S.selected):'New')+'</strong></div>'+
     '<button class="gr-mfg-close" type="button" data-mfg-back aria-label="Back to Manufacturing Orders">×</button></div>'+
-    '<button type="button" class="gr-mfg-outline" data-mfg-audit>◷ Activities</button><button type="button" class="gr-mfg-outline" data-mfg-back>☰ Overview</button></div>'+
+    (existing?'<button type="button" class="gr-mfg-outline" data-mfg-audit>◷ Activities</button>':'')+'<button type="button" class="gr-mfg-outline" data-mfg-back>☰ Overview</button></div>'+
    '<div class="gr-mfg-statusrow"><div class="gr-mfg-save-actions">'+
    (stage==='Draft'?'<button type="button" class="gr-mfg-primary" data-mfg-confirm'+(readOnly?' disabled':'')+'>Confirm</button>'+
     '<button type="button" class="gr-mfg-outline" data-mfg-save'+(readOnly?' disabled':'')+'>Save Draft</button>'+
@@ -166,11 +166,23 @@
    '<div class="gr-mfg-edit-zone">'+orderTabs()+'</div>'+
    '</div></div>';
  }
+ function workDetail(){
+  const record=byCompany(S.work).find(x=>x.record_id===S.selectedWork);
+  if(!record)return '<div class="gr-mfg-empty">Work Order not found in this company.</div>';
+  const p=record.payload||{},reference=p.work_order_no||p.work_order_ref||p.work_number||record.record_id;
+  const fields=[['Product',p.product_name||p.product_code||p.material_code||'—'],['Operation',p.operation||'—'],['Quantity',(p.quantity??p.planned_qty??p.qty??'—')+' '+(p.uom||'nos')],['Work Centre / Vendor',p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—'],['Responsible',p.responsible||p.operator||'—'],['Scheduled Date',p.scheduled_date||p.scheduled_at||'—'],['Status',p.status||'Draft'],['Manufacturing Order',p.mo_ref||p.mo_number||p.manufacturing_order||'—']];
+  const components=Array.isArray(p.components)?p.components:[];
+  return '<div class="gr-mfg-detail-header"><div class="gr-mfg-document-nav"><button type="button" class="gr-mfg-outline" data-mfg-work-back>‹ Work Orders</button><strong>'+esc(reference)+'</strong></div>'+
+   '<button type="button" class="gr-mfg-outline" data-mfg-work-audit>◷ Activities</button></div>'+
+   '<h2>'+esc(reference)+'</h2><div class="gr-mfg-work-detail">'+fields.map(([k,v])=>'<div class="gr-mfg-work-detail-field"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>'+
+   '<h3>Components</h3>'+rowsHtml(['Product','To Consume','Unit'],components.map(c=>[esc(c.name||c.code||c.product_code||'—'),esc(c.qty??c.quantity??'—'),esc(c.uom||'nos')]))+
+   '<p class="gr-mfg-muted">All production postings remain controlled by authorised workflows.</p>';
+ }
  function workList(){
   const list=byCompany(S.work);
   return '<div class="gr-mfg-toolbar"><div><h3>Work Orders</h3><p class="gr-mfg-muted">Linked production operations (existing records)</p></div></div>'+
    '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Reference</th><th>Operation</th><th>Product</th><th>Work Centre / Vendor</th><th>Quantity</th><th>Status</th></tr></thead><tbody>'+
-  (list.length?list.map(r=>{const p=r.payload||{};return '<tr><td>'+esc(p.work_order_no||p.work_order_ref||p.work_number||r.record_id)+'</td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—')+'</td><td>'+esc(p.quantity??p.planned_qty??p.qty??'—')+' '+esc(p.uom||'nos')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
+  (list.length?list.map(r=>{const p=r.payload||{};return '<tr><td><button type="button" class="gr-mfg-link" data-mfg-work-open="'+esc(r.record_id)+'">'+esc(p.work_order_no||p.work_order_ref||p.work_number||r.record_id)+'</button></td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.product_code||p.material_code||'—')+'</td><td>'+esc(p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—')+'</td><td>'+esc(p.quantity??p.planned_qty??p.qty??'—')+' '+esc(p.uom||'nos')+'</td><td>'+pill(p.status||'Draft')+'</td></tr>'}).join(''):
    '<tr><td colspan="6" class="gr-mfg-empty">No Work Orders recorded. This section is ready for the next manufacturing workflow instructions.</td></tr>')+
    '</tbody></table></div>';
  }
@@ -235,7 +247,7 @@
    (S.loading?'<div class="gr-mfg-loading">Loading manufacturing data…</div>':
     S.section==='overview'?overviewView():S.section==='purchase'?purchaseView():
     S.section==='orders'?(S.screen==='detail'?orderDetail():ordersList()):
-    S.section==='work'?(S.sub.work==='jw'?'<div data-mfg-production-tab="job_work">Loading Job Work…</div>':workList()):
+    S.section==='work'?(S.sub.work==='jw'?'<div data-mfg-production-tab="job_work">Loading Job Work…</div>':S.selectedWork?workDetail():workList()):
     S.section==='quality'?qualityView():vendorsView())+'</section>';
   const live=S.host.querySelector('[data-mfg-production-tab]');
   if(live&&window.GreenRichProduction){
@@ -445,7 +457,7 @@
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
   S.host=host;S.ctx=ctx;S.section='orders';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
-  S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];
+  S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];S.selectedWork=null;
   S.problem='';S.search='';S.statusFilter='all';
   host.addEventListener('input',e=>{
    if(e.target.matches('[data-mfg-search]')){S.search=e.target.value;const field=e.target;const pos=field.selectionStart;draw();const next=host.querySelector('[data-mfg-search]');if(next){next.focus();next.setSelectionRange(pos,pos)}return}
@@ -462,10 +474,13 @@
    if(!b||b.disabled)return;
    const section=b.dataset.mfgSection;
    if(b.hasAttribute('data-mfg-refresh')){if(S.screen==='detail'){notice('Save your Manufacturing Order before refreshing.',true);return}void load();return}
-   if(section&&sections.includes(section)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.draft=null;S.problem='';draw();return}
-   if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;draw()}return}
+   if(section&&sections.includes(section)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.selectedWork=null;S.draft=null;S.problem='';draw();return}
+   if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;S.selectedWork=null;draw()}return}
    if(b.dataset.mfgOverview){S.section=b.dataset.mfgOverview;if(b.dataset.mfgOverviewSub&&S.sub[S.section])S.sub[S.section]=b.dataset.mfgOverviewSub;draw();return}
-   if(b.hasAttribute('data-mfg-audit')){if(S.selected)window.GreenRichERPActivity?.open({companyId:S.selected.company_id,entityTable:'gr_manufacturing_orders',entityId:S.selected.id});return}
+   if(b.dataset.mfgWorkOpen){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkOpen&&inScope(x.company_id));if(w){S.selectedWork=w.record_id;draw()}return}
+   if(b.hasAttribute('data-mfg-work-back')){S.selectedWork=null;draw();return}
+   if(b.hasAttribute('data-mfg-work-audit')){const w=S.work.find(x=>x.record_id===S.selectedWork&&inScope(x.company_id));if(w)window.GreenRichERPActivity?.open({companyId:w.company_id,entityTable:'gr_ops_records',recordType:'work_order',entityId:w.record_id,recordLabel:w.payload?.work_order_no||w.payload?.work_order_ref||w.record_id});return}
+   if(b.hasAttribute('data-mfg-audit')){if(S.selected)window.GreenRichERPActivity?.open({companyId:S.selected.company_id,entityTable:'gr_manufacturing_orders',entityId:S.selected.id,recordLabel:ref(S.selected)});return}
    if(b.hasAttribute('data-mfg-new')){
     S.section='orders';S.screen='detail';S.selected=null;S.tab='components';S.draft=blank();S.draft.responsible=S.ctx.userName||'';S.draft.responsible_id=S.ctx.userId||'';S.problem='';
     draw();return}

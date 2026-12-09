@@ -127,3 +127,6 @@
 .gr-mfg-pr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}
 .gr-mfg-pr-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650;color:#34628f}
 .gr-mfg-pr-fields button{height:38px}
+
+/* Selected Work Order detail (same royal blue + white ERP theme). */
+.gr-mfg-work-detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;padding:20px 24px;background:#fff;border:1px solid #d2e1f5;border-radius:12px;margin:12px 0 20px}.gr-mfg-work-detail-field{display:grid;grid-template-columns:minmax(100px,180px) minmax(0,1fr);gap:12px;align-items:center;font-size:14px}.gr-mfg-work-detail-field>span{color:#607a9c;font-weight:600}.gr-mfg-work-detail-field strong{color:#163d73;overflow-wrap:anywhere}@media(max-width:780px){.gr-mfg-work-detail{grid-template-columns:1fr}.gr-mfg-work-detail-field{grid-template-columns:1fr;gap:3px}}
