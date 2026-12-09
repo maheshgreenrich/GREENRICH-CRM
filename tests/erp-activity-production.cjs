@@ -23,7 +23,7 @@ assert(sql.includes('enable row level security'),'RLS protected activity');
 assert(sql.includes('old_value jsonb')&&sql.includes('new_value jsonb'),'Before/after values');
 assert(shell.includes('window.GreenRichERPActivity?.install('),'Activity system is registered');
 assert(!act.includes('data-filter')&&!act.includes('button.onclick=()=>open({})'),'No global module selector or global activity button');
-assert(act.includes(".eq('company_id',active.companyId).eq('entity_table',active.entityTable).eq('entity_id',active.entityId)"),'Activity queries must be record-specific');
+assert(act.includes(".eq('company_id',scope.companyId).eq('entity_table',scope.entityTable).eq('entity_id',scope.entityId)"),'Activity queries must be record-specific');
 assert(mfg.includes('data-mfg-work-audit'),'Work Order detail Activity button');
 assert(html.includes('greenrich-erp-activity.js?v=20261209-record-safe-v3'));
 assert(html.includes('greenrich-inventory.js?v=20261209-product-bom-uom-v4'));
