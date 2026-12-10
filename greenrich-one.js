@@ -198,10 +198,16 @@ async function removeAttendance(id,date){
  toast('Attendance removed');await attendanceQuick();await render();
 }
 function card(t,v,sub=''){return '<div class="card"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(sub)+'</small></div>'}
-function openInventoryWorkspace(target,host){
- // Only an actual, currently attached Inventory control may change modules.
- if(!host?.isConnected||!['purchase','manufacturing'].includes(target)||!canOpenPage(target))return;
+function openInventoryWorkspace(target,host,action=null,product=null){
+ // Only an explicit click in the active Inventory page may create a deep link.
+ if(page!=='stock'||!host?.isConnected||!['purchase','manufacturing'].includes(target)||!canOpenPage(target))return;
  if(navigator.userActivation&&navigator.userActivation.isActive===false)return;
+ if(action&&product){
+  if(!window.GreenRichCompanies.allowed().includes(product.company))return;
+  const destination=target==='purchase'?'gr-one-manufacturing-purchase-target':'gr-one-inventory-mfg-target';
+  const value=target==='purchase'?{sub:'po',create:true,product}:{action,product};
+  try{sessionStorage.setItem(destination,JSON.stringify(value))}catch{return}
+ }
  page=target;history.replaceState(null,'','#'+target);navigation();void render();
 }
 async function render(){
@@ -245,8 +251,8 @@ async function render(){
     db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
     companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
     can:(module,action='view')=>roleName()==='Admin'||can(module,action),
-    openPurchase:()=>openInventoryWorkspace('purchase',c),
-    openManufacturing:()=>openInventoryWorkspace('manufacturing',c)
+    openPurchase:(action,product)=>openInventoryWorkspace('purchase',c,action,product),
+    openManufacturing:(action,product)=>openInventoryWorkspace('manufacturing',c,action,product)
    });
   }
   else if(page==='manufacturing'||page==='purchase')await manufacturing(c)
@@ -483,14 +489,19 @@ function serviceInstallation(c){
 async function manufacturing(c){
  if(!window.GreenRichManufacturing)throw Error('Manufacturing module not loaded. Refresh Greenrich ONE.');
  const manager=window.GreenRichCompanies;
- let purchaseTarget=null;
+ let purchaseTarget=null,inventoryAction=null;
  if(page==='purchase'){
   try{purchaseTarget=JSON.parse(sessionStorage.getItem('gr-one-manufacturing-purchase-target')||'null');
    sessionStorage.removeItem('gr-one-manufacturing-purchase-target');}catch{}
+ }else{
+  try{inventoryAction=JSON.parse(sessionStorage.getItem('gr-one-inventory-mfg-target')||'null');
+   sessionStorage.removeItem('gr-one-inventory-mfg-target');}catch{}
  }
  await window.GreenRichManufacturing.mount(c,{
   workspace:page==='purchase'?'purchase':'manufacturing',
+  initialProductAction:inventoryAction,
   initialPurchaseTab:purchaseTarget?.sub,
+  initialPurchaseProduct:purchaseTarget?.product,
   startNewPurchaseOrder:purchaseTarget?.create===true,
   openPurchase:(sub='po',create=false)=>{
    if(page!=='manufacturing'||!c.isConnected||!canOpenPage('purchase'))return;
