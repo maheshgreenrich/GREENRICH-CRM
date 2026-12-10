@@ -483,9 +483,28 @@ function serviceInstallation(c){
 async function manufacturing(c){
  if(!window.GreenRichManufacturing)throw Error('Manufacturing module not loaded. Refresh Greenrich ONE.');
  const manager=window.GreenRichCompanies;
+ let purchaseTarget=null;
+ if(page==='purchase'){
+  try{purchaseTarget=JSON.parse(sessionStorage.getItem('gr-one-manufacturing-purchase-target')||'null');
+   sessionStorage.removeItem('gr-one-manufacturing-purchase-target');}catch{}
+ }
  await window.GreenRichManufacturing.mount(c,{
   workspace:page==='purchase'?'purchase':'manufacturing',
-  openPurchase:()=>{if(page!=='manufacturing'||!c.isConnected)return;page='purchase';history.replaceState(null,'','#purchase');navigation();void render()},
+  initialPurchaseTab:purchaseTarget?.sub,
+  startNewPurchaseOrder:purchaseTarget?.create===true,
+  openPurchase:(sub='po',create=false)=>{
+   if(page!=='manufacturing'||!c.isConnected||!canOpenPage('purchase'))return;
+   try{sessionStorage.setItem('gr-one-manufacturing-purchase-target',JSON.stringify({sub:create?'po':sub,create:!!create}));}catch{}
+   page='purchase';history.replaceState(null,'','#purchase');navigation();void render();
+  },
+  openInventory:()=>{
+   if(page!=='manufacturing'||!c.isConnected||!canOpenPage('inventory'))return;
+   page='inventory';history.replaceState(null,'','#inventory');navigation();void render();
+  },
+  openDispatch:()=>{
+   if(page!=='manufacturing'||!c.isConnected||!canOpenPage('dispatch'))return;
+   page='dispatch';history.replaceState(null,'','#dispatch');navigation();void render();
+  },
   db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
   companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
   userName:profile?.full_name||profile?.username||'Employee',
