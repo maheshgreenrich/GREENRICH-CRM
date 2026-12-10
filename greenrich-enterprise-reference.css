@@ -730,3 +730,12 @@ html,body{background:#fff!important}
  #app.app #grCrmWorkspace #sales .gr-order-filters > .gr-order-search{grid-column:auto!important}
  #app.app #grCrmWorkspace #sales .gr-order-column-tools{justify-content:flex-start!important;margin-left:0!important}
 }
+
+/* Inventory Overview: show the saved Material Type Code, not commerce SKU. */
+#app.app #content .gr-inventory .gr-inv-card-material-code{
+ color:#244f9c!important;font-weight:700!important;letter-spacing:.01em;
+ font-variant-numeric:tabular-nums;
+}
+#app.app #content .gr-inventory .gr-inv-card-material-unset{
+ color:#8894a6!important;font-size:11px!important;font-weight:500!important;
+}
