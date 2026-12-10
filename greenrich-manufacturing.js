@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,startNewPurchaseOrder:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[]});
+ const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,startNewPurchaseOrder:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[],engineeringOpen:false});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -157,6 +157,61 @@
   return '<div class="gr-mfg-stepper" aria-label="Manufacturing status">'+stages.map((step,i)=>
    '<span class="'+(st===step?'active':i<ix?'complete':'')+'">'+step+'</span>').join('')+'</div>';
  }
+ function engineeringTree(){
+  const d=S.draft||{},co=S.selected?.company_id||S.company;
+  const revision=d.bom_revision||'Draft 0';
+  const product=S.products.find(p=>p.company_id===co&&norm(p.code)===norm(d.product_code));
+  const keys=[d.product_code,...(product?.sku_aliases||[])].filter(Boolean).map(norm);
+  const all=S.boms.filter(x=>x.company_id===co&&
+    (x.payload?.revision||'Draft 0')===revision);
+  const root=keys.find(k=>all.some(x=>norm(x.payload?.parent_code)===k));
+  const rows=[],visited=new Set(),problems=[];
+  function walk(parent,depth,trail){
+   if(depth>=12){problems.push('BOM depth limit exceeded at '+parent);return}
+   for(const b of all.filter(x=>norm(x.payload?.parent_code)===norm(parent))
+    .sort((a,b)=>String(a.payload?.child_code).localeCompare(String(b.payload?.child_code)))){
+    const id=String(b.record_id);
+    if(!visited.has(id)){rows.push({record:b,depth});visited.add(id)}
+    const child=norm(b.payload?.child_code);
+    if(trail.includes(child)){problems.push('Cycle at '+b.payload?.child_code);continue}
+    walk(child,depth+1,[...trail,child]);
+   }
+  }
+  if(root)walk(root,0,[root]);
+  else problems.push('No BOM revision '+revision+' is linked to '+(d.product_code||'this product'));
+  return {root,revision,rows,problems,pending:rows.filter(x=>x.record.payload?.needs_review===true||
+    norm(x.record.payload?.status)!=='validated').length};
+ }
+ function engineeringPanel(review,canRelease){
+  if(!S.engineeringOpen||!S.selected||S.selected.status!=='Draft')return '';
+  const ready=review?.rows.length&&!review.problems.length;
+  const lines=review.rows.map(({record,depth})=>{
+    const p=record.payload||{},needs=p.needs_review||norm(p.status)!=='validated';
+    const material=S.products.find(x=>x.company_id===record.company_id&&
+      norm(x.code)===norm(p.child_code));
+    return '<tr><td style="padding-left:'+(12+Math.min(depth,10)*18)+'px">'+esc(p.parent_code)+' → <b>'+esc(p.child_code)+'</b></td>'+
+     '<td>'+esc(material?.name||'—')+'</td><td>'+esc(p.qty)+' '+esc(p.uom||'')+'</td>'+
+     '<td>'+esc(p.revision||'Draft 0')+'</td><td>'+
+     '<span class="'+(needs?'gr-mfg-muted':'gr-mfg-ready')+'">'+(needs?'Review pending':'Released')+'</span></td></tr>';
+  });
+  return '<section class="gr-mfg-engineering-review" aria-label="Engineering BOM review">'+
+   '<div class="gr-mfg-engineering-head"><div><h3>Engineering BOM Review · '+esc(review.root||S.draft?.product_code)+'</h3>'+
+   '<p class="gr-mfg-muted">Check all FG → SFG → IM → RM quantities, unit of measure, material identity and revision. This technical release is separate from MO approval and does not post stock.</p></div>'+
+   '<button type="button" class="gr-mfg-outline" data-mfg-engineering-close>Close Review</button></div>'+
+   '<div class="gr-mfg-engineering-stats"><strong>'+review.rows.length+'</strong> BOM connections · <strong>'+review.pending+'</strong> pending · Revision '+esc(review.revision)+'</div>'+
+   (review.problems.length?'<div class="gr-mfg-alert" role="alert">'+esc(review.problems.join('; '))+'</div>':'')+
+   '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Parent → Component</th><th>Material</th><th>Qty per parent / UOM</th><th>Revision</th><th>Engineering status</th></tr></thead><tbody>'+
+   (lines.join('')||'<tr><td colspan="5">No BOM lines found</td></tr>')+
+   '</tbody></table></div>'+
+   (canRelease&&ready&&review.pending?'<form data-mfg-bom-engineering class="gr-mfg-engineering-form">'+
+     '<label class="gr-mfg-field"><span>Engineering verification note (required)</span>'+
+     '<textarea rows="2" name="engineering_note" minlength="12" required placeholder="Record which drawing, specification or approved BOM source was checked"></textarea></label>'+
+     '<label class="gr-mfg-engineering-attest"><input type="checkbox" name="attested" value="yes" required> I have personally verified all '+review.rows.length+' displayed BOM connections, quantities, units and hierarchy against approved engineering specifications.</label>'+
+     '<button type="submit" class="gr-mfg-primary">Release '+review.pending+' Pending BOM Connections</button>'+
+     '</form>':review.pending?'<p class="gr-mfg-muted">Engineering release requires an authorised Stock Approver. The MO creator cannot self-review unless Admin.</p>':
+       '<p class="gr-mfg-ready">All BOM lines are released. Close this review and select Approve MO.</p>')+
+   '</section>';
+ }
  function orderDetail(){
   const d=S.draft||blank(),existing=!!S.selected,stage=S.selected?.status||'Draft',readOnly=stage!=='Draft'||!access(existing?'edit':'create');
   const company=S.selected?.company_id||S.company;
@@ -171,6 +226,7 @@
     linked.some(w=>['In Progress','At Vendor','Done','Completed'].includes(w.payload?.status))?'In Production':'Approved':stage;
   const isAdmin=S.ctx.role==='Admin';
   const canReview=existing&&stage==='Draft'&&S.ctx.can('stock','approve')&&(isAdmin||S.selected.created_by!==S.ctx.userId);
+  const eng=existing&&stage==='Draft'?engineeringTree():null;
   const statusInfo=stage==='Cancelled'?(d.review_result==='Rejected'?' · Rejected':' · Cancelled'):'';
   const creator=S.users.find(u=>u.id===S.selected?.created_by||u.id===d.created_by);
   const createdBy=creator?.full_name||creator?.username||d.created_by_name||S.selected?.created_by||d.created_by||'Not recorded';
@@ -182,17 +238,19 @@
    '<div class="gr-mfg-statusrow"><div class="gr-mfg-save-actions">'+
    (stage==='Draft'?
      '<button type="button" class="gr-mfg-outline" data-mfg-save'+(readOnly?' disabled':'')+'>'+(existing?'Save Draft':'Create MO · Save Draft')+'</button>'+
+     (existing&&eng?.rows.length?'<button type="button" class="gr-mfg-outline" data-mfg-engineering-toggle>'+((eng.pending||0)>0?'Review BOM ('+eng.pending+' pending)':'BOM Released')+'</button>':'')+
      (canReview?'<button type="button" class="gr-mfg-primary" data-mfg-review="approve">Approve MO</button><button type="button" class="gr-mfg-outline" data-mfg-review="reject">Reject</button>':
       existing?'<span class="gr-mfg-muted">Awaiting superior approval</span>':'')+
      (existing&&access('edit')?'<button type="button" class="gr-mfg-outline" data-mfg-cancel>Cancel</button>':'')
     :'<span>'+pill(derivedStage)+'</span>')+
    '</div>'+steps(derivedStage)+'<small>'+esc(statusInfo)+'</small></div>'+
+   (eng?engineeringPanel(eng,canReview):'')+
    '<div class="gr-mfg-detail-grid"><div class="gr-mfg-document">'+
    '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+ (existing?'<p class="gr-mfg-muted">Created on: '+esc(S.selected.created_at?new Date(S.selected.created_at).toLocaleString('en-IN'):'Not recorded')+' · Created by: '+esc(createdBy)+
       (d.approved_by?' · Approved by: '+esc(S.users.find(u=>u.id===d.approved_by)?.full_name||S.users.find(u=>u.id===d.approved_by)?.username||d.approved_by)+
         ' · Approved on: '+esc(d.approved_at?new Date(d.approved_at).toLocaleString('en-IN'):'Not recorded'):'')+
       '</p>':'')+
-   (d.bom_needs_review?'<p class="gr-mfg-hint" role="alert">BOM mapping is pending Engineering review. Planning is allowed; production confirmation is blocked.</p>':'')+
+   (eng?.pending?'<p class="gr-mfg-hint" role="alert">Engineering approval pending on '+eng.pending+' BOM connections. Select Review BOM, verify each quantity and unit, and release the BOM before approving this MO.</p>':'')+
    '<div class="gr-mfg-grid">'+
    '<label class="gr-mfg-field"><span>Source Sales Order</span><select data-mo-field="source_sale_id"'+(readOnly?' disabled':'')+'>'+saleOptions()+'</select><small>Live CRM source · select an SO to fill product and quantity.</small></label>'+
    '<label class="gr-mfg-field"><span>Product <sup>*</sup></span><select data-mo-field="product_code"'+(readOnly?' disabled':'')+'>'+productOptions(company,d.product_code,true)+'</select></label>'+
@@ -659,6 +717,38 @@
    S.problem='';draw();
   }catch(err){S.problem=err.message;draw()}finally{S.busy=false}
  }
+ async function releaseEngineeringBom(form){
+  const mo=S.selected;
+  if(!mo||mo.status!=='Draft'||S.busy||!S.ctx.can('stock','approve'))
+   throw Error('Engineering review requires an authorised supervisor on a saved Draft MO');
+  if(mo.created_by===S.ctx.userId&&S.ctx.role!=='Admin')
+   throw Error('A separate Engineering reviewer is required for this MO');
+  const f=new FormData(form),note=String(f.get('engineering_note')||'').trim();
+  if(note.length<12||f.get('attested')!=='yes')
+   throw Error('Verify every displayed BOM line and enter an engineering review note of at least 12 characters');
+  const review=engineeringTree();
+  if(!review.rows.length||review.problems.length)throw Error('Missing or invalid BOM hierarchy: '+review.problems.join('; '));
+  const reviewed=review.rows.map(({record:r})=>({
+   id:r.record_id,parent:r.payload.parent_code,child:r.payload.child_code,
+   qty:Number(r.payload.qty),uom:r.payload.uom,revision:r.payload.revision||'Draft 0'
+  }));
+  if(!window.confirm('Engineering RELEASE for '+ref(mo)+': confirm you physically verified all '+reviewed.length+' BOM lines, including '+review.pending+' pending connections. This is an auditable technical approval, not MO approval.'))return;
+  S.busy=true;
+  try{
+   const {data,error}=await S.ctx.db.rpc('gr_mfg_release_bom',{
+    p_company:mo.company_id,p_mo:mo.id,
+    p_reviewed_lines:reviewed,p_note:note,p_attested:true
+   });
+   if(error)throw Error(error.message);
+   await load();
+   S.selected=S.rows.find(x=>x.id===mo.id)||null;
+   S.draft={...blank(),...(S.selected?.payload||{})};
+   S.section='orders';S.screen='detail';S.engineeringOpen=false;
+   S.problem=(data?.released_lines||0)+' BOM connections released after Engineering review. Now use Approve MO for superior production approval.';
+   draw();
+  }catch(err){S.problem=err.message;draw()}
+  finally{S.busy=false}
+ }
  async function reviewMO(decision){
   const mo=S.selected;
   if(!mo||mo.status!=='Draft'||S.busy||!S.ctx.can('stock','approve'))
@@ -757,11 +847,14 @@
   });
   host.addEventListener('submit',e=>{
    if(e.target.matches('[data-mfg-pr-create]')){e.preventDefault();void createPR(e.target).catch(err=>notice(err.message,true))}
+   if(e.target.matches('[data-mfg-bom-engineering]')){e.preventDefault();void releaseEngineeringBom(e.target).catch(err=>notice(err.message,true))}
 
   });
   host.addEventListener('click',e=>{
    const b=e.target.closest('button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open],tr[data-mfg-work-from-mo]');
    if(!b||b.disabled)return;
+   if(b.hasAttribute('data-mfg-engineering-toggle')){S.engineeringOpen=!S.engineeringOpen;draw();return}
+   if(b.hasAttribute('data-mfg-engineering-close')){S.engineeringOpen=false;draw();return}
    if(b.dataset.mfgStatusTab){S.statusFilter=b.dataset.mfgStatusTab;draw();return}
    if(b.dataset.mfgWorkStatusTab){S.workStatusFilter=b.dataset.mfgWorkStatusTab;draw();return}
    const section=b.dataset.mfgSection;
@@ -808,7 +901,7 @@
     draw();return}
    if(b.hasAttribute('data-mfg-open')){
     S.selected=S.rows.find(x=>x.id===b.dataset.mfgOpen)||null;
-    if(S.selected){S.draft={...blank(),...(S.selected.payload||{})};S.tab='components';S.screen='detail';S.problem='';draw()}return}
+    if(S.selected){S.draft={...blank(),...(S.selected.payload||{})};S.tab='components';S.screen='detail';S.engineeringOpen=false;S.problem='';draw()}return}
    if(b.hasAttribute('data-mfg-back')){S.screen='list';S.selected=null;S.draft=null;S.company=S.ctx.scope==='all'?'all':S.company;S.problem='';draw();return}
    if(b.hasAttribute('data-mfg-save')){void persist('Draft');return}
    if(b.dataset.mfgReview){void reviewMO(b.dataset.mfgReview);return}
