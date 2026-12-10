@@ -10,7 +10,7 @@
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
- const S={root:null,ctx:null,tab:'catalog',scope:'',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false};
+ const S={root:null,ctx:null,tab:'catalog',scope:'',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
  const locName=id=>S.locations.find(x=>x.id===id)?.name||'—';
  const inScope=x=>S.scope==='all'||x.company_id===S.scope;
  const companyName=id=>S.ctx.companyName(id);
@@ -30,11 +30,11 @@
  async function load(){
   const [products,materials,locations,balances,movements,docs,aggregates]=await Promise.all([
    rows('gr_crm_records','company_id,record_id,payload',q=>q.eq('kind','products')),
-   rows('gr_ops_records','company_id,kind,record_id,payload',q=>q.in('kind',['material','bom','requisition'])),
+   rows('gr_ops_records','company_id,kind,record_id,payload',q=>q.in('kind',['material','bom','requisition','work_order'])),
    rows('gr_inventory_locations'),
    rows('gr_inventory_location_balances'),
-   rows('gr_inventory_location_movements','*',q=>q.order('posted_at',{ascending:false}).limit(200)),
-   rows('gr_production_documents','*',q=>q.in('kind',['po','job'])),
+   rows('gr_inventory_location_movements','*',q=>q.order('posted_at',{ascending:false})),
+   rows('gr_production_documents','*',q=>q.in('kind',['po','job','receipt'])),
    rows('gr_production_balances')
   ]);
   // Sales/dispatch access is independently permissioned. An inaccessible source is
@@ -45,6 +45,13 @@
   ]);
   S.sales=salesResult.status==='fulfilled'?salesResult.value:null;
   S.dispatch=dispatchResult.status==='fulfilled'?dispatchResult.value:null;
+  const [moResult,eventResult]=await Promise.allSettled([
+   rows('gr_manufacturing_orders','id,company_id,mo_number,status,payload,created_at,created_by'),
+   rows('gr_production_events','id,company_id,material_id,product_id,movement,quantity,reference,actor,created_at',q=>q.order('created_at',{ascending:false}))
+  ]);
+  S.mos=moResult.status==='fulfilled'?moResult.value:null;
+  S.productionEvents=eventResult.status==='fulfilled'?eventResult.value:[];
+
   const list=[];
   for(const r of products)list.push({company_id:r.company_id,id:r.record_id,code:r.payload.sku||r.payload.code||r.record_id,
    name:r.payload.name||'Untitled saleable product',stage:type(r.payload.material_type||'FG'),stockKind:'FG',saleable:r.payload.saleable!==false,purchasable:!!r.payload.purchasable,
@@ -57,7 +64,7 @@
     material:p,original:'ops',overlap});
   }
   S.items=list;S.bom=materials.filter(x=>x.kind==='bom');S.requisitions=materials.filter(x=>x.kind==='requisition');S.locations=locations;
-  S.balances=balances;S.movements=movements;S.pos=docs.filter(x=>x.kind==='po');S.jobWork=docs.filter(x=>x.kind==='job');S.prodBalances=aggregates;
+  S.balances=balances;S.movements=movements;S.pos=docs.filter(x=>x.kind==='po');S.receipts=docs.filter(x=>x.kind==='receipt');S.jobWork=docs.filter(x=>x.kind==='job');S.workOrders=materials.filter(x=>x.kind==='work_order');S.prodBalances=aggregates;
  }
  const getLocBalance=item=>S.balances.filter(b=>b.company_id===item.company_id&&b.item_kind===(item.stockKind||item.stage)&&b.item_id===item.id)
    .reduce((sum,b)=>sum+Number(b.quantity||0),0);
@@ -121,9 +128,11 @@
   const max=metricNum(material.max_stock??material.max_level??material.maximum_stock??material.max_qty);
   const incoming=pendingPO;
   const forecast=onHand===null||outgoing===null?null:onHand+incoming-outgoing;
-  return {onHand,forecast,bomCount,bomLines:bomLines.length,sold,outgoing,
+  const base={onHand,forecast,bomCount,bomLines:bomLines.length,sold,outgoing,
    incoming,purchaseOrders:approvedPos.length,min,max,subcontractIn,subcontractOut,
    lowStock:min!==null&&onHand!==null&&onHand<min};
+  return window.GreenRichInventoryReports?
+   window.GreenRichInventoryReports.totals(item,sources,base):base;
  }
  const showMetric=(value,uom='')=>value===null||value===undefined?'—':fmt(value)+(uom?' '+esc(uom):'');
  function productStatusVisibility(item){
@@ -133,9 +142,9 @@
  }
  function stockSummary(item,metrics){
   const unit=item.unit||'nos';
-  const chip=(name,main,sub,tip,accent='')=>'<div class="gr-inv-metric '+accent+
-   '" data-inv-status="'+name+'" title="'+esc(tip)+'" role="group" aria-label="'+esc(name)+'">'+
-   '<strong>'+main+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
+  const chip=(name,main,sub,tip,accent='')=>'<button type="button" class="gr-inv-metric gr-inv-metric-open '+accent+
+   '" data-inv-status="'+name+'" title="'+esc(tip)+'" aria-label="Open '+esc(name)+' report">'+
+   '<strong>'+main+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'<span class="gr-inv-open-mark" aria-hidden="true">›</span></button>';
   const cards={
    stock:chip('stock',showMetric(metrics.onHand,unit)+' <span>On Hand</span>',
     showMetric(metrics.forecast,unit)+' Forecasted',
@@ -150,8 +159,8 @@
     'Approved purchase orders and incoming quantities; shown only when Purchase is selected'),
    reorder:chip('reorder','Min: '+showMetric(metrics.min),
     'Max: '+showMetric(metrics.max),'Configured minimum and maximum reorder levels',metrics.lowStock?'gr-inv-metric-danger':''),
-   subcontract:chip('subcontract','In: '+showMetric(metrics.subcontractIn),
-    'Out: '+showMetric(metrics.subcontractOut),'Subcontracting incoming and outgoing quantities')
+   subcontract:chip('subcontract','In: '+showMetric(metrics.physicalIn,unit)+' <span>In / Out</span>',
+    'Out: '+showMetric(metrics.physicalOut,unit)+' · '+showMetric(metrics.moveCount)+' movements','Posted stock movements, warehouse transfers and production entries')
   };
   return '<div class="gr-inv-summary" role="region" aria-label="Product inventory status">'+
    productStatusVisibility(item).map(name=>cards[name]).join('')+'</div>'+
@@ -507,6 +516,17 @@
   const edges=S.bom.filter(x=>x.company_id===item.company_id&&[item.code,...(Array.isArray(m.sku_aliases)?m.sku_aliases:[])].some(code=>String(x.payload.parent_code||'').toLowerCase()===String(code).toLowerCase()));
   const recent=S.movements.filter(x=>x.company_id===item.company_id&&x.item_kind===(item.stockKind||item.stage)&&x.item_id===item.id).slice(0,15);
   const t=(S.detailTab==='sales'&&!item.saleable)||(S.detailTab==='purchase'&&!item.purchasable)?'general':(S.detailTab||'general'), image=m.image_url||m.image||m.photo_url||'';
+  const report=window.GreenRichInventoryReports;
+  const metrics=productMetrics(item,S);
+  if(report&&S.reportDoc)return report.document(item,S,S.reportDoc);
+  if(report&&t==='forecast')return report.forecast(item,S,metrics,{mode:S.graphMode,cumulative:S.graphCumulative});
+  if(report&&t==='moves')return report.movements(item,S,metrics);
+  if(report&&['sales-orders','purchase-orders','reorder-report','vendor-routing'].includes(t))
+   return report.records(item,S,metrics,{'sales-orders':'sales','purchase-orders':'purchases','reorder-report':'reorder','vendor-routing':'vendor'}[t]);
+  if(t==='bom-list')return '<div class="gr-ir-page"><nav class="gr-ir-crumb"><button type="button" data-inv-report-back>Products / '+esc(item.name)+'</button><span>/ Bill of Materials</span></nav><h2>Bill of Materials</h2>'+
+   '<div class="gr-inv-scroll"><table><thead><tr><th>Product</th><th>Reference</th><th>BOM Type</th><th>Components</th></tr></thead><tbody><tr><td><button type="button" class="gr-inv-bom-link" data-inv-bom-open>'+esc(item.name)+'</button></td><td>'+esc(edges[0]?.payload?.parent_code||item.code)+'</td><td>'+esc(({mfg:'Manufacture this product',kit:'Kit',sub:'Subcontracting'})[m.bom_type]||'Manufacture this product')+'</td><td>'+edges.length+'</td></tr></tbody></table></div></div>';
+  if(t==='bom-overview')return '<div class="gr-ir-page"><nav class="gr-ir-crumb"><button type="button" data-inv-bom-open>← Bill of Materials</button><span>/ BoM Overview</span></nav>'+productBom(item,edges,true)+'</div>';
+
   const editable=S.ctx.can('stock','edit');
   const inlineFields={
     'product type':{key:'product_type',options:['Goods','Service','Combo']},
@@ -569,7 +589,7 @@
    '<div class="gr-inv-hero-photo">'+(editable?'<button type="button" class="gr-inv-photo-target" data-inv-photo-trigger title="Click to upload or replace product image" aria-label="Click to upload product image">':'<div class="gr-inv-photo-target">')+(image?'<img alt="'+esc(item.name)+'" src="'+esc(image)+'" onerror="this.hidden=true">':'<div class="gr-inv-product-placeholder">+ Add image</div>')+(editable?'<span class="gr-inv-photo-hint">✎ Change image</span></button><input type="file" data-inv-photo accept="image/png,image/jpeg,image/webp" style="display:none" aria-label="Upload product image">':'</div>')+'</div></div>';
   const tabs=[['general','General Information'],...(item.saleable?[['sales','Sales']]:[]),...(item.purchasable?[['purchase','Purchase']]:[]),['inventory','Inventory']];
   let body='';
-  if(t==='bom')body=productBom(item,edges);
+  if(t==='bom')body=productBom(item,edges,false);
   if(t==='moves')body='<h3>Stock Moves · '+esc(item.name)+'</h3>'+table(['Date','Movement','Qty','From','To','Reference'],recent.map(r=>'<tr><td>'+esc(new Date(r.posted_at).toLocaleString('en-IN'))+'</td><td>'+esc(r.action)+'</td><td>'+fmt(r.quantity)+' '+esc(r.uom||item.unit)+'</td><td>'+esc(locName(r.from_location))+'</td><td>'+esc(locName(r.to_location))+'</td><td>'+esc(r.reference||'—')+'</td></tr>'));
   if(t==='general')body='<div class="gr-inv-detail-columns gr-inv-odoo-general"><section>'+field('Product Name',item.name)+field('Product Type',m.product_type||'Goods')+field('Invoicing Policy',m.invoicing_policy||'Delivered quantities')+field('Track Inventory',m.track_inventory===false?'No':'Yes')+field('Unit of Measure',item.unit)+(m.track_inventory===false?'':field('Quantity On Hand',item.aggregate===null||item.aggregate===undefined?'Not recorded':fmt(item.aggregate)+' '+item.unit))+
    '</section><section>'+field('Sales Price',m.price??m.selling_price??m.sales_price??'Not set')+field('Sales Taxes',m.sales_tax??m.tax_rate??m.tax??'Not configured')+field('Cost',m.cost??m.cost_price??'Not recorded')+field('Purchase Taxes',m.purchase_tax||'Not configured')+
@@ -598,7 +618,7 @@
     '</section><section><h4>Recent stock movements</h4>'+
     table(['Action','Quantity','From → To'],recent.map(m=>'<tr><td>'+esc(m.action)+'</td><td>'+fmt(m.quantity)+' '+esc(m.uom)+'</td><td>'+esc(locName(m.from_location))+' → '+esc(locName(m.to_location))+'</td></tr>'))+'</section></div>'+
     '<p class="gr-inv-warning">Verified locations do not automatically overwrite the CRM product stock balance.</p>';
-  return toolbar+(m.track_inventory===false?'':stockSummary(item,productMetrics(item,S)))+'<div class="gr-inv-detail-panel">'+intro+'<div class="gr-inv-detail-tabs">'+tabs.map(([key,label])=>'<button type="button" data-inv-detail-tab="'+key+'" class="'+(key===t?'active':'')+'">'+label+'</button>').join('')+'</div><div class="gr-inv-detail-body">'+body+'</div></div>';
+  return toolbar+stockSummary(item,metrics)+'<div class="gr-inv-detail-panel">'+intro+'<div class="gr-inv-detail-tabs">'+tabs.map(([key,label])=>'<button type="button" data-inv-detail-tab="'+key+'" class="'+(key===t?'active':'')+'">'+label+'</button>').join('')+'</div><div class="gr-inv-detail-body">'+body+'</div></div>';
  }
  function table(heads,body){return '<div class="gr-inv-scroll"><table><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table></div>'}
  function warehouse(){
@@ -682,7 +702,7 @@
   const input=S.root.querySelector('[data-inv-search]');if(input)input.oninput=e=>{S.filter=e.target.value;const pos=input.selectionStart;draw();const next=S.root.querySelector('[data-inv-search]');if(next){next.focus();next.setSelectionRange(pos,pos)}};
   const materialFilter=S.root.querySelector('[data-inv-material-filter]');if(materialFilter)materialFilter.onchange=()=>{S.materialFilter=materialFilter.value;draw()};
   S.root.querySelectorAll('[data-inv-item]').forEach(b=>b.onclick=()=>{
-   const item=scopedItems()[Number(b.dataset.invItem)];if(item){S.focus={id:item.id,co:item.company_id,original:item.original};S.detailTab='general';draw()}
+   const item=scopedItems()[Number(b.dataset.invItem)];if(item){S.focus={id:item.id,co:item.company_id,original:item.original};S.detailTab='general';S.reportDoc=null;draw()}
   });
   S.root.querySelectorAll('[data-inv-view]').forEach(b=>b.onclick=()=>{S.view=b.dataset.invView;draw()});
   S.root.querySelector('[data-inv-create-open]')?.addEventListener('click',()=>{
@@ -807,15 +827,32 @@
    const matches=S.items.filter(x=>x.company_id===company&&[x.code,...(Array.isArray(x.material?.sku_aliases)?x.material.sku_aliases:[])].some(sku=>key(sku)===code));
    const target=matches.find(x=>x.original==='ops'&&key(x.code)===code)||matches.find(x=>key(x.code)===code)||matches[0];
    if(!target)return notify('Linked component is not in your permitted Inventory records',true);
-   S.focus={id:target.id,co:target.company_id,original:target.original};S.detailTab='bom';draw();
+   S.focus={id:target.id,co:target.company_id,original:target.original};S.detailTab='bom-list';S.reportDoc=null;draw();
+  });
+  S.root.querySelectorAll('[data-inv-status]').forEach(b=>b.onclick=()=>{
+   const map={stock:'forecast',bom:'bom-list',sales:'sales-orders',purchases:'purchase-orders',reorder:'reorder-report',subcontract:'moves'};
+   S.reportDoc=null;S.detailTab=map[b.dataset.invStatus]||'general';draw();
+  });
+  S.root.querySelector('[data-inv-bom-open]')?.addEventListener('click',()=>{S.detailTab='bom';S.reportDoc=null;draw()});
+  S.root.querySelector('[data-inv-bom-overview]')?.addEventListener('click',()=>{S.detailTab='bom-overview';S.reportDoc=null;draw()});
+  S.root.querySelectorAll('[data-inv-report-back]').forEach(b=>b.onclick=()=>{S.detailTab='general';S.reportDoc=null;draw()});
+  S.root.querySelectorAll('[data-inv-document-back]').forEach(b=>b.onclick=()=>{S.reportDoc=null;draw()});
+  S.root.querySelectorAll('[data-inv-doc-kind]').forEach(b=>b.onclick=()=>{S.reportDoc={kind:b.dataset.invDocKind,id:b.dataset.invDocId};draw()});
+  S.root.querySelectorAll('[data-inv-report-mode]').forEach(b=>b.onclick=()=>{S.graphMode=b.dataset.invReportMode;draw()});
+  S.root.querySelector('[data-inv-chart-cumulative]')?.addEventListener('change',e=>{S.graphCumulative=e.target.checked;draw()});
+  S.root.querySelectorAll('[data-inv-report-action]').forEach(b=>b.onclick=()=>{
+   const action=b.dataset.invReportAction;
+   if(action==='stock'){S.detailTab='moves';draw();return}
+   if(action==='purchase'){if(typeof S.ctx.openPurchase==='function')return S.ctx.openPurchase();notify('Purchase Orders is available in the left sidebar. Stock is unchanged.');return}
+   if(action==='manufacturing'){if(typeof S.ctx.openManufacturing==='function')return S.ctx.openManufacturing();notify('Manufacturing Orders is available in the left sidebar. Stock is unchanged.');return}
   });
   S.root.querySelectorAll('[data-inv-detail-tab]').forEach(b=>b.onclick=()=>{const item=currentItem();if((b.dataset.invDetailTab==='sales'&&!item?.saleable)||(b.dataset.invDetailTab==='purchase'&&!item?.purchasable))return;S.detailTab=b.dataset.invDetailTab;draw()});
-  S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{if(!S.focus)return;S.detailTab=b.dataset.invDetailAction==='bom'?'bom':'moves';draw()});
+  S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{if(!S.focus)return;S.reportDoc=null;S.detailTab=b.dataset.invDetailAction==='bom'?'bom-list':'moves';draw()});
   const childSelect=S.root.querySelector('[data-inv-bom] select[name="child"]');
   if(childSelect){const fixUnit=()=>{const unit=childSelect.selectedOptions[0]?.dataset.uom,box=S.root.querySelector('[data-inv-bom] select[name="uom"]');if(box&&unit)box.value=unit};childSelect.onchange=fixUnit;fixUnit()}
 
    S.root.querySelector('[data-inv-product-audit]')?.addEventListener('click',()=>{const item=currentItem();if(item)window.GreenRichERPActivity?.open({companyId:item.company_id,entityTable:item.original==='crm'?'gr_crm_records':'gr_ops_records',recordType:item.original==='crm'?'products':'material',entityId:item.id,recordLabel:item.name+' · '+item.code});});
-  S.root.querySelector('[data-inv-back]')?.addEventListener('click',()=>{S.focus=null;draw()});
+  S.root.querySelector('[data-inv-back]')?.addEventListener('click',()=>{S.focus=null;S.reportDoc=null;draw()});
 
   const f=S.root.querySelector('[data-inv-form]');if(f)f.onsubmit=event=>void post(event).catch(e=>notify(e.message,true));
   const bomForm=S.root.querySelector('[data-inv-bom]');if(bomForm)bomForm.onsubmit=e=>void saveBom(e).catch(err=>notify(err.message,true));
@@ -1038,7 +1075,7 @@
  async function mount(root,context){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';
+  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.graphMode='bar';S.graphCumulative=false;
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
   try{await load();restoreDetailLocation();S.persistenceReady=true;layout();draw();
    // Do not poll or reconstruct Inventory while a user is viewing/editing a product.
