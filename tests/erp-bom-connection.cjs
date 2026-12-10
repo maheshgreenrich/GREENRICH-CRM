@@ -12,7 +12,8 @@ assert(inv.includes('sku_aliases'),'BOM must respect explicit CRM-to-material SK
 assert(inv.includes('Not configured'),'Products without BOMs must show their true state');
 assert(mfg.includes("sku_aliases:Array.isArray(p.sku_aliases)?p.sku_aliases:[]"),'Manufacturing product master must load explicit SKU aliases');
 assert(mfg.includes('const refs=[d.product_code,...(selectedProduct?.sku_aliases||[])].map(norm);'),'Manufacturing must select BOM by SKU or explicit alias');
-assert(mfg.includes("if(status==='Confirmed'&&S.draft.bom_needs_review)"),'Unreviewed recipes cannot confirm MO production');
+const migration=fs.readFileSync('supabase/migrations/20261210_superior_mo_workflow.sql','utf8');
+assert(migration.includes("Engineering approval pending on BOM")&&migration.includes("coalesce((b.payload->>'needs_review')::boolean,false)"),'Server-side BOM validation must reject unreviewed recipes atomically');
 assert(mfg.includes("S.draft.bom_needs_review=!approved"),'BOM planning must retain review status');
 assert(html.includes('&bom-connect=20261210-v1'),'Browser must load updated BOM integration scripts');
-console.log('PASS BOM linkage: Inventory detail, multilevel traversal, aliases, manufacturing draft-only review and cache refresh.');
+console.log('PASS BOM linkage: Inventory detail, multilevel traversal, aliases, server-validated supervisor review and cache refresh.');
