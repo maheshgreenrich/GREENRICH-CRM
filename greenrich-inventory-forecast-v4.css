@@ -1,0 +1,183 @@
+/* Greenrich ONE Forecast — Odoo-style full-size graph workspace.
+   Royal Blue brand retained; no KPI tile/boxed graph substitutes. */
+#app.app #content .gr-inventory .gr-ir-forecast-v4{padding:4px 2px 12px;background:#fff;max-width:none;width:100%}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-crumb{margin:0 0 8px}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-actions{margin:0 0 7px;gap:6px}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-actions .gr-ir-btn{
+  padding:7px 12px;font-size:12px;line-height:1.3;min-height:32px;border:1px solid #345e98;
+  color:#24548c;background:#fff;border-radius:5px;cursor:pointer
+}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-actions .gr-ir-btn:hover{background:#f0f5ff}
+#app.app #content .gr-inventory .gr-ir-odoo-head{
+ display:flex;align-items:center;justify-content:space-between;gap:15px;
+ flex-wrap:wrap;margin:4px 0 12px;
+}
+#app.app #content .gr-inventory .gr-ir-odoo-head h2{
+ font-size:21px;font-weight:760;color:#17375d;margin:2px 0 4px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-head p{
+ font-size:12px;font-weight:500;color:#46657c;margin:0
+}
+#app.app #content .gr-inventory .gr-ir-odoo-head p b{color:#204469}
+#app.app #content .gr-inventory .gr-ir-odoo-equation{
+ display:flex;align-items:center;justify-content:flex-end;gap:11px;flex-wrap:nowrap;
+ margin:0 5px 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+#app.app #content .gr-inventory .gr-ir-odoo-equation>div{
+ display:flex;flex-direction:column;align-items:center;min-width:80px;gap:3px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-equation strong{
+ font-size:18px;font-weight:750;line-height:1.2;color:#18665d
+}
+#app.app #content .gr-inventory .gr-ir-odoo-equation b{font-size:17px;font-weight:500;color:#55677a}
+#app.app #content .gr-inventory .gr-ir-odoo-equation small{
+ font-size:11px;font-weight:550;color:#64748b
+}
+#app.app #content .gr-inventory .gr-ir-odoo-equation .gr-ir-odoo-forecast strong{color:#194bdf}
+#app.app #content .gr-inventory .gr-ir-odoo-toolbar{
+ display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;
+ width:100%;min-height:49px;padding:6px 8px;margin:0;
+ box-sizing:border-box;background:#f6f8fc;border:1px solid #e1e6ee;
+ border-radius:7px 7px 0 0;
+}
+#app.app #content .gr-inventory .gr-ir-odoo-measures-label,
+#app.app #content .gr-inventory .gr-ir-odoo-group-label{
+ display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:650;color:#40536b
+}
+#app.app #content .gr-inventory .gr-ir-odoo-measures-label{color:#fff;background:#194bdf;padding:3px 5px 3px 10px;border-radius:5px}
+#app.app #content .gr-inventory .gr-ir-odoo-measures-label select{
+ background:#194bdf!important;border:0!important;color:#fff!important;outline-offset:1px;
+ width:150px!important;min-width:0!important;font-size:11px!important;font-weight:600;
+ height:27px!important;max-height:27px!important;padding:2px 6px!important;
+ appearance:auto;cursor:pointer
+}
+#app.app #content .gr-inventory .gr-ir-odoo-charttypes{
+ display:inline-flex;align-items:center;gap:2px;
+ background:#fff;border:1px solid #dce3ee;border-radius:5px;
+ padding:2px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-icon-btn{
+ display:inline-flex;align-items:center;justify-content:center;
+ border:1px solid transparent;background:transparent;
+ color:#52657d!important;padding:5px 9px!important;margin:0;
+ min-width:33px;min-height:29px;border-radius:3px;
+ font-size:18px;line-height:1;font-weight:650;cursor:pointer
+}
+#app.app #content .gr-inventory .gr-ir-odoo-icon-btn:hover{background:#ebf2ff!important;color:#194bdf!important}
+#app.app #content .gr-inventory .gr-ir-odoo-icon-btn.active,
+#app.app #content .gr-inventory .gr-ir-odoo-icon-btn[aria-pressed=true]{
+ background:#e6efff!important;border-color:#9abbed!important;color:#194bdf!important
+}
+#app.app #content .gr-inventory .gr-ir-odoo-icon-btn:focus-visible,
+#app.app #content .gr-inventory .gr-ir-odoo-toolbar select:focus-visible{
+ outline:2px solid #194bdf;outline-offset:1px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-toggle{
+ display:inline-flex;align-items:center;gap:5px;
+ white-space:nowrap;font-size:11px;font-weight:600;color:#52657d;
+ padding:0 3px;cursor:pointer
+}
+#app.app #content .gr-inventory .gr-ir-odoo-toggle input{
+ width:14px!important;height:14px!important;margin:0;accent-color:#194bdf
+}
+#app.app #content .gr-inventory .gr-ir-odoo-group-label select{
+ height:32px!important;max-height:32px!important;width:78px!important;min-width:0!important;
+ border:1px solid #dce3ee!important;border-radius:5px!important;
+ background:#fff!important;color:#324f71!important;
+ font-size:11px!important;padding:4px 6px!important;cursor:pointer
+}
+#app.app #content .gr-inventory .gr-ir-odoo-download{
+ margin-left:auto;border:1px solid #cdd9ee;background:#fff;color:#194bdf;
+ padding:7px 11px;font-size:11px;min-height:31px;
+ border-radius:5px;white-space:nowrap;font-weight:650;cursor:pointer
+}
+#app.app #content .gr-inventory .gr-ir-odoo-download:hover{background:#eaf1ff}
+#app.app #content .gr-inventory .gr-ir-odoo-graph{
+ box-sizing:border-box;width:100%;background:#fff;border:1px solid #e1e6ee;border-top:0;
+ border-radius:0 0 7px 7px;min-height:350px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-visual{
+ width:100%;min-width:0;padding:10px 13px 6px;background:#fff;
+ box-sizing:border-box
+}
+#app.app #content .gr-inventory .gr-ir-odoo-chart-caption{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:10px;flex-wrap:wrap;margin:2px 0 3px;
+ color:#637188;font-size:11px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-chart-caption strong{
+ font-size:12px;font-weight:720;color:#263e5c
+}
+#app.app #content .gr-inventory svg.gr-ir-odoo-svg{
+ display:block!important;width:100%!important;height:auto!important;
+ max-height:460px!important;min-height:280px;
+ padding:0;margin:0;overflow:visible;box-sizing:border-box
+}
+#app.app #content .gr-inventory .gr-ir-odoo-legend{
+ display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;
+ margin:2px 0 4px;color:#536779;font-size:11px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-legend span{
+ display:inline-flex;align-items:center;gap:6px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-legend i,
+#app.app #content .gr-inventory .gr-ir-odoo-pie-legend i{
+ display:inline-block;flex:0 0 auto;width:12px;height:12px;border-radius:2px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-advisory{
+ text-align:center;color:#61728b;font-size:11px;line-height:1.4;margin:8px 0 4px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-pie-layout{
+ display:flex;align-items:center;justify-content:center;gap:26px;flex-wrap:wrap
+}
+#app.app #content .gr-inventory .gr-ir-odoo-pie-layout svg{
+ width:min(510px,100%);height:auto;max-height:320px;flex:0 1 440px;
+}
+#app.app #content .gr-inventory .gr-ir-odoo-pie-legend{
+ display:flex;flex-direction:column;gap:12px;flex:0 1 280px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-pie-legend-row{
+ display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:10px;
+ color:#52667e;font-size:12px
+}
+#app.app #content .gr-inventory .gr-ir-odoo-pie-legend-row strong{
+ color:#1b3f68;font-variant-numeric:tabular-nums
+}
+#app.app #content .gr-inventory .gr-ir-odoo-pie-legend p{
+ font-size:11px;color:#697a8d;line-height:1.5
+}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-orders{
+ margin:15px 0 10px;border-radius:0;background:#fff
+}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-orders h3{
+ font-size:14px;font-weight:700;color:#203b62;margin:0 0 7px
+}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-orders p{
+ color:#61748b;font-size:11px;margin:0 0 11px
+}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-history{
+ margin:12px 0;border:1px solid #e3e9f3;border-radius:6px
+}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-history summary{
+ font-size:12px;font-weight:650;padding:10px;color:#284b76;cursor:pointer
+}
+#app.app #content .gr-inventory .gr-ir-forecast-v4 .gr-ir-forecast-history p{
+ font-size:11px;color:#677a91;margin:8px 11px
+}
+@media(max-width:1100px){
+ #app.app #content .gr-inventory .gr-ir-odoo-head{align-items:flex-start}
+ #app.app #content .gr-inventory .gr-ir-odoo-equation{margin-left:0}
+ #app.app #content .gr-inventory svg.gr-ir-odoo-svg{min-height:240px}
+}
+@media(max-width:730px){
+ #app.app #content .gr-inventory .gr-ir-odoo-toolbar{gap:6px}
+ #app.app #content .gr-inventory .gr-ir-odoo-download{margin-left:0}
+ #app.app #content .gr-inventory .gr-ir-odoo-equation{
+  gap:6px;justify-content:space-between;width:100%
+ }
+ #app.app #content .gr-inventory .gr-ir-odoo-equation>div{min-width:51px}
+ #app.app #content .gr-inventory .gr-ir-odoo-equation strong{font-size:15px}
+ #app.app #content .gr-inventory .gr-ir-odoo-equation small{font-size:10px}
+ #app.app #content .gr-inventory svg.gr-ir-odoo-svg{min-height:180px}
+ #app.app #content .gr-inventory .gr-ir-odoo-measures-label select{width:130px!important}
+}
