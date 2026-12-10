@@ -10,7 +10,7 @@
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
- const S={root:null,ctx:null,tab:'catalog',scope:'',bomFilter:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,stockSelection:null,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'area',graphCumulative:false,graphMeasure:'forecast',graphGroup:'day',graphStacked:false,graphSort:'asc',reportDoc:null};
+ const S={root:null,ctx:null,tab:'catalog',scope:'',bomFilter:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,deleteAllowed:false,stockSelection:null,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'area',graphCumulative:false,graphMeasure:'forecast',graphGroup:'day',graphStacked:false,graphSort:'asc',reportDoc:null};
  const locName=id=>S.locations.find(x=>x.id===id)?.name||'—';
  const inScope=x=>S.scope==='all'||x.company_id===S.scope;
  const companyName=id=>S.ctx.companyName(id);
@@ -647,7 +647,18 @@
     else control='<input'+attrs+' type="'+(spec.kind==='number'?'number':'text')+'"'+(spec.kind==='number'?' step="any" min="0"':'')+' value="'+esc(raw)+'" placeholder="Click to edit">';
     return '<label class="gr-inv-field gr-inv-inline-field"><b>'+esc(label)+'</b><span class="gr-inv-inline-control">'+control+'</span></label>';
   };
-  const toolbar='<div class="gr-inv-detail-toolbar"><button type="button" data-inv-back>‹ Products</button><span>'+esc(item.code)+'</span><div class="gr-inv-detail-tools"><button type="button" data-inv-detail-action="activity">⇄ Stock Moves</button><button type="button" data-inv-detail-action="bom">⚗ Bill of Materials <b>'+edges.length+'</b></button><button type="button" data-inv-product-audit>◷ Activities</button></div></div>';
+  const toolbar='<div class="gr-inv-detail-toolbar"><button type="button" data-inv-back>‹ Products</button><span>'+esc(item.code)+'</span><div class="gr-inv-detail-tools"><button type="button" data-inv-detail-action="activity">⇄ Stock Moves</button><button type="button" data-inv-detail-action="bom">⚗ Bill of Materials <b>'+edges.length+'</b></button><button type="button" data-inv-product-audit>◷ Activities</button>'+
+   (S.ctx.can('stock','delete')?'<button type="button" class="gr-inv-delete-open" data-inv-delete-open title="Delete this unused inventory product">⌫ Delete Inventory</button>':'')+
+   '</div></div>'+
+   (S.ctx.can('stock','delete')?'<dialog class="gr-inv-delete-dialog" data-inv-delete-dialog aria-labelledby="gr-inv-delete-title">'+
+    '<form method="dialog"><div class="gr-inv-delete-head"><h3 id="gr-inv-delete-title">Delete Inventory Product</h3><button type="submit" aria-label="Close dialog" class="gr-inv-delete-close">×</button></div></form>'+
+    '<div class="gr-inv-delete-content"><p>Selected product: <strong>'+esc(item.name)+'</strong></p><p>Product SKU: <strong>'+esc(item.code)+'</strong> · Company: '+esc(companyName(item.company_id))+'</p>'+
+    '<div class="gr-inv-delete-preview" data-inv-delete-preview role="status" aria-live="polite">Checking linked inventory records…</div>'+
+    '<label class="gr-inv-delete-verify">To confirm deletion, type the Product SKU <strong>'+esc(item.code)+'</strong>'+
+    '<input type="text" data-inv-delete-typed autocomplete="off" spellcheck="false" aria-label="Type the Product SKU to confirm deletion" placeholder="Enter exact SKU" disabled></label>'+
+    '<p class="gr-inv-delete-warning">Permanent deletion cannot be undone. Products with stock, BOM or order history cannot be deleted.</p></div>'+
+    '<div class="gr-inv-delete-actions"><button type="button" data-inv-delete-cancel>Cancel</button>'+
+    '<button type="button" data-inv-delete-confirm disabled>Delete Permanently</button></div></dialog>':'');
   const intro='<div class="gr-inv-product-hero"><div class="gr-inv-hero-main"><h2>☆ '+esc(item.name)+'</h2>'+renderProductIdentifiers(item,editable)+
    '<div class="gr-inv-flags"><label class="gr-inv-flag"><input type="checkbox" data-inv-flag="saleable" '+(item.saleable?'checked':'')+' '+(!editable?'disabled':'')+'><span>Sales</span></label>'+
    '<label class="gr-inv-flag"><input type="checkbox" data-inv-flag="purchasable" '+(item.purchasable?'checked':'')+' '+(!editable?'disabled':'')+'><span>Purchase</span></label></div>'+
@@ -944,6 +955,17 @@
   if(childSelect){const fixUnit=()=>{const unit=childSelect.selectedOptions[0]?.dataset.uom,box=S.root.querySelector('[data-inv-bom] select[name="uom"]');if(box&&unit)box.value=unit};childSelect.onchange=fixUnit;fixUnit()}
 
    S.root.querySelector('[data-inv-product-audit]')?.addEventListener('click',()=>{const item=currentItem();if(item)window.GreenRichERPActivity?.open({companyId:item.company_id,entityTable:item.original==='crm'?'gr_crm_records':'gr_ops_records',recordType:item.original==='crm'?'products':'material',entityId:item.id,recordLabel:item.name+' · '+item.code});});
+  S.root.querySelector('[data-inv-delete-open]')?.addEventListener('click',()=>void showDeleteProduct().catch(e=>notify(e.message,true)));
+  S.root.querySelector('[data-inv-delete-cancel]')?.addEventListener('click',()=>S.root.querySelector('[data-inv-delete-dialog]')?.close());
+  S.root.querySelector('[data-inv-delete-typed]')?.addEventListener('input',e=>{
+   const item=currentItem(),confirm=S.root.querySelector('[data-inv-delete-confirm]');
+   if(confirm)confirm.disabled=!item||S.busy||S.deleteAllowed!==true||
+    String(e.target.value).trim().toUpperCase()!==String(item.code).trim().toUpperCase();
+  });
+  S.root.querySelector('[data-inv-delete-confirm]')?.addEventListener('click',()=>void deleteSelectedProduct().catch(e=>{
+   const output=S.root.querySelector('[data-inv-delete-preview]');if(output){output.textContent=e.message;output.dataset.error='true'}
+   notify(e.message,true);
+  }));
   S.root.querySelector('[data-inv-back]')?.addEventListener('click',()=>{S.focus=null;S.reportDoc=null;draw()});
 
   const f=S.root.querySelector('[data-inv-form]');if(f)f.onsubmit=event=>void post(event).catch(e=>notify(e.message,true));
@@ -951,6 +973,71 @@
   const prForm=S.root.querySelector('[data-inv-pr]');if(prForm)prForm.onsubmit=e=>void savePr(e).catch(err=>notify(err.message,true));
  }
 
+ async function showDeleteProduct(){
+  const item=currentItem(),dialog=S.root.querySelector('[data-inv-delete-dialog]');
+  if(!item||!dialog||S.busy)throw Error('Select an Inventory product');
+  if(!S.ctx.companies.includes(item.company_id)||!S.ctx.can('stock','delete'))throw Error('Inventory delete permission required');
+  S.deleteAllowed=false;
+  const out=dialog.querySelector('[data-inv-delete-preview]'),
+   typed=dialog.querySelector('[data-inv-delete-typed]'),
+   confirm=dialog.querySelector('[data-inv-delete-confirm]');
+  typed.value='';typed.disabled=true;confirm.disabled=true;
+  out.dataset.error='false';out.textContent='Checking product stock, BOMs, orders and movements…';
+  if(!dialog.open)dialog.showModal();
+  try{
+   const {data,error}=await S.ctx.db.rpc('gr_inventory_delete_product',{
+    p_company:item.company_id,p_origin:item.original,p_record_id:item.id,
+    p_expected_code:item.code,p_delete:false
+   });
+   if(error)throw Error(error.message);
+   if(!dialog.isConnected||!dialog.open||currentItem()?.id!==item.id)return;
+   S.deleteAllowed=data?.can_delete===true;
+   if(S.deleteAllowed){
+    out.innerHTML='<div class="gr-inv-delete-safe">✓ No linked stock or transaction history found. This unused product can be deleted.</div>';
+    typed.disabled=false;typed.focus();
+   }else{
+    const blockers=data?.blockers||{};
+    const entries=Object.entries(blockers).filter(([,value])=>Number(value)>0);
+    out.innerHTML='<div class="gr-inv-delete-blocked"><strong>Deletion blocked to protect your ERP records.</strong>'+
+     '<p>Clear or reconcile the following linked data before deleting. Existing records will not be modified.</p>'+
+     '<ul>'+(entries.length?entries.map(([name,count])=>'<li>'+esc(name)+': <b>'+esc(count)+'</b></li>').join(''):
+      '<li>Product has linked records or its stock could not be verified.</li>')+'</ul></div>';
+    out.dataset.error='true';typed.disabled=true;
+   }
+  }catch(error){
+   S.deleteAllowed=false;
+   out.textContent='Unable to verify product deletion: '+error.message;out.dataset.error='true';
+   typed.disabled=true;throw error;
+  }
+ }
+ async function deleteSelectedProduct(){
+  const item=currentItem(),dialog=S.root.querySelector('[data-inv-delete-dialog]');
+  if(!item||!dialog||!dialog.open||!S.ctx.can('stock','delete')||!S.ctx.companies.includes(item.company_id))
+   throw Error('Inventory delete permission required');
+  if(S.busy||S.deleteAllowed!==true)throw Error('Deletion is not approved. Check linked records.');
+  const typed=dialog.querySelector('[data-inv-delete-typed]'),
+   btn=dialog.querySelector('[data-inv-delete-confirm]');
+  if(String(typed.value).trim().toUpperCase()!==String(item.code).trim().toUpperCase())
+   throw Error('Type the exact Product SKU to confirm deletion');
+  if(!window.confirm('Permanently delete '+item.name+' ('+item.code+')? This action cannot be undone.'))return;
+  S.busy=true;btn.disabled=true;
+  try{
+   // Re-check all dependencies in PostgreSQL in the same transaction that
+   // deletes the product; a preview alone is never a deletion authorisation.
+   const {data,error}=await S.ctx.db.rpc('gr_inventory_delete_product',{
+    p_company:item.company_id,p_origin:item.original,p_record_id:item.id,
+    p_expected_code:item.code,p_delete:true
+   });
+   if(error)throw Error(error.message);
+   if(data?.deleted!==true)throw Error('Product was not deleted. Please retry the verification.');
+   S.deleteAllowed=false;dialog.close();
+   S.focus=null;S.reportDoc=null;S.detailTab='general';S.tab='catalog';
+   await load();layout();draw();notify('Inventory product deleted: '+item.name+' ('+item.code+').');
+  }finally{
+   S.busy=false;
+   if(btn.isConnected)btn.disabled=false;
+  }
+ }
  function currentItem(){
   return S.items.find(i=>S.focus&&i.company_id===S.focus.co&&i.id===S.focus.id&&i.original===S.focus.original);
  }
@@ -1193,7 +1280,7 @@
  async function mount(root,context){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.stockSelection=null;S.graphMode='area';S.graphCumulative=false;S.graphMeasure='forecast';S.graphGroup='day';S.graphStacked=false;S.graphSort='asc';S.bomTab='components';
+  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.stockSelection=null;S.deleteAllowed=false;S.graphMode='area';S.graphCumulative=false;S.graphMeasure='forecast';S.graphGroup='day';S.graphStacked=false;S.graphSort='asc';S.bomTab='components';
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
   try{await load();restoreDetailLocation();S.persistenceReady=true;layout();draw();
    // Do not poll or reconstruct Inventory while a user is viewing/editing a product.
