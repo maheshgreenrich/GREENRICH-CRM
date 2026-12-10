@@ -149,138 +149,120 @@
   const current=entry(today());current.hasOnHand=true;
   return [...days.values()].sort((a,b)=>a.date.localeCompare(b.date));
  }
+ function plannedSchedule(item,sources,detail,onHand){
+  const d=detail||build(item,sources);
+  let remaining=onHand===null?null:onHand;
+  return d.events.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||String(a.ref).localeCompare(String(b.ref))).map(event=>{
+   if(remaining!==null)remaining=n(remaining+event.qty);
+   return {...event,balance:remaining};
+  });
+ }
  function graph(item,sources,detail,onHand,mode,cumulative,unit){
-  const rows=chartData(item,sources,detail),hasFlow=rows.some(r=>r.actualIn||r.actualOut||r.sold||r.plannedIn||r.plannedOut);
-  const hasCount=rows.some(r=>r.counts.length);
-  const view=rows.length>34?rows.slice(-34):rows; // Keep chart readable; full history stays in the report table.
-  const W=990,H=290,L=66,R=100,T=35,B=57,plotW=W-L-R,plotH=H-T-B;
-  const maxVals=view.flatMap(r=>[r.actualIn,r.plannedIn,-r.actualOut,-r.plannedOut,-r.sold,...r.counts.map(c=>c.qty)]);
-  if(onHand!==null)maxVals.push(onHand);
-  const lo=Math.min(0,...maxVals),hi=Math.max(0,...maxVals),margin=Math.max(.75,(hi-lo||1)*.15);
-  const lower=lo-margin,upper=hi+margin,range=upper-lower;
-  const X=i=>L+(i+.5)*plotW/view.length,Y=v=>T+(upper-v)/range*plotH;
-  const y0=Y(0),step=plotW/view.length;
-  const colors={actualIn:'#15866a',actualOut:'#d77948',sold:'#a34d7b',plannedIn:'#38a6c7',plannedOut:'#d7a051',balance:'#3e5dba',count:'#64748b'};
-  const series=[
-   ['actualIn','Actual In',colors.actualIn,1],
-   ['actualOut','Actual Out',colors.actualOut,-1],
-   ['sold','Sold',colors.sold,-1],
-   ['plannedIn','Expected In',colors.plannedIn,1],
-   ['plannedOut','Expected Out',colors.plannedOut,-1]
-  ];
-  const grid=[0,.25,.5,.75,1].map(f=>{
-   const v=lower+(upper-lower)*f,y=Y(v);
-   return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="#e9edf3" stroke-width="1"/>'+
-    '<text x="'+(L-12)+'" y="'+(y+4)+'" text-anchor="end" font-size="12" fill="#64748b">'+format(v)+'</text>';
+  const entries=detail||build(item,sources),planned=entries.events;
+  const incoming=n(planned.filter(e=>e.qty>0).reduce((sum,e)=>sum+e.qty,0));
+  const outgoing=entries.salesAvailable&&entries.dispatchAvailable?
+   n(-planned.filter(e=>e.qty<0).reduce((sum,e)=>sum+e.qty,0)):null;
+  const forecast=onHand===null||outgoing===null?null:n(onHand+incoming-outgoing);
+  const u=unit||'nos';
+  const levels=[{id:'hand',label:'On Hand',value:onHand,display:format(onHand),desc:'Available stock now',sign:''},
+   {id:'incoming',label:'Incoming',value:incoming,display:'+'+format(incoming),desc:'PO / confirmed production',sign:'+'},
+   {id:'outgoing',label:'Outgoing',value:outgoing,display:outgoing===null?'—':'−'+format(outgoing),desc:'Sales / planned demand',sign:'−'},
+   {id:'forecast',label:'Forecasted',value:forecast,display:format(forecast),desc:'Expected after open orders',sign:'='}];
+  const max=Math.max(1,...levels.map(x=>Math.abs(x.value||0)));
+  const unknown=levels.some(x=>x.value===null);
+  const flowCards=levels.map((v,i)=>{
+   const fill=v.value===null?0:Math.abs(v.value)/max*100;
+   const h=v.value===0||v.value===null?0:Math.max(7,Math.round(fill));
+   return '<div class="gr-ir-flow-stage gr-ir-flow-'+v.id+'">'+
+    '<div class="gr-ir-flow-caption">'+esc(v.label)+'</div>'+
+    '<div class="gr-ir-flow-quantity">'+esc(v.display)+' <small>'+esc(u)+'</small></div>'+
+    '<div class="gr-ir-flow-bar-area"><div class="gr-ir-flow-bar-track">'+
+    (h?'<div class="gr-ir-flow-bar-fill" style="height:'+h+'%"></div>':
+      '<span class="gr-ir-flow-zero">'+(v.value===null?'Unknown':'0')+'</span>')+
+    '</div></div>'+
+    '<div class="gr-ir-flow-description">'+esc(v.desc)+'</div></div>'+
+    (i<3?'<span class="gr-ir-flow-operator" aria-hidden="true">'+['+','−','='][i]+'</span>':'');
   }).join('');
-  const marks=view.map((r,i)=>{
-   const selected=i%Math.max(1,Math.ceil(view.length/11))===0||i===view.length-1;
-   return selected?'<text x="'+X(i)+'" y="'+(H-19)+'" font-size="11" fill="#64748b" text-anchor="middle">'+esc(r.date.slice(5))+'</text>':'';
+  const calculation='<div class="gr-ir-flow-formula" role="status">'+
+   '<span>'+esc(format(onHand))+'</span> <b>+</b> <span>'+esc(format(incoming))+'</span> <b>−</b> <span>'+esc(format(outgoing))+'</span> <b>=</b> '+
+   '<strong class="'+(forecast!==null&&forecast<0?'gr-ir-flow-shortage':'')+'">'+esc(format(forecast))+' '+esc(u)+'</strong></div>';
+  const status=forecast!==null&&forecast<0?
+   '<p class="gr-ir-flow-alert" role="alert">Stock shortage: '+esc(format(Math.abs(forecast)))+' '+esc(u)+' more are required for the open orders.</p>':
+   unknown?'<p class="gr-ir-flow-alert" role="status">One or more stock sources are unavailable. Forecast cannot be confirmed.</p>':
+   '<p class="gr-ir-flow-note">This is expected stock after pending purchase, manufacturing and outgoing orders. Physical counts are not extra incoming stock.</p>';
+  const schedule=plannedSchedule(item,sources,entries,onHand);
+  const first='<div class="gr-ir-plan-point gr-ir-plan-start">'+
+   '<div class="gr-ir-plan-date">Today</div><div class="gr-ir-plan-details"><strong>Current stock</strong><small>Stock available now</small></div>'+
+   '<div class="gr-ir-plan-change">On Hand</div><div class="gr-ir-plan-balance">'+esc(format(onHand))+' '+esc(u)+'</div></div>';
+  const steps=schedule.slice(0,12).map(ev=>{
+   const isIncoming=ev.qty>0,amount=(isIncoming?'+':'−')+format(Math.abs(ev.qty));
+   const link=['po','so','mo','dispatch','job'].includes(ev.kind)?
+    '<button type="button" class="gr-ir-doc-link" data-inv-doc-kind="'+esc(ev.kind)+'" data-inv-doc-id="'+esc(ev.id)+'">'+esc(ev.ref)+'</button>':esc(ev.ref);
+   return '<div class="gr-ir-plan-point '+(isIncoming?'gr-ir-plan-in':'gr-ir-plan-out')+'">'+
+    '<div class="gr-ir-plan-date">'+esc(ev.date||'Date pending')+'</div>'+
+    '<div class="gr-ir-plan-details"><strong>'+link+'</strong><small>'+esc(ev.event)+'</small></div>'+
+    '<div class="gr-ir-plan-change">'+amount+' '+esc(u)+'</div>'+
+    '<div class="gr-ir-plan-balance '+(ev.balance!==null&&ev.balance<0?'gr-ir-flow-shortage':'')+'">'+esc(format(ev.balance))+' '+esc(u)+'</div></div>';
   }).join('');
-  let bars='',lines='';
-  if(mode==='bar'){
-   const barW=Math.max(2.3,Math.min(14,step*.135));
-   view.forEach((r,i)=>{
-    series.forEach(([k,title,color,sign],j)=>{
-     const raw=r[k];if(!raw)return;
-     const val=raw*sign,x=X(i)+(j-2)*barW*1.04-barW/2,y=Y(val);
-     bars+='<rect x="'+x+'" y="'+Math.min(y,y0)+'" width="'+barW+'" height="'+Math.max(2,Math.abs(y-y0))+
-      '" rx="2" fill="'+color+'"'+(k.startsWith('planned')?' opacity=".69"':'')+'>'+
-      '<title>'+esc(r.date+' · '+title+': '+format(raw)+' '+unit)+'</title></rect>';
-    });
-   });
-  }else{
-   series.filter(([k])=>view.some(r=>r[k]>0)).forEach(([k,title,color,sign])=>{
-    const coords=view.map((r,i)=>({x:X(i),y:Y(r[k]*sign),v:r[k],date:r.date}));
-    const path=coords.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
-    lines+='<path d="'+path+'" stroke="'+color+'" stroke-width="2.5" fill="none" stroke-linejoin="round"'+
-      (k.startsWith('planned')?' stroke-dasharray="7 4"':'')+'/>';
-    lines+=coords.filter(p=>p.v!==0).map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="5" fill="'+color+'" stroke="#fff" stroke-width="1.5">'+
-     '<title>'+esc(p.date+' · '+title+': '+format(p.v)+' '+unit)+'</title></circle>').join('');
-   });
+  if(mode==='line'){
+   return '<section class="gr-ir-stock-visual gr-ir-timeline-visual" aria-label="Date-wise stock forecast">'+
+    '<div class="gr-ir-flow-heading"><h3>When will stock come in or go out?</h3>'+
+    '<p>Start with On Hand. Each Purchase or Sales Order changes the expected balance.</p></div>'+
+    '<div class="gr-ir-plan-labels"><span>Date</span><span>Document / Order</span><span>Stock change</span><span>Expected balance</span></div>'+
+    '<div class="gr-ir-plan-list">'+first+steps+'</div>'+
+    (!schedule.length?'<p class="gr-ir-empty-schedule">No open incoming or outgoing orders for this product.</p>':'')+
+    (schedule.length>12?'<p class="gr-ir-flow-note">Showing the first 12 scheduled movements. The full order list is below.</p>':'')+
+    '<div class="gr-ir-timeline-total">Expected stock after all open orders: <strong>'+esc(format(forecast))+' '+esc(u)+'</strong></div>'+
+    status+'</section>';
   }
-  // Physical stock counts are snapshots. They are neutral diamonds, not
-  // receipts, sales, or increments to Forecasted stock.
-  const snapshots=view.map((r,i)=>r.counts.map(c=>{
-   const x=X(i),y=Y(c.qty),size=6;
-   return '<path d="M'+x+' '+(y-size)+'L'+(x+size)+' '+y+'L'+x+' '+(y+size)+'L'+(x-size)+' '+y+'Z" fill="'+colors.count+'" stroke="#fff" stroke-width="1.5"><title>'+
-    esc(r.date+' · Physical stock count: '+format(c.qty)+' '+unit+' (snapshot, not incoming)')+'</title></path>';
-  }).join('')).join('');
-  const todayIndex=view.findIndex(r=>r.hasOnHand);
-  let stockLine='';
-  if(onHand!==null){
-   const y=Y(onHand);
-   stockLine='<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="'+colors.balance+'" opacity=".65" stroke-dasharray="5 5"/>'+
-    '<text x="'+(W-R+8)+'" y="'+(y+4)+'" font-size="11" fill="'+colors.balance+'">On Hand '+esc(format(onHand))+'</text>';
-  }
-  if(cumulative&&onHand!==null){
-   // Reconstruct an indicative historical balance by reversing posted net
-   // flows from the present; start all future steps from today's actual On Hand.
-   // Counts are snapshots, not flows. The line does not edit stock totals.
-   const before=view.filter(x=>x.date<=today()),previous=before.reduce((sum,x)=>sum+x.actualIn-x.actualOut-x.sold,0);
-   let running=n(onHand-previous);
-   const vals=view.map((x,i)=>{
-    if(x.date<=today())running=n(running+x.actualIn-x.actualOut-x.sold);
-    else running=n(running+x.plannedIn-x.plannedOut);
-    if(x.hasOnHand)running=onHand;
-    return [X(i),running,x.date];
-   });
-   stockLine+=vals.length?'<path d="'+vals.map(([x,v],i)=>(i?'L':'M')+x.toFixed(2)+' '+Y(v).toFixed(2)).join(' ')+
-    '" stroke="'+colors.balance+'" stroke-width="3" fill="none"/>'+vals.map(([x,v,d])=>
-    '<circle cx="'+x+'" cy="'+Y(v)+'" r="3.5" fill="'+colors.balance+'"><title>'+esc(d+' · Indicative running balance: '+format(v)+' '+unit)+'</title></circle>').join(''):'';
-  }
-  const lineZero='<line x1="'+L+'" y1="'+y0+'" x2="'+(W-R)+'" y2="'+y0+'" stroke="#94a3b8" stroke-width="1.5"/>';
-  const subtitle=hasFlow?'Incoming above zero · Outgoing and sold below zero':hasCount?'Physical counts recorded · No posted incoming/outgoing in this period':'No recorded movements yet · Showing current on-hand baseline';
-  const legend='<div class="gr-ir-graph-legend">'+series.map(([,name,color])=>'<span><i style="background:'+color+'"></i>'+name+'</span>').join('')+
-   '<span><i class="gr-ir-count-key"></i>Physical Count</span><span><i class="gr-ir-onhand-key"></i>On Hand</span></div>';
-  return '<div class="gr-ir-plot"><p class="gr-ir-plot-hint">'+esc(subtitle)+(rows.length>34?' · Last 34 dates on chart (all transactions shown below)':'')+'</p>'+
-   '<svg class="gr-ir-chart-svg" role="img" aria-label="'+esc(mode==='line'?'Incoming and outgoing line graph':'Incoming and outgoing bar graph')+'" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+
-   grid+lineZero+stockLine+bars+lines+snapshots+marks+'</svg>'+legend+
-   (cumulative?'<p class="gr-ir-muted">Running balance is indicative. Past movements reconstruct a trend; the current On Hand remains the source of truth.</p>':'')+'</div>';
+  return '<section class="gr-ir-stock-visual gr-ir-flow-visual" aria-label="Four-step stock forecast">'+
+   '<div class="gr-ir-flow-heading"><h3>Stock at a glance</h3><p>How much is here, coming in, going out, and left after open orders?</p></div>'+
+   '<div class="gr-ir-flow-grid">'+flowCards+'</div>'+
+   calculation+status+
+   '<p class="gr-ir-flow-help">Want to see the PO and SO dates? Select <strong>Order Timeline</strong> above. Order numbers are clickable in the table below.</p></section>';
  }
  function forecast(item,sources,metrics,ui){
-  const d=build(item,sources),e=d.events,hand=metrics.onHand;
-  const unit=esc(item.unit||'nos');
-  const incoming=metrics.incoming,outgoing=metrics.outgoing,forecasted=metrics.forecast;
+  const d=build(item,sources),hand=metrics.onHand,unit=item.unit||'nos';
+  const forecasted=metrics.forecast,lead=num(item.material?.lead_time??item.material?.delivery_time);
   const val=num(item.material?.cost??item.material?.cost_price);
-  const lead=num(item.material?.lead_time??item.material?.delivery_time);
   const short=Math.max(1,Number(metrics.min||0)-Number(forecasted||0),Number(item.material?.reorder_qty||0));
-  const actions='<div class="gr-ir-actions">'+btn('Replenish',item.purchasable?'purchase':'manufacturing',false)+btn('Manufacturing Forecast','manufacturing',false)+btn('Update Quantity','stock',false)+'</div>';
-  const eq='<div class="gr-ir-eq">'+kv('On Hand',format(hand),unit)+'<span>+</span>'+kv('Incoming',format(incoming),unit)+'<span>−</span>'+kv('Outgoing',format(outgoing),unit)+'<span>=</span>'+kv('Forecasted',format(forecasted),unit)+'</div>';
-  const head='<div class="gr-ir-forecast-header"><div><h2>'+esc(item.name)+'</h2><p><b>Value On Hand:</b> '+(hand===null||val===null?'—':'₹ '+format(hand*val))+'</p></div><div>'+eq+'<p class="gr-ir-lead">Time to replenish: <b>'+(lead===null?'Not configured':format(lead)+' days')+'</b></p></div></div>';
-  const control='<div class="gr-ir-chart-tools"><label>Quantity <select aria-label="Forecast graph unit"><option>'+unit+'</option></select></label><div><label class="gr-ir-check"><input data-inv-chart-cumulative type="checkbox"'+(ui.cumulative?' checked':'')+'> Cumulative</label><span class="gr-ir-switch"><button type="button" title="Bar Chart" aria-label="Bar Chart" data-inv-report-mode="bar" class="'+(ui.mode==='bar'?'on':'')+'">▮▮</button><button type="button" title="Line Chart" aria-label="Line Chart" data-inv-report-mode="line" class="'+(ui.mode==='line'?'on':'')+'">📈</button></span></div></div>';
-  const overview='<div class="gr-ir-timeline-head"><strong>AVAILABLE</strong><strong>QUANTITY</strong><strong>USED BY</strong><strong>DELIVERY DATE</strong><strong>STATE</strong></div>';
-  const rows=[row(['<b>Free Stock</b>',format(hand)+' '+unit,'','','']),row(['<b>Forecasted Inventory</b>','<b>'+format(forecasted)+' '+unit+'</b>','','',''],'class="gr-ir-highlight"')];
-  const timeline=e.map(x=>row([doclink(x)+'<small>'+esc(x.event)+'</small>','<b class="'+(x.qty>0?'gr-ir-positive':'gr-ir-negative')+'">'+(x.qty>0?'+':'')+format(x.qty)+' '+unit+'</b>',esc(x.usedBy||'—'),esc(x.date||'—'),esc(x.state||'Open')]));
-  // Historical receipts, consumption and warehouse counts belong in the
-  // transaction timeline, not in future incoming/outgoing forecast quantities.
-  const history=d.moves.slice(0,300).map(x=>{
-   const receipt=(sources.receipts||[]).find(r=>r.company_id===item.company_id&&r.number===x.ref);
-   const ref=receipt?doclink({kind:'grn',id:receipt.id,ref:receipt.number}):doclink(x);
-   const snapshot=x.bucket==='count'||x.bucket==='transfer';
-   const movementLabel=x.bucket==='count'?'Stock count ':x.bucket==='transfer'?'Transfer ':x.qty>0?'+':'';
-   const value='<b class="'+(snapshot?'gr-ir-neutral':x.qty>=0?'gr-ir-positive':'gr-ir-negative')+'">'+movementLabel+format(x.qty)+' '+unit+'</b>';
-   return row([ref+'<small>'+esc(x.detail||'Stock entry')+'</small>',value,esc(x.by||x.location||'—'),esc(x.date||'—'),'Done · '+esc(x.state)]);
+  const actions='<div class="gr-ir-actions">'+btn('Replenish',item.purchasable?'purchase':'manufacturing',false)+
+   btn('Manufacturing Forecast','manufacturing',false)+btn('Update Quantity','stock',false)+'</div>';
+  const head='<div class="gr-ir-forecast-header gr-ir-forecast-heading-v3"><div><h2>'+esc(item.name)+'</h2>'+
+   '<p>Value On Hand: '+(hand===null||val===null?'Not available':'₹ '+format(hand*val))+'</p></div>'+
+   (lead===null?'':'<p class="gr-ir-lead">Replenishment lead time: <b>'+format(lead)+' days</b></p>')+'</div>';
+  const mode=ui.mode==='line'?'line':'bar';
+  const controls='<div class="gr-ir-forecast-modebar"><span>Stock forecast view</span>'+
+   '<div class="gr-ir-forecast-modebuttons" role="group" aria-label="Choose stock forecast view">'+
+   '<button type="button" data-inv-report-mode="bar" aria-pressed="'+(mode==='bar')+'" class="'+(mode==='bar'?'active':'')+'">▥ Stock Overview</button>'+
+   '<button type="button" data-inv-report-mode="line" aria-pressed="'+(mode==='line')+'" class="'+(mode==='line'?'active':'')+'">≡ Order Timeline</button></div></div>';
+  const schedule=plannedSchedule(item,sources,d,hand);
+  const scheduleRows=schedule.map(e=>{
+   const amount=e.qty>0?'<strong class="gr-ir-positive">+'+format(e.qty)+' '+esc(unit)+'</strong>':'—';
+   const demand=e.qty<0?'<strong class="gr-ir-negative">−'+format(Math.abs(e.qty))+' '+esc(unit)+'</strong>':'—';
+   return row([esc(e.date||'Not scheduled'),doclink(e)+'<small>'+esc(e.event)+'</small>',amount,demand,
+    '<strong class="'+(e.balance!==null&&e.balance<0?'gr-ir-flow-shortage':'')+'">'+format(e.balance)+' '+esc(unit)+'</strong>',
+    esc(e.state||'Open')]);
   });
-  const completed=(sources.sales||[]).filter(r=>matchRecord(item,r)&&finished(r.payload?.status)).map(r=>{
-   const p=r.payload||{};
-   return row([doclink({kind:'so',id:r.record_id,ref:p.order_id||'SO-'+String(r.record_id).slice(0,8)})+'<small>Completed sale (CRM)</small>',
-    '<b class="gr-ir-negative">-'+format(p.qty)+' '+unit+'</b>',esc(p.customer_name||p.channel_name||'—'),esc(date(p.date||p.order_date)||'—'),esc(p.status||'Completed')]);
+  const orders='<div class="gr-ir-forecast-orders"><h3>Incoming and outgoing order details</h3>'+
+   '<p>Each line updates the projected stock in date order. Click a PO, SO or MO reference to inspect it.</p>'+
+   table(['Expected date','Order / Reference','Incoming (+)','Outgoing (−)','Forecast after','Status'],scheduleRows,'No pending incoming or outgoing orders for this product.')+'</div>';
+  const moves=d.moves.slice(0,300).map(m=>{
+   const count=m.bucket==='count',transfer=m.bucket==='transfer',value=count?'Physical count: '+format(m.qty):
+    transfer?'Location transfer: '+format(m.qty):(m.qty>0?'+':'')+format(m.qty);
+   return row([esc(m.date||'—'),esc(m.ref||m.detail),esc(m.detail||'Posted movement'),
+    esc(value)+' '+esc(unit),esc(m.state||'Posted')]);
   });
-  const posted=d.moves.filter(x=>x.bucket==='in'||x.bucket==='out');
-  const soldTotal=(sources.sales||[]).filter(r=>matchRecord(item,r)&&finished(r.payload?.status)).reduce((v,r)=>v+Number(r.payload?.qty||0),0);
-  const insight='<div class="gr-ir-chart-kpis"><div><small>Received / In (Posted)</small><strong class="gr-ir-positive">+'+format(posted.filter(x=>x.bucket==='in').reduce((v,x)=>v+x.qty,0))+' '+unit+'</strong></div>'+
-   '<div><small>Issued / Out (Posted)</small><strong class="gr-ir-negative">-'+format(posted.filter(x=>x.bucket==='out').reduce((v,x)=>v+Math.abs(x.qty),0))+' '+unit+'</strong></div>'+
-   '<div><small>Sold (Completed Orders)</small><strong class="gr-ir-negative">'+format(d.salesAvailable?soldTotal:null)+' '+unit+'</strong></div>'+
-   '<div><small>Expected Incoming</small><strong>'+format(incoming)+' '+unit+'</strong></div><div><small>Expected Outgoing</small><strong>'+format(outgoing)+' '+unit+'</strong></div></div>';
-  return '<section class="gr-ir-page">'+crumb(item,'Forecasted Report')+actions+head+insight+
-    '<div class="gr-ir-chart-tools">'+control.replace(/^<div class="gr-ir-chart-tools">|<\/div>$/g,'')+'</div>'+
-    '<div class="gr-ir-chart">'+graph(item,sources,d,hand,ui.mode,ui.cumulative,item.unit)+'</div>'+
-    table(['Available','Quantity','Used By','Delivery Date','State'],rows.concat(timeline,history,completed),'')+
-    (!d.salesAvailable||!d.dispatchAvailable?'<p class="gr-ir-muted">Some Sales or Dispatch records are not accessible. Outgoing and Forecasted remain unknown until those records are available.</p>':'')+
-    (!d.mosAvailable?'<p class="gr-ir-muted">Manufacturing planning records are not accessible; confirmed MO incoming may be missing from this forecast.</p>':'')+
-    '<p class="gr-ir-muted">Open orders form the forecast. Posted stock movements and completed sales below are historical records, not added to future incoming/outgoing.</p>'+
-    '<p class="gr-ir-muted">Current stock is read from the product source of record; no PO, SO or MO changes the physical On Hand value. Suggested replenishment: '+format(short)+' '+unit+'.</p></section>';
+  const history=moves.length?'<details class="gr-ir-forecast-history"><summary>Past stock movements and physical counts ('+moves.length+')</summary>'+
+   '<p>These are already reflected in current On Hand where applicable. They are not added again as future incoming or outgoing.</p>'+
+   table(['Date','Reference','Type','Quantity / Count','Status'],moves,'No posted history.')+'</details>':'';
+  return '<section class="gr-ir-page gr-ir-forecast-v3">'+crumb(item,'Forecasted Report')+actions+head+controls+
+   '<div class="gr-ir-chart gr-ir-chart-v3">'+graph(item,sources,d,hand,mode,ui.cumulative,unit)+'</div>'+
+   orders+history+
+   (!d.salesAvailable||!d.dispatchAvailable?'<p class="gr-ir-muted">Sales or Dispatch data is not fully available. Outgoing and Forecasted may be unknown.</p>':'')+
+   (!d.mosAvailable?'<p class="gr-ir-muted">Manufacturing planning data is not accessible; expected MO receipts may be missing.</p>':'')+
+   '<p class="gr-ir-muted">Forecast = On Hand + Incoming − Outgoing. Only confirmed and open operations belong in the forecast; posting a PO or SO never changes On Hand directly. Suggested replenishment: '+
+   format(short)+' '+esc(unit)+'.</p></section>';
  }
  function movements(item,sources,metrics){
   const d=build(item,sources);
@@ -344,5 +326,5 @@
    (lines.length?'<h3>Document items</h3>'+table(['Item','Quantity','UoM','Received'],lines,''):'')+
    '<p class="gr-ir-muted">Read-only record view from Greenrich ONE. Posting, approval and stock changes remain in the authorised operational module.</p></section>';
  }
- window.GreenRichInventoryReports={build,chartData,graph,totals,forecast,movements,records,document};
+ window.GreenRichInventoryReports={build,chartData,plannedSchedule,graph,totals,forecast,movements,records,document};
 })();
