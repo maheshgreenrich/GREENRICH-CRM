@@ -588,14 +588,14 @@
    edges.length>0||m.bom_type==='mfg'||m.bom_type==='sub'||
    m.manufacture===true||m.manufacturing_enabled===true||m.route_manufacture===true);
   const purchase=item.stage==='RM'||item.purchasable===true;
-  return {manufacture,purchase,work:manufacture};
+  return {manufacture,purchase,work:false};
  }
  function inventoryCreateActions(item,edges){
   const enabled=inventoryCreateAvailability(item,edges),make=S.ctx.can('stock','create'),
    buy=S.ctx.can('purchase','create');
   return '<div class="gr-inv-production-actions" role="group" aria-label="Create ERP documents for '+esc(item.name)+'">'+
    (enabled.manufacture&&make?'<button type="button" class="gr-inv-create-mo" data-inv-create-document="mo">+ Create MO</button>':'')+
-   (enabled.work&&make?'<button type="button" class="gr-inv-create-wo" data-inv-create-document="wo">+ Create WO</button>':'')+
+
    (enabled.purchase&&buy?'<button type="button" class="gr-inv-create-po" data-inv-create-document="po">+ Create PO</button>':'')+
    '</div>';
  }
@@ -986,8 +986,8 @@
     [item.code,...(Array.isArray(item.material?.sku_aliases)?item.material.sku_aliases:[])]
       .some(code=>key(x.payload?.parent_code)===key(code)));
    const allowed=inventoryCreateAvailability(item,edges),action=button.dataset.invCreateDocument;
-   if((action==='mo'||action==='wo')&&allowed.manufacture&&S.ctx.can('stock','create')){
-    S.ctx.openManufacturing?.(action,inventorySource(item));return;
+   if(action==='mo'&&allowed.manufacture&&S.ctx.can('stock','create')){
+    S.ctx.openManufacturing?.('mo',inventorySource(item));return;
    }
    if(action==='po'&&allowed.purchase&&S.ctx.can('purchase','create')){
     S.ctx.openPurchase?.('po',inventorySource(item));return;
