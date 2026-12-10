@@ -1,0 +1,104 @@
+/* Greenrich ONE Manufacturing Overview • demo-style operations dashboard.
+   Royal Blue palette, white background, compact 10px spacing, responsive.
+   Nothing in this sheet changes PO/MO/WO business logic. */
+#app.app .gr-mfg .gr-mfg-overview-page{
+ width:100%;min-width:0;box-sizing:border-box;padding:3px 0 10px;background:#fff;
+}
+#app.app .gr-mfg .gr-mfg-overview-head{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+ gap:10px;margin:0 0 12px;padding:3px 1px 7px;
+}
+#app.app .gr-mfg .gr-mfg-overview-head h3{
+ font-size:17px;font-weight:750;letter-spacing:-.02em;color:#162f54;margin:0 0 4px;
+}
+#app.app .gr-mfg .gr-mfg-overview-head p{
+ font-size:12px;line-height:1.5;color:#708098;margin:0;
+}
+#app.app .gr-mfg .gr-mfg-overview-scope{
+ font-size:11px;font-weight:650;color:#2451a0;
+ background:#f3f6fc;border:1px solid #dbe5f4;border-radius:18px;
+ padding:7px 12px;white-space:nowrap;max-width:100%;
+}
+#app.app .gr-mfg .gr-mfg-overview-metrics{
+ display:grid!important;grid-template-columns:repeat(10,minmax(0,1fr))!important;
+ gap:10px!important;padding:0!important;margin:0 0 12px!important;
+ background:transparent!important;align-items:stretch!important;width:100%!important;
+}
+#app.app .gr-mfg .gr-mfg-overview-metrics .gr-mfg-overview-card{
+ display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+ justify-content:space-between!important;position:relative;min-width:0;min-height:116px;
+ padding:14px 13px!important;margin:0!important;cursor:pointer;text-align:left;
+ border:1px solid #dce5f0!important;border-radius:9px!important;background:#fff!important;
+ box-shadow:0 1px 3px rgba(27,55,95,.035)!important;
+ transition:border-color .15s,background .15s,transform .15s,box-shadow .15s;
+}
+#app.app .gr-mfg .gr-mfg-overview-card:hover{
+ border-color:#8aa9ee!important;background:#f8faff!important;
+ box-shadow:0 3px 10px rgba(30,77,145,.1)!important;transform:translateY(-1px);
+}
+#app.app .gr-mfg .gr-mfg-overview-card:focus-visible{
+ outline:2px solid #194bdf!important;outline-offset:2px!important;
+}
+#app.app .gr-mfg .gr-mfg-overview-card small{
+ display:block;max-width:100%;color:#40516a!important;
+ font-size:12px!important;line-height:1.35!important;font-weight:550!important;
+ margin:0 0 10px!important;white-space:normal;overflow-wrap:break-word;
+}
+#app.app .gr-mfg .gr-mfg-overview-card strong{
+ display:block;margin:auto 0 0!important;
+ font-size:26px!important;line-height:1.1!important;letter-spacing:-.035em!important;
+ color:#173f90!important;font-weight:800!important;font-variant-numeric:tabular-nums;
+}
+#app.app .gr-mfg .gr-mfg-overview-card.gr-mfg-overview-has-items strong{color:#194bdf!important}
+#app.app .gr-mfg .gr-mfg-overview-card.gr-mfg-overview-unavailable strong{color:#8b96a6!important}
+#app.app .gr-mfg .gr-mfg-overview-arrow{
+ position:absolute;right:11px;bottom:10px;opacity:0;
+ font-size:22px;font-weight:600;color:#4d7ec5;line-height:1;
+ transition:opacity .15s;
+}
+#app.app .gr-mfg .gr-mfg-overview-card:hover .gr-mfg-overview-arrow,
+#app.app .gr-mfg .gr-mfg-overview-card:focus-visible .gr-mfg-overview-arrow{opacity:1}
+#app.app .gr-mfg .gr-mfg-overview-actions{
+ display:flex;align-items:center;justify-content:flex-start;gap:10px;
+ flex-wrap:wrap;margin:2px 0 12px;padding:0!important;
+}
+#app.app .gr-mfg .gr-mfg-overview-actions button{
+ min-height:37px!important;padding:9px 15px!important;
+ font-size:12px!important;font-weight:700!important;cursor:pointer;
+ border-radius:7px!important;white-space:nowrap;
+}
+#app.app .gr-mfg .gr-mfg-overview-actions .gr-mfg-primary{
+ background:#194bdf!important;color:#fff!important;border:1px solid #194bdf!important;
+}
+#app.app .gr-mfg .gr-mfg-overview-actions .gr-mfg-outline{
+ color:#194bdf!important;border:1px solid #c0d1ed!important;background:#fff!important;
+}
+#app.app .gr-mfg .gr-mfg-overview-actions .gr-mfg-outline:hover{background:#f3f7ff!important}
+#app.app .gr-mfg .gr-mfg-overview-actions button:disabled{opacity:.5;cursor:not-allowed}
+#app.app .gr-mfg .gr-mfg-overview-source-note{
+ font-size:11px;line-height:1.45;color:#66788f;
+ margin:0 0 6px;padding:0 1px;
+}
+@media(max-width:1799px){
+ #app.app .gr-mfg .gr-mfg-overview-metrics{
+  grid-template-columns:repeat(6,minmax(0,1fr))!important
+ }
+}
+@media(max-width:1240px){
+ #app.app .gr-mfg .gr-mfg-overview-metrics{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important
+ }
+}
+@media(max-width:780px){
+ #app.app .gr-mfg .gr-mfg-overview-metrics{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important
+ }
+ #app.app .gr-mfg .gr-mfg-overview-card{min-height:104px;padding:11px 9px!important}
+ #app.app .gr-mfg .gr-mfg-overview-card small{font-size:11px!important}
+}
+@media(max-width:480px){
+ #app.app .gr-mfg .gr-mfg-overview-metrics{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important
+ }
+ #app.app .gr-mfg .gr-mfg-overview-head{align-items:flex-start}
+}
