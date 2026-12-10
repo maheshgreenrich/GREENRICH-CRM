@@ -1,0 +1,238 @@
+/* Greenrich ONE • Inventory Forecast V3
+   Odoo-style, human-readable stock equation: current + expected receipts
+   − outgoing commitments = projected available stock.
+   Scoped exclusively to the Inventory Forecasted Report.
+*/
+#app.app .gr-inventory .gr-ir-forecast-v3{
+  width:100%;max-width:none;min-width:0;color:#1d2e47;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-heading-v3{
+  margin:6px 0 16px;align-items:center;gap:14px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-heading-v3 h2{
+  color:#172b50;margin:0 0 5px;font-size:21px;line-height:1.25;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-heading-v3 p{
+  color:#687789;font-size:12px;margin:0;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebar{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:10px;padding:9px 13px;margin:0;background:#f8faff;
+  border:1px solid #e2e8f0;border-bottom:0;border-radius:9px 9px 0 0;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebar > span{
+  color:#47566a;font-size:12px;font-weight:700;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebuttons{
+  display:inline-flex;gap:3px;background:#edf2fa;padding:3px;border-radius:8px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebuttons button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font:600 12px/1.25 inherit;color:#53637b;background:transparent;
+  border:1px solid transparent;border-radius:6px;padding:9px 14px;
+  min-height:35px;cursor:pointer;transition:background .13s,color .13s;
+  white-space:nowrap;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebuttons button.active,
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebuttons button[aria-pressed="true"]{
+  background:#fff!important;color:#194bdf!important;border-color:#d9e2f0!important;
+  box-shadow:0 1px 2px rgba(20,49,89,.08);
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebuttons button:focus-visible{
+  outline:2px solid #194bdf;outline-offset:1px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-chart-v3{
+  display:block;height:auto;min-height:0!important;padding:0;margin:0 0 14px;
+  background:#fff;border:1px solid #e2e8f0;border-radius:0 0 9px 9px;
+  box-shadow:none;overflow:hidden;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-stock-visual{
+  width:100%;min-width:0;padding:15px 16px;background:#fff;
+  box-sizing:border-box;color:#1d2e47;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-heading{margin-bottom:14px;}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-heading h3{
+  font-size:16px;font-weight:750;letter-spacing:-.01em;color:#142b50;margin:0 0 5px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-heading p{
+  color:#6c7b8e;font-size:12px;margin:0;line-height:1.5;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr);
+  align-items:stretch;gap:6px;min-width:0;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-stage{
+  --step-color:#194bdf;--step-bg:#f6f8ff;--step-border:#dbe5fb;
+  display:flex;align-items:center;flex-direction:column;min-width:0;
+  border:1px solid var(--step-border);border-radius:10px;background:var(--step-bg);
+  padding:15px 10px 13px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-incoming{
+  --step-color:#158369;--step-bg:#f2faf7;--step-border:#cde9de;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-outgoing{
+  --step-color:#c8772b;--step-bg:#fff9f1;--step-border:#f0dfc6;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-forecast{
+  --step-color:#194bdf;--step-bg:#eef4ff;--step-border:#bad0ff;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-caption{
+  color:#495b73;font-size:12px;font-weight:750;text-align:center;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-quantity{
+  margin:9px 0 2px;color:var(--step-color);
+  font-size:clamp(20px,2.3vw,33px);line-height:1.15;font-weight:800;
+  letter-spacing:-.04em;font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;text-align:center;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-quantity small{
+  display:inline;font-size:12px;letter-spacing:0;font-weight:550;white-space:nowrap;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-bar-area{
+  display:flex;align-items:stretch;justify-content:center;width:100%;
+  min-height:104px;height:104px;padding:11px 0 7px;box-sizing:border-box;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-bar-track{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  min-height:0;height:100%;width:min(64px,72%);border-bottom:2px solid #cdd8e6;
+  position:relative;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-bar-fill{
+  width:100%;height:0;border-radius:6px 6px 0 0;
+  background:var(--step-color);box-shadow:0 -1px 8px color-mix(in srgb,var(--step-color) 18%,transparent);
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-zero{
+  align-self:center;margin-bottom:6px;color:#7b8796;font-size:11px;font-weight:650;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-description{
+  min-height:30px;margin-top:9px;color:#67788d;
+  font-size:11px;text-align:center;line-height:1.35;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-operator{
+  align-self:center;text-align:center;min-width:0;
+  color:#8596ad;font-size:21px;font-weight:700;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-formula{
+  display:flex;justify-content:center;align-items:center;
+  gap:9px;flex-wrap:wrap;margin:13px 0 0;padding:12px 15px;
+  border-radius:8px;background:#f6f8fc;border:1px solid #e8edf4;
+  font-variant-numeric:tabular-nums;color:#243e64;
+  font-size:17px;font-weight:700;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-formula b{
+  font-weight:600;color:#8190a3;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-formula strong{
+  color:#194bdf;font-size:19px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-formula .gr-ir-flow-shortage,
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-shortage{color:#be3b35!important;}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-note,
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-help{
+  margin:12px 0 0;color:#69788c;font-size:11.5px;line-height:1.55;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-alert{
+  padding:9px 12px;background:#fff5f2;border-left:3px solid #d15b46;
+  font-size:12px;color:#944139;margin:12px 0 0;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-timeline-visual{
+  padding:16px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-labels,
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-point{
+  display:grid;grid-template-columns:126px minmax(130px,1fr) minmax(108px,.55fr) minmax(112px,.7fr);
+  align-items:center;column-gap:12px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-labels{
+  padding:10px 15px;background:#f4f7fb;border:1px solid #e4eaf2;
+  border-radius:7px 7px 0 0;color:#687a91;font-size:11px;font-weight:750;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-list{
+  border:1px solid #e4eaf2;border-top:0;border-radius:0 0 7px 7px;
+  max-height:480px;overflow-y:auto;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-point{
+  position:relative;padding:14px 15px;border-bottom:1px solid #edf0f4;
+  font-variant-numeric:tabular-nums;background:#fff;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-point:last-child{border-bottom:0}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-start{background:#f5f8ff}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-date{font-size:12px;color:#69798f}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-details{
+  min-width:0;display:flex;flex-direction:column;gap:3px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-details strong{
+  font-size:12.5px;color:#1b385f;font-weight:700;min-width:0;overflow-wrap:anywhere;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-details small{
+  font-size:11px;color:#8290a2;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-change,
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-balance{
+  font-size:13.5px;font-weight:800;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-in .gr-ir-plan-change{color:#158369}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-out .gr-ir-plan-change{color:#bb7331}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-balance{color:#194bdf}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-timeline-total{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:10px;padding:14px 15px;margin-top:12px;
+  border-radius:7px;background:#f0f5ff;color:#2e4360;font-size:13px;font-weight:600;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-timeline-total strong{
+  color:#194bdf;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-empty-schedule{
+  margin:14px 0;padding:12px;color:#66788e;font-size:12px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-orders{
+  margin:15px 0 12px;min-width:0;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-orders h3{
+  font-size:15px;color:#203959;margin:0 0 5px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-orders p{
+  margin:0 0 12px;color:#718095;font-size:12px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-history{
+  border:1px solid #e2e8f0;border-radius:8px;margin:14px 0;padding:0;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-history summary{
+  font-size:12px;font-weight:650;cursor:pointer;color:#3f5778;
+  padding:12px 14px;user-select:none;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-history p{
+  font-size:12px;color:#687c91;padding:0 14px;
+}
+#app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-history .gr-ir-table-scroll{
+  border:0;border-top:1px solid #e5eaf1;border-radius:0;
+}
+@media(max-width:1000px){
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-grid{
+  grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr);
+  gap:3px;
+ }
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-stage{padding:11px 6px}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-description{font-size:10px}
+}
+@media(max-width:650px){
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+ }
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-flow-operator{display:none}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-stock-visual{padding:12px}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebar{align-items:flex-start}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebuttons{width:100%;justify-content:space-between}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-forecast-modebuttons button{flex:1;padding:8px 6px;font-size:11px}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-labels{display:none}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-point{
+  grid-template-columns:1fr 1fr;gap:9px;
+ }
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-details{order:1;grid-column:1/-1}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-date{order:0;grid-column:1/-1}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-change{order:2}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-plan-balance{order:3;text-align:right}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-timeline-total{font-size:11px}
+ #app.app .gr-inventory .gr-ir-forecast-v3 .gr-ir-timeline-total strong{font-size:14px}
+}
