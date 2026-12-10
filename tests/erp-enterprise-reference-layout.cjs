@@ -4,7 +4,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const html=read('secure.html'),css=read('greenrich-enterprise-reference.css');
 const sale=read('greenrich-sales-ops.js'),mfg=read('greenrich-manufacturing.js'),production=read('greenrich-production.js');
 for(const [path,src] of [['greenrich-sales-ops.js',sale],['greenrich-manufacturing.js',mfg],['greenrich-production.js',production]])new vm.Script(src,{filename:path});
-assert(html.includes('greenrich-enterprise-reference.css?v=20261209-screenshot-layout-v2'),'Live ERP must load new reference layout stylesheet');
+assert(html.includes('greenrich-enterprise-reference.css?v=20261210-gutter10-v1'),'Live ERP must load new reference layout stylesheet');
 assert(html.includes('id="orders-status-report"'),'Live real KPI summary retained');
 assert(html.includes('id="gr-sales-status-tabs"'),'Sales order status tabs available');
 assert(html.includes('data-sales-density="compact"'),'Compact density available');
@@ -22,4 +22,8 @@ assert(production.includes('gr-enterprise-kpis')&&production.includes('+ Create 
 assert(production.includes('data-prod-po-view=')&&production.includes('poViewStatus'),'Purchase Orders need real status tabs');
 for(const sel of ['#app.app #sales','#app.app #dispatch','#app.app .gr-enterprise-kpis','#app.app .gr-inv-scroll','#app.app .gr-contact-table'])assert(css.includes(sel),'Shared style selector missing: '+sel);
 assert(!/setInterval\s*\(/.test(css),'Layout stylesheet cannot auto-refresh pages');
+assert(css.includes('GLOBAL 10PX OUTER PAGE GUTTER'),'Every ERP page must use global compact gutters');
+assert(css.includes('padding:10px!important'),'Outer ERP padding must be 10px');
+assert(css.includes('#app.app #content .gr2'),'Dashboard must not have centered max-width');
+assert(css.includes('#app.app #content #grCrmWorkspace .content'),'CRM nested padding must be removed');
 console.log('PASS: screenshot-aligned ERP layout, real-order status tabs, density and cross-module styling');
