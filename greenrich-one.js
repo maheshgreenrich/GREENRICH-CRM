@@ -198,6 +198,12 @@ async function removeAttendance(id,date){
  toast('Attendance removed');await attendanceQuick();await render();
 }
 function card(t,v,sub=''){return '<div class="card"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(sub)+'</small></div>'}
+function openInventoryWorkspace(target,host){
+ // Only an actual, currently attached Inventory control may change modules.
+ if(!host?.isConnected||!['purchase','manufacturing'].includes(target)||!canOpenPage(target))return;
+ if(navigator.userActivation&&navigator.userActivation.isActive===false)return;
+ page=target;history.replaceState(null,'','#'+target);navigation();void render();
+}
 async function render(){
  // Render is NEVER allowed to navigate. Only an explicit user route action can change page.
  // A separate host per render prevents late responses from a previous page replacing the current view.
@@ -239,8 +245,8 @@ async function render(){
     db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
     companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
     can:(module,action='view')=>roleName()==='Admin'||can(module,action),
-    openPurchase:()=>{if(!c.isConnected||!canOpenPage('purchase'))return;page='purchase';history.replaceState(null,'','#purchase');navigation();void render()},
-    openManufacturing:()=>{if(!c.isConnected||!canOpenPage('manufacturing'))return;page='manufacturing';history.replaceState(null,'','#manufacturing');navigation();void render()}
+    openPurchase:()=>openInventoryWorkspace('purchase',c),
+    openManufacturing:()=>openInventoryWorkspace('manufacturing',c)
    });
   }
   else if(page==='manufacturing'||page==='purchase')await manufacturing(c)
