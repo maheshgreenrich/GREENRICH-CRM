@@ -10,7 +10,7 @@
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
- const S={root:null,ctx:null,tab:'catalog',scope:'',bomFilter:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,stockSelection:null,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
+ const S={root:null,ctx:null,tab:'catalog',scope:'',bomFilter:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,stockSelection:null,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'area',graphCumulative:false,graphMeasure:'forecast',graphGroup:'day',graphStacked:false,graphSort:'asc',reportDoc:null};
  const locName=id=>S.locations.find(x=>x.id===id)?.name||'—';
  const inScope=x=>S.scope==='all'||x.company_id===S.scope;
  const companyName=id=>S.ctx.companyName(id);
@@ -572,7 +572,7 @@
   const report=window.GreenRichInventoryReports;
   const metrics=productMetrics(item,S);
   if(report&&S.reportDoc)return report.document(item,S,S.reportDoc);
-  if(report&&t==='forecast')return report.forecast(item,S,metrics,{mode:S.graphMode,cumulative:S.graphCumulative});
+  if(report&&t==='forecast')return report.forecast(item,S,metrics,{mode:S.graphMode,cumulative:S.graphCumulative,measure:S.graphMeasure,group:S.graphGroup,stacked:S.graphStacked,sort:S.graphSort});
   if(report&&t==='moves')return report.movements(item,S,metrics);
   if(report&&['sales-orders','purchase-orders','reorder-report','vendor-routing'].includes(t))
    return report.records(item,S,metrics,{'sales-orders':'sales','purchase-orders':'purchases','reorder-report':'reorder','vendor-routing':'vendor'}[t]);
@@ -901,7 +901,24 @@
   S.root.querySelectorAll('[data-inv-doc-kind]').forEach(b=>b.onclick=()=>{S.reportDoc={kind:b.dataset.invDocKind,id:b.dataset.invDocId};draw()});
   S.root.querySelectorAll('[data-inv-report-nav]').forEach(b=>b.onclick=()=>{S.reportDoc=null;S.detailTab=b.dataset.invReportNav;draw()});
   S.root.querySelectorAll('[data-inv-report-mode]').forEach(b=>b.onclick=()=>{S.graphMode=b.dataset.invReportMode;draw()});
+  S.root.querySelector('[data-inv-chart-measure]')?.addEventListener('change',e=>{S.graphMeasure=e.target.value;draw()});
+  S.root.querySelector('[data-inv-chart-group]')?.addEventListener('change',e=>{S.graphGroup=e.target.value;draw()});
+  S.root.querySelector('[data-inv-chart-stacked]')?.addEventListener('change',e=>{S.graphStacked=e.target.checked;if(S.graphStacked)S.graphMode='bar';draw()});
   S.root.querySelector('[data-inv-chart-cumulative]')?.addEventListener('change',e=>{S.graphCumulative=e.target.checked;draw()});
+  S.root.querySelector('[data-inv-chart-sort]')?.addEventListener('click',()=>{S.graphSort=S.graphSort==='asc'?'desc':'asc';draw()});
+  S.root.querySelector('[data-inv-chart-export]')?.addEventListener('click',()=>{
+   const product=currentItem(),api=window.GreenRichInventoryReports;
+   if(!product||!api?.forecastSeries)return notify('Forecast data is not available for export',true);
+   const series=api.forecastSeries(product,S,undefined,{group:S.graphGroup});
+   const safe=v=>'"'+String(v===null||v===undefined?'':v).replace(/"/g,'""')+'"';
+   const csv=[['Date','Opening / Forecast Stock','Incoming','Outgoing','Net movement','UoM'].map(safe).join(',')];
+   series.bins.forEach((b,i)=>csv.push([b.date,b.stock,b.incoming,b.outgoing,b.net,product.unit||'nos'].map(safe).join(',')));
+   const blob=new Blob(['\uFEFF'+csv.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='Greenrich_Forecast_'+String(product.code||'SKU').replace(/[^a-z0-9_-]/gi,'_')+'.csv';
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
   S.root.querySelectorAll('[data-inv-report-action]').forEach(b=>b.onclick=()=>{
    const action=b.dataset.invReportAction;
    if(action==='stock'){const item=currentItem();if(!item)return;S.stockSelection={id:item.id,company_id:item.company_id,kind:item.stockKind||item.stage};S.focus=null;S.tab='activity';layout();draw();S.root.querySelector('[data-inv-form]')?.scrollIntoView({block:'center',behavior:'smooth'});return}
@@ -1163,7 +1180,7 @@
  async function mount(root,context){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.stockSelection=null;S.graphMode='bar';S.graphCumulative=false;S.bomTab='components';
+  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.stockSelection=null;S.graphMode='area';S.graphCumulative=false;S.graphMeasure='forecast';S.graphGroup='day';S.graphStacked=false;S.graphSort='asc';S.bomTab='components';
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
   try{await load();restoreDetailLocation();S.persistenceReady=true;layout();draw();
    // Do not poll or reconstruct Inventory while a user is viewing/editing a product.
