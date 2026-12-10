@@ -136,9 +136,11 @@
  }
  const showMetric=(value,uom='')=>value===null||value===undefined?'—':fmt(value)+(uom?' '+esc(uom):'');
  function productStatusVisibility(item){
-  // Sales/Purchase flags control display, never physical stock or forecast math.
-  return ['stock','bom',...(item.saleable?['sales']:[]),
-   ...(item.purchasable?['purchases']:[]),'reorder','subcontract'];
+  // Match demo: Track Inventory OFF hides physical stock reports, not BOM,
+  // Sales or Purchase records. It never changes quantities or document history.
+  const tracked=item.material?.track_inventory!==false;
+  return [...(tracked?['stock']:[]),'bom',...(item.saleable?['sales']:[]),
+   ...(item.purchasable?['purchases']:[]),...(tracked?['reorder','subcontract']:[])];
  }
  function stockSummary(item,metrics){
   const unit=item.unit||'nos';
