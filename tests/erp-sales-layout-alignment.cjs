@@ -35,5 +35,5 @@ assert(/#app\.app #grCrmWorkspace #sales \.gr-order-filters\s*\{[^}]*display:gri
 assert(/#app\.app #grCrmWorkspace #sales #orders-status-report\s*\{[^}]*display:grid!important/.test(css),
  'KPI cards must use balanced row/column grid');
 assert(html.includes('&sales-order-align=20261210-v1'),'Cache key must load the updated stylesheet');
-assert(sales.includes('data-sales-status=')&&sales.includes('data-sales-density='),'Sales UI interactions must remain connected');
+assert(sales.includes('data-sales-status=')&&sales.includes('dataset.salesDensity'),'Sales UI interactions must remain connected');
 console.log('PASS: Sales Orders HTML balanced and KPI/status/filter/density/table alignment correct.');
