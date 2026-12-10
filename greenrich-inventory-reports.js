@@ -141,11 +141,25 @@
   const overview='<div class="gr-ir-timeline-head"><strong>AVAILABLE</strong><strong>QUANTITY</strong><strong>USED BY</strong><strong>DELIVERY DATE</strong><strong>STATE</strong></div>';
   const rows=[row(['<b>Free Stock</b>',format(hand)+' '+unit,'','','']),row(['<b>Forecasted Inventory</b>','<b>'+format(forecasted)+' '+unit+'</b>','','',''],'class="gr-ir-highlight"')];
   const timeline=e.map(x=>row([doclink(x)+'<small>'+esc(x.event)+'</small>','<b class="'+(x.qty>0?'gr-ir-positive':'gr-ir-negative')+'">'+(x.qty>0?'+':'')+format(x.qty)+' '+unit+'</b>',esc(x.usedBy||'—'),esc(x.date||'—'),esc(x.state||'Open')]));
+  // Historical receipts, consumption and warehouse counts belong in the
+  // transaction timeline, not in future incoming/outgoing forecast quantities.
+  const history=d.moves.slice(0,300).map(x=>{
+   const receipt=(sources.receipts||[]).find(r=>r.company_id===item.company_id&&r.number===x.ref);
+   const ref=receipt?doclink({kind:'grn',id:receipt.id,ref:receipt.number}):doclink(x);
+   return row([ref+'<small>'+esc(x.detail||'Stock entry')+'</small>','<b class="'+(x.qty>=0?'gr-ir-positive':'gr-ir-negative')+'">'+(x.qty>0?'+':'')+format(x.qty)+' '+unit+'</b>',esc(x.by||x.location||'—'),esc(x.date||'—'),'Done · '+esc(x.state)]);
+  });
+  const completed=(sources.sales||[]).filter(r=>matchRecord(item,r)&&finished(r.payload?.status)).map(r=>{
+   const p=r.payload||{};
+   return row([doclink({kind:'so',id:r.record_id,ref:p.order_id||'SO-'+String(r.record_id).slice(0,8)})+'<small>Completed sale (CRM)</small>',
+    '<b class="gr-ir-negative">-'+format(p.qty)+' '+unit+'</b>',esc(p.customer_name||p.channel_name||'—'),esc(date(p.date||p.order_date)||'—'),esc(p.status||'Completed')]);
+  });
   return '<section class="gr-ir-page">'+crumb(item,'Forecasted Report')+actions+head+
     '<div class="gr-ir-chart-tools">'+control.replace(/^<div class="gr-ir-chart-tools">|<\/div>$/g,'')+'</div>'+
     '<div class="gr-ir-chart">'+(known?graph(e,hand,ui.mode,ui.cumulative,item.unit):'<p class="gr-ir-muted">Forecast cannot be calculated because the current stock or sales visibility is unavailable.</p>')+'</div>'+
-    table(['Available','Quantity','Used By','Delivery Date','State'],rows.concat(timeline),'')+
+    table(['Available','Quantity','Used By','Delivery Date','State'],rows.concat(timeline,history,completed),'')+
     (!d.salesAvailable||!d.dispatchAvailable?'<p class="gr-ir-muted">Some Sales or Dispatch records are not accessible. Outgoing and Forecasted remain unknown until those records are available.</p>':'')+
+    (!d.mosAvailable?'<p class="gr-ir-muted">Manufacturing planning records are not accessible; confirmed MO incoming may be missing from this forecast.</p>':'')+
+    '<p class="gr-ir-muted">Open orders form the forecast. Posted stock movements and completed sales below are historical records, not added to future incoming/outgoing.</p>'+
     '<p class="gr-ir-muted">Current stock is read from the product source of record; no PO, SO or MO changes the physical On Hand value. Suggested replenishment: '+format(short)+' '+unit+'.</p></section>';
  }
  function movements(item,sources,metrics){
