@@ -98,11 +98,9 @@ padding-left:12px!important;border-left:1px solid #e1e8f2;max-width:240px}
   <div class="gr-order-filter-reset"><button type="button" class="btn soft" id="orders-reset">Reset</button></div>
  </div>
  </div>
- <div class="gr-enterprise-density" role="group" aria-label="Table row density"><span>Density:</span><button type="button" data-sales-density="compact" aria-pressed="true">Compact</button><button type="button" data-sales-density="comfortable" aria-pressed="false">Comfortable</button></div>
- </div>
  <div class="gr-orders-table-head">
   <div><h3>Sales orders</h3><p id="orders-filter-summary">Based on selected filters</p></div>
-  <div class="gr-order-column-tools"><button class="btn soft" type="button" id="orders-columns-toggle" aria-expanded="false" aria-controls="orders-columns-panel">⚙ Choose columns</button><button class="btn soft" type="button" id="orders-export" >↓ Export filtered report</button></div>
+  <div class="gr-order-column-tools"><div class="gr-enterprise-density" role="group" aria-label="Table row density"><span>Density:</span><button type="button" data-sales-density="compact" aria-pressed="true">Compact</button><button type="button" data-sales-density="comfortable" aria-pressed="false">Comfortable</button></div><button class="btn soft" type="button" id="orders-columns-toggle" aria-expanded="false" aria-controls="orders-columns-panel">⚙ Choose columns</button><button class="btn soft" type="button" id="orders-export" >↓ Export filtered report</button></div>
  </div>
  <div class="gr-order-columns-panel" id="orders-columns-panel" hidden><strong>Customize your order columns</strong><p>Select only the information you want to display. Your preference is saved on this device.</p><div id="orders-columns-choices"></div><button class="btn soft" type="button" id="orders-columns-default">Restore default columns</button></div>
  <div class="card table-card gr-orders-card"><div class="table-wrap gr-orders-scroll" id="orders-horizontal-scroll"><table class="gr-orders-table"><thead id="orders-table-head"></thead><tbody id="sales-table"></tbody></table></div><div class="gr-orders-footer"><div class="table-meta" id="sales-count"></div><div><button class="btn soft" type="button" id="orders-scroll-left" aria-label="Scroll order table left">‹ Left</button><button class="btn soft" type="button" id="orders-scroll-right" aria-label="Scroll order table right">Right ›</button></div></div></div>
