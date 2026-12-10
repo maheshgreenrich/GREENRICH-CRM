@@ -10,7 +10,7 @@
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
- const S={root:null,ctx:null,tab:'catalog',scope:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
+ const S={root:null,ctx:null,tab:'catalog',scope:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,stockSelection:null,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
  const locName=id=>S.locations.find(x=>x.id===id)?.name||'—';
  const inScope=x=>S.scope==='all'||x.company_id===S.scope;
  const companyName=id=>S.ctx.companyName(id);
@@ -649,7 +649,7 @@
   const locs=S.locations.filter(inScope),items=S.items.filter(inScope),canEdit=S.ctx.can('stock','edit'),canApprove=S.ctx.can('stock','approve');
   const form='<form data-inv-form class="gr-inv-form"><h4>Verified physical count / Internal transfer</h4>'+
    '<div class="gr-inv-grid">'+choice('company','Company',S.ctx.companies.map(x=>[x,companyName(x)]),S.scope==='all'?'':S.scope)+
-   choice('item','Product / Material',items.map(x=>[x.company_id+'|'+(x.stockKind||x.stage)+'|'+x.id,x.code+' · '+x.name+' ['+x.stage+']']))+
+   choice('item','Product / Material',items.map(x=>[x.company_id+'|'+(x.stockKind||x.stage)+'|'+x.id,x.code+' · '+x.name+' ['+x.stage+']']),S.stockSelection?S.stockSelection.company_id+'|'+S.stockSelection.kind+'|'+S.stockSelection.id:'')+
    choice('action','Movement',[['verified_count','Verified physical count (Admin / Approver)'],['transfer','Transfer between locations']])+
    choice('from_location','From warehouse (transfer only)',locs.map(x=>[x.id,x.name]),'',false)+
    choice('to_location','To warehouse',locs.map(x=>[x.id,x.name]))+
@@ -872,7 +872,7 @@
   S.root.querySelector('[data-inv-chart-cumulative]')?.addEventListener('change',e=>{S.graphCumulative=e.target.checked;draw()});
   S.root.querySelectorAll('[data-inv-report-action]').forEach(b=>b.onclick=()=>{
    const action=b.dataset.invReportAction;
-   if(action==='stock'){S.detailTab='moves';draw();return}
+   if(action==='stock'){const item=currentItem();if(!item)return;S.stockSelection={id:item.id,company_id:item.company_id,kind:item.stockKind||item.stage};S.focus=null;S.tab='activity';layout();draw();S.root.querySelector('[data-inv-form]')?.scrollIntoView({block:'center',behavior:'smooth'});return}
    if(action==='purchase'){if(typeof S.ctx.openPurchase==='function')return S.ctx.openPurchase();notify('Purchase Orders is available in the left sidebar. Stock is unchanged.');return}
    if(action==='manufacturing'){if(typeof S.ctx.openManufacturing==='function')return S.ctx.openManufacturing();notify('Manufacturing Orders is available in the left sidebar. Stock is unchanged.');return}
   });
@@ -1131,7 +1131,7 @@
  async function mount(root,context){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.graphMode='bar';S.graphCumulative=false;S.bomTab='components';
+  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.stockSelection=null;S.graphMode='bar';S.graphCumulative=false;S.bomTab='components';
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
   try{await load();restoreDetailLocation();S.persistenceReady=true;layout();draw();
    // Do not poll or reconstruct Inventory while a user is viewing/editing a product.
