@@ -18,11 +18,11 @@
 #app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-mo:hover{
  background:#123dba!important;border-color:#123dba!important;
 }
-#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-wo,
+#app.app .gr-inventory .gr-inv-production-actions
 #app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-po{
  color:#194bdf!important;background:#fff!important;border:1px solid #b6c9e9!important;
 }
-#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-wo:hover,
+#app.app .gr-inventory .gr-inv-production-actions
 #app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-po:hover{
  background:#f3f7ff!important;border-color:#194bdf!important;
 }
