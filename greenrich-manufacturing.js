@@ -226,18 +226,71 @@
   else if(edges.length&&rev.length>1)S.problem='Select the BOM revision, then use Load BOM Components.';
   else S.problem='No BOM components are mapped to this product. Configure and validate a Bill of Materials before confirming production.';
  }
+ function workReadiness(record){
+  const p=record.payload||{},co=record.company_id,mo=S.rows.find(x=>x.id===p.mo_id&&x.company_id===co);
+  const components=Array.isArray(p.components)?p.components:[];
+  const linked=S.work.filter(w=>w.company_id===co&&w.payload?.mo_id===p.mo_id&&w.record_id!==record.record_id);
+  const checks=components.map(c=>{
+   const code=String(c.code||c.product_code||''),required=Number(c.quantity??c.qty??0);
+   const upstream=linked.filter(w=>norm(w.payload?.product_code)===norm(code)||norm(w.payload?.bom_code)===norm(code));
+   const waiting=upstream.filter(w=>!['Done','Completed'].includes(w.payload?.status));
+   const item=S.materials.find(r=>r.company_id===co&&
+    (norm(r.record_id)===norm(code)||norm(r.payload?.code)===norm(code)));
+   const bal=item?S.prodBalances?.find(b=>b.company_id===co&&b.material_id===item.record_id):null;
+   const available=bal?Number(bal.quantity):null;
+   const stage=item?.payload?.material_type||item?.payload?.type||'Unknown';
+   const shortage=available===null?null:Math.max(0,required-available);
+   return {code,required,stage,available,shortage,waiting,unit:c.uom||item?.payload?.uom||'nos'};
+  });
+  const approved=mo?.status==='Confirmed',dependencies=checks.flatMap(c=>c.waiting),
+   unknown=checks.filter(c=>c.available===null&&c.waiting.length===0),
+   short=checks.filter(c=>c.shortage>0&&c.waiting.length===0);
+  let stage,next;
+  if(!mo){stage='Unlinked / legacy Work Order';next='This record has no approved parent MO. Do not post stock until the original source is reconciled.'}
+  else if(mo.status==='Cancelled'){stage='Blocked';next='Parent MO was cancelled. Work must not start.'}
+  else if(!approved){stage='Awaiting approval';next='The Production Manager or authorised superior must approve '+ref(mo)+' before work can start.'}
+  else if(['Done','Completed'].includes(p.status)){stage='Completed';next='The Work Order is completed. Review its production receipt and Quality records.'}
+  else if(p.status==='In Progress'){stage='In Production';next='Record the completed quantity, QC checks and scrap in the authorised production posting flow.'}
+  else if(p.status==='At Vendor'){stage='At Vendor';next='Receive finished goods against the job-work challan; record material used, scrap and vendor balance.'}
+  else if(dependencies.length){stage='Waiting for sub-assemblies';next='Complete '+[...new Set(dependencies.map(w=>w.payload?.work_number||w.record_id))].join(', ')+' first.'}
+  else if(short.length||unknown.length){stage='Waiting for materials';next='Reconcile missing physical balances and raise approved purchase requisitions for actual raw-material shortages.'}
+  else{stage='Ready for controlled issue';next='All components show available in the production ledger. Issue stock only through an authorised manufacturing/Job Work transaction.'}
+  return {stage,next,checks,short,unknown,mo,approved};
+ }
  function workDetail(){
   const record=byCompany(S.work).find(x=>x.record_id===S.selectedWork);
   if(!record)return '<div class="gr-mfg-empty">Work Order not found in this company.</div>';
   const p=record.payload||{},reference=p.work_order_no||p.work_order_ref||p.work_number||record.record_id;
   const author=S.users.find(u=>u.id===(p.created_by||record.created_by));
-  const fields=[['Created On',p.created_at||record.created_at||'Not recorded'],['Created By',author?.full_name||author?.username||p.created_by_name||p.created_by||record.created_by||'Not recorded'],['Product',p.product_name||p.product_code||p.material_code||'—'],['Operation',p.operation||'—'],['Quantity',(p.quantity??p.planned_qty??p.qty??'—')+' '+(p.uom||'nos')],['Work Centre / Vendor',p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—'],['Responsible',p.responsible||p.operator||'—'],['Scheduled Date',p.scheduled_date||p.scheduled_at||'—'],['Status',p.status||'Draft'],['Manufacturing Order',p.mo_ref||p.mo_number||p.manufacturing_order||'—']];
-  const components=Array.isArray(p.components)?p.components:[];
-  return '<div class="gr-mfg-detail-header"><div class="gr-mfg-document-nav"><button type="button" class="gr-mfg-outline" data-mfg-work-back>‹ Work Orders</button><strong>'+esc(reference)+'</strong></div>'+
+  const result=workReadiness(record);
+  const fields=[['Created On',p.created_at||record.created_at||'Not recorded'],
+   ['Created By',author?.full_name||author?.username||p.created_by_name||p.created_by||record.created_by||'Not recorded'],
+   ['Product',p.product_name||p.product_code||p.material_code||'—'],
+   ['Operation',p.operation||'—'],['BOM Revision',p.bom_revision||'—'],
+   ['Quantity',(p.quantity??p.planned_qty??p.qty??'—')+' '+(p.uom||'nos')],
+   ['Work Centre / Vendor',p.vendor||p.work_center||p.routing?.vendor||p.routing?.work_center||'—'],
+   ['Route',p.route==='sub'?'Subcontracting':p.route==='kit'?'Kit':'In-house / Manufacture'],
+   ['Responsible',p.responsible||p.operator||'—'],
+   ['Scheduled Date',p.scheduled_date||p.scheduled_at||'—'],
+   ['Work Order Status',p.status||'Pending'],['Readiness',result.stage],
+   ['Manufacturing Order',result.mo?ref(result.mo):p.mo_ref||'No linked MO'],
+   ['BOM Level',p.level??'—']];
+  return '<div class="gr-mfg-detail-header"><div class="gr-mfg-document-nav"><button type="button" class="gr-mfg-outline" data-mfg-work-back>‹ '+(S.workParentMo?'Manufacturing Order':'Work Orders')+'</button><strong>'+esc(reference)+'</strong></div>'+
    '<button type="button" class="gr-mfg-outline" data-mfg-work-audit>◷ Activities</button></div>'+
    '<h2>'+esc(reference)+'</h2><div class="gr-mfg-work-detail">'+fields.map(([k,v])=>'<div class="gr-mfg-work-detail-field"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>'+
-   '<h3>Components</h3>'+rowsHtml(['Product','To Consume','Unit'],components.map(c=>[esc(c.name||c.code||c.product_code||'—'),esc(c.qty??c.quantity??'—'),esc(c.uom||'nos')]))+
-   '<p class="gr-mfg-muted">All production postings remain controlled by authorised workflows.</p>';
+   '<div class="gr-mfg-hint" role="status"><b>Next Step: '+esc(result.stage)+'</b><p>'+esc(result.next)+'</p>'+
+     (result.approved&&result.short.some(x=>x.stage==='RM')&&S.ctx.can('purchase','create')?
+      '<button type="button" class="gr-mfg-outline" data-mfg-open-purchase-pr>Open Requisitions for Raw Material Shortages</button>':'')+
+     (result.mo?'<button type="button" class="gr-mfg-outline" data-mfg-linked-parent>View Parent MO</button>':'')+
+   '</div>'+
+   '<h3>Component Readiness · Production Ledger</h3>'+
+   '<p class="gr-mfg-muted">Authoritative production ledger balances are separate from verified physical warehouse counts; unknown amounts are not treated as zero. No stock is issued from this read-only readiness panel.</p>'+
+   rowsHtml(['Component','Type','To Consume','Production Available','Shortage','Dependency'],
+    result.checks.map(c=>[esc(c.code),esc(c.stage),esc(fmt(c.required)+' '+c.unit),
+     esc(c.available===null?'Not reconciled':fmt(c.available)+' '+c.unit),
+     c.shortage===null?'—':esc(fmt(c.shortage)),esc(c.waiting.map(w=>w.payload?.work_number||w.record_id).join(', ')||'—')]),
+    'No BOM components recorded.')+
+   '<p class="gr-mfg-muted">Existing Job Work, Production and QC services control physical stock movements; WO completion is not inferred from a planning click.</p>';
  }
  function workList(){
   const allWork=byCompany(S.work);
@@ -730,6 +783,10 @@
    if(b.dataset.mfgWorkFromMo){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkFromMo&&inScope(x.company_id)&&x.payload?.mo_id===S.selected?.id);
     if(w){S.workParentMo=S.selected?.id;S.selectedWork=w.record_id;S.section='work';S.sub.work='wo';draw()}return}
    if(b.dataset.mfgWorkOpen){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkOpen&&inScope(x.company_id));if(w){S.workParentMo=null;S.selectedWork=w.record_id;draw()}return}
+   if(b.hasAttribute('data-mfg-open-purchase-pr')){S.ctx.openPurchase?.('pr',false);return}
+   if(b.hasAttribute('data-mfg-linked-parent')){const w=S.work.find(x=>x.record_id===S.selectedWork);
+    const parent=S.rows.find(x=>x.id===w?.payload?.mo_id&&x.company_id===w.company_id);
+    if(parent){S.section='orders';S.selected=parent;S.screen='detail';S.draft={...blank(),...(parent.payload||{})};S.tab='workorders';S.selectedWork=null;S.workParentMo=null;draw()}return}
    if(b.hasAttribute('data-mfg-work-back')){S.selectedWork=null;
      const parent=S.rows.find(x=>x.id===S.workParentMo&&inScope(x.company_id));
      S.workParentMo=null;
