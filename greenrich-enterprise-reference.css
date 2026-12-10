@@ -438,3 +438,8 @@ html,body{background:#fff!important}
  #app.app #content{padding:10px!important}
  #app.app #content .gr2-heading{padding:5px 0!important}
 }
+
+/* Dashboard: remove the complete Command Center hero/banner shown in the reference screenshot.
+   Keep its timestamp DOM node for existing dashboard JS updates; only hide the presentation. */
+#app.app #content .gr2 > .gr2-heading{display:none!important}
+#app.app #content .gr2 > .gr2-top-controls{margin-top:0!important}
