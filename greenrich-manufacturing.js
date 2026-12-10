@@ -431,7 +431,7 @@
     esc(matching.map(j=>fmt(j.payload?.remaining||0)+' '+(j.payload?.material?.uom||'')).join(', ')||'—'),esc(p.notes||'—')];
   }),'No vendors recorded in Vendor Master.');
  }
- const detailStorageKey=()=>`gr-one-mfg-view:${S.ctx?.userId||'anonymous'}:${S.ctx?.workspace||'manufacturing'}:${S.company}`;
+ const detailStorageKey=()=>`gr-one-mfg-view:${S.ctx?.userId||'anonymous'}:${S.ctx?.workspace||'manufacturing'}:${S.ctx?.scope||S.company}`;
  function saveDetailLocation(){
   if(!S.persistenceReady||S.loading||!S.host?.isConnected)return;
   try{sessionStorage.setItem(detailStorageKey(),JSON.stringify({
