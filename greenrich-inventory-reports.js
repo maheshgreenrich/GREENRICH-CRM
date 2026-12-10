@@ -164,7 +164,7 @@
  }
  function movements(item,sources,metrics){
   const d=build(item,sources);
-  return '<section class="gr-ir-page">'+crumb(item,'Stock Moves · In / Out')+'<h2>Stock Moves · '+esc(item.name)+'</h2>'+
+  return '<section class="gr-ir-page">'+crumb(item,'Stock Moves · In / Out')+'<h2>Stock Moves · '+esc(item.name)+'</h2>'+ '<div class="gr-ir-actions"><button type="button" class="gr-ir-btn" data-inv-report-nav="vendor-routing">Vendor / Job Work Routing</button></div>'+
    '<div class="gr-ir-summary">'+kv('In',format(metrics.physicalIn),item.unit)+kv('Out',format(metrics.physicalOut),item.unit)+kv('Transfers',format(metrics.transferCount),'Location transfers')+kv('Audit entries',format(metrics.moveCount),'Physical and production ledgers')+'</div>'+
    '<p class="gr-ir-muted">Includes posted production movements and verified warehouse records. Physical counts are balances, not new receipts. Transfers between warehouses are not added to consolidated On Hand.</p>'+
    table(['Date','Document / Reference','Movement','Quantity','Location','State'],d.moves.map(x=>row([esc(x.date||'—'),doclink(x),esc(x.detail),'<b class="'+(x.qty<0?'gr-ir-negative':'gr-ir-positive')+'">'+(x.qty>0?'+':'')+format(x.qty)+' '+esc(item.unit)+'</b>',esc(x.location||'—'),esc(x.state)])), 'No posted stock movements for this product.')+'</section>';
