@@ -256,3 +256,73 @@
 @media(prefers-reduced-motion:reduce){
  #app.app .gr-enterprise-workspace *{transition:none!important;animation:none!important}
 }
+
+/* GREENRICH-ONE: GLOBAL 10PX OUTER PAGE GUTTER */
+/* A single consistent 10px outer gutter. Do not collapse padding INSIDE
+   actionable controls, form fields, table cells, or legibility-focused cards. */
+#app.app #content{
+ box-sizing:border-box!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:none!important;
+ margin:0!important;
+ padding:10px!important;
+}
+/* Dashboard: the panel previously centered itself inside an already padded host. */
+#app.app #content .gr2,
+#app.app #content .gr2-root,
+#app.app #content .gr2-dashboard{
+ box-sizing:border-box!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:none!important;
+ margin-left:0!important;
+ margin-right:0!important;
+}
+#app.app #content .gr2{gap:10px!important}
+/* Do not introduce a second page margin inside the global 10px shell. */
+#app.app #content .gr-mfg,
+#app.app #content .gr-inventory,
+#app.app #content .gr-prod,
+#app.app #content .gr-crm-inner,
+#app.app #content #grCrmWorkspace,
+#app.app #content #v3Content,
+#app.app #content .gr-route-render-host{
+ box-sizing:border-box!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:none!important;
+ margin-left:0!important;
+ margin-right:0!important;
+}
+#app.app #content .gr-mfg,
+#app.app #content .gr-prod{padding:0!important}
+#app.app #content #grCrmWorkspace .content{
+ box-sizing:border-box!important;
+ max-width:none!important;
+ width:100%!important;
+ margin:0!important;
+ padding:0!important;
+}
+#app.app #content #grCrmWorkspace .gr-crm-inner{
+ max-width:none!important;
+ margin:0!important;
+ padding:0!important;
+}
+/* Keep the page header flush with content. Form and card interiors stay readable. */
+#app.app #content #grCrmWorkspace .gr-crm-header{
+ margin-left:0!important;margin-right:0!important;
+ padding-left:0!important;padding-right:0!important;
+}
+#app.app #content .gr-inventory>.gr-inv-head{
+ margin-left:0!important;margin-right:0!important;
+}
+/* Tablet and mobile use the same outer gutter as desktop. */
+@media(max-width:1100px){
+ #app.app #content{padding:10px!important}
+ #app.app #content .gr-mfg,#app.app #content .gr-prod{padding:0!important}
+}
+@media(max-width:760px){
+ #app.app #content{padding:10px!important}
+ #app.app #content #grCrmWorkspace .content{padding:0!important}
+}
