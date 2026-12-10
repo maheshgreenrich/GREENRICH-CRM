@@ -739,3 +739,98 @@ html,body{background:#fff!important}
 #app.app #content .gr-inventory .gr-inv-card-material-unset{
  color:#8894a6!important;font-size:11px!important;font-weight:500!important;
 }
+
+/* Inventory product detail: safe Delete Inventory action + dependent-record preview. */
+#app.app .gr-inventory .gr-inv-detail-tools [data-inv-delete-open]{
+ background:#fff7f7!important;color:#a32935!important;border:1px solid #f0c5c9!important;
+ border-radius:7px!important;padding:9px 13px!important;
+ font-size:12px!important;font-weight:700!important;cursor:pointer!important;
+ transition:background .14s,border-color .14s;
+}
+#app.app .gr-inventory .gr-inv-detail-tools [data-inv-delete-open]:hover{
+ background:#feecec!important;border-color:#d98891!important;
+}
+#app.app .gr-inventory .gr-inv-detail-tools [data-inv-delete-open]:focus-visible{
+ outline:2px solid #194bdf!important;outline-offset:2px!important;
+}
+#app.app .gr-inventory dialog.gr-inv-delete-dialog{
+ position:fixed;inset:0;margin:auto;
+ width:min(550px,calc(100vw - 30px));max-height:min(740px,calc(100dvh - 30px));
+ overflow-y:auto;box-sizing:border-box;padding:0;
+ background:#fff;color:#263a54;border:1px solid #dbe4ef;border-radius:12px;
+ box-shadow:0 20px 80px rgba(17,36,69,.26);
+ font-family:inherit;
+}
+#app.app .gr-inventory dialog.gr-inv-delete-dialog::backdrop{
+ background:rgba(12,24,47,.55);
+}
+#app.app .gr-inventory .gr-inv-delete-head{
+ display:flex;justify-content:space-between;align-items:center;gap:12px;
+ padding:16px 18px;border-bottom:1px solid #e5eaf2;background:#fafcff;
+}
+#app.app .gr-inventory .gr-inv-delete-head h3{
+ margin:0;color:#1e3150;font-size:17px;font-weight:740;
+}
+#app.app .gr-inventory .gr-inv-delete-close{
+ border:0!important;background:transparent!important;color:#6b7c91!important;
+ font-size:24px!important;cursor:pointer;padding:2px 7px!important;
+}
+#app.app .gr-inventory .gr-inv-delete-content{padding:16px 18px 10px;}
+#app.app .gr-inventory .gr-inv-delete-content > p{margin:0 0 8px;font-size:12px;color:#586980;}
+#app.app .gr-inventory .gr-inv-delete-content strong{color:#1b365b;font-weight:700;}
+#app.app .gr-inventory .gr-inv-delete-preview{
+ margin:13px 0;padding:12px 13px;border-radius:8px;
+ background:#f6f8fc;border:1px solid #e1e6f0;
+ font-size:12px;line-height:1.5;color:#40526d;
+}
+#app.app .gr-inventory .gr-inv-delete-preview[data-error="true"]{
+ background:#fff7f5;border-color:#f0d2cc;color:#803b3b;
+}
+#app.app .gr-inventory .gr-inv-delete-safe{
+ font-size:12px;color:#087a57;font-weight:650;
+}
+#app.app .gr-inventory .gr-inv-delete-blocked strong{color:#a22d32;}
+#app.app .gr-inventory .gr-inv-delete-blocked p{margin:6px 0;color:#754d4d;}
+#app.app .gr-inventory .gr-inv-delete-blocked ul{padding-left:19px;margin:8px 0 0;}
+#app.app .gr-inventory .gr-inv-delete-blocked li{margin:4px 0;font-size:12px;}
+#app.app .gr-inventory label.gr-inv-delete-verify{
+ display:flex;flex-direction:column;gap:7px;
+ padding:8px 0 4px;font-size:12px;font-weight:600;color:#334b6a;
+}
+#app.app .gr-inventory label.gr-inv-delete-verify input{
+ min-height:39px;box-sizing:border-box;width:100%;
+ border:1px solid #cdd8e6;border-radius:7px;padding:8px 10px;
+ font-size:13px;color:#183b68;background:#fff;
+}
+#app.app .gr-inventory label.gr-inv-delete-verify input:focus{
+ border-color:#194bdf;outline:2px solid #e4edff;
+}
+#app.app .gr-inventory label.gr-inv-delete-verify input:disabled{
+ background:#f4f6fa;color:#7d8ba1;cursor:not-allowed;
+}
+#app.app .gr-inventory .gr-inv-delete-content .gr-inv-delete-warning{
+ margin:10px 0 2px;font-size:11px;color:#a0474a;
+}
+#app.app .gr-inventory .gr-inv-delete-actions{
+ display:flex;align-items:center;justify-content:flex-end;gap:10px;
+ padding:13px 18px;border-top:1px solid #e5eaf2;background:#fbfcff;
+}
+#app.app .gr-inventory .gr-inv-delete-actions button{
+ border-radius:7px!important;min-height:38px!important;
+ padding:9px 14px!important;font-size:12px!important;font-weight:680!important;cursor:pointer;
+}
+#app.app .gr-inventory .gr-inv-delete-actions [data-inv-delete-cancel]{
+ color:#2c476a!important;border:1px solid #d6dfeb!important;background:#fff!important;
+}
+#app.app .gr-inventory .gr-inv-delete-actions [data-inv-delete-confirm]{
+ border:1px solid #b93843!important;color:#fff!important;background:#b93843!important;
+}
+#app.app .gr-inventory .gr-inv-delete-actions [data-inv-delete-confirm]:disabled{
+ background:#f3f3f4!important;border-color:#dce0e6!important;color:#8f9aac!important;
+ cursor:not-allowed;
+}
+@media(max-width:650px){
+ #app.app .gr-inventory .gr-inv-detail-tools [data-inv-delete-open]{margin-top:3px}
+ #app.app .gr-inventory .gr-inv-delete-actions{flex-wrap:wrap}
+ #app.app .gr-inventory .gr-inv-delete-actions button{flex:1}
+}
