@@ -882,7 +882,7 @@
    const matches=S.items.filter(x=>x.company_id===company&&[x.code,...(Array.isArray(x.material?.sku_aliases)?x.material.sku_aliases:[])].some(sku=>key(sku)===code));
    const target=matches.find(x=>x.original==='ops'&&key(x.code)===code)||matches.find(x=>key(x.code)===code)||matches[0];
    if(!target)return notify('Linked component is not in your permitted Inventory records',true);
-   S.focus={id:target.id,co:target.company_id,original:target.original};S.detailTab='bom-list';S.reportDoc=null;draw();
+   S.focus={id:target.id,co:target.company_id,original:target.original};S.detailTab='bom';S.bomTab=target.stage==='RM'?'misc':'components';S.reportDoc=null;draw();
   });
   S.root.querySelectorAll('[data-inv-status]').forEach(b=>b.onclick=()=>{
    const map={stock:'forecast',bom:'bom-list',sales:'sales-orders',purchases:'purchase-orders',reorder:'reorder-report',subcontract:'moves'};
@@ -899,6 +899,7 @@
   S.root.querySelectorAll('[data-inv-report-back]').forEach(b=>b.onclick=()=>{S.detailTab='general';S.reportDoc=null;draw()});
   S.root.querySelectorAll('[data-inv-document-back]').forEach(b=>b.onclick=()=>{S.reportDoc=null;draw()});
   S.root.querySelectorAll('[data-inv-doc-kind]').forEach(b=>b.onclick=()=>{S.reportDoc={kind:b.dataset.invDocKind,id:b.dataset.invDocId};draw()});
+  S.root.querySelectorAll('[data-inv-report-nav]').forEach(b=>b.onclick=()=>{S.reportDoc=null;S.detailTab=b.dataset.invReportNav;draw()});
   S.root.querySelectorAll('[data-inv-report-mode]').forEach(b=>b.onclick=()=>{S.graphMode=b.dataset.invReportMode;draw()});
   S.root.querySelector('[data-inv-chart-cumulative]')?.addEventListener('change',e=>{S.graphCumulative=e.target.checked;draw()});
   S.root.querySelectorAll('[data-inv-report-action]').forEach(b=>b.onclick=()=>{
