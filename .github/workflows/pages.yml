@@ -89,6 +89,7 @@ jobs:
           node tests/erp-material-code-overview.cjs
           node tests/erp-inventory-delete-product.cjs
           node tests/erp-manufacturing-overview-dashboard.cjs
+          node tests/erp-inventory-create-documents.cjs
           node --check greenrich-inventory-reports.js
           node --check greenrich-erp-activity.js
           node --check greenrich-manufacturing.js
