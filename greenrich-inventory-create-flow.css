@@ -1,0 +1,56 @@
+/* Greenrich ONE Inventory product -> Manufacturing / Purchase source flow.
+   White enterprise surface + fixed Royal Blue accent; no extra outer padding. */
+#app.app .gr-inventory .gr-inv-production-actions{
+ display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+ padding:8px 0 11px;margin:0!important;min-height:42px;
+ background:#fff!important;width:100%;box-sizing:border-box;
+}
+#app.app .gr-inventory .gr-inv-production-actions:empty{display:none}
+#app.app .gr-inventory .gr-inv-production-actions button{
+ display:inline-flex;align-items:center;justify-content:center;min-height:36px!important;
+ box-sizing:border-box;margin:0!important;border-radius:7px!important;
+ padding:8px 13px!important;font-weight:750!important;font-size:12px!important;
+ letter-spacing:0!important;cursor:pointer!important;white-space:nowrap;
+}
+#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-mo{
+ color:#fff!important;background:#194bdf!important;border:1px solid #194bdf!important;
+}
+#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-mo:hover{
+ background:#123dba!important;border-color:#123dba!important;
+}
+#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-wo,
+#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-po{
+ color:#194bdf!important;background:#fff!important;border:1px solid #b6c9e9!important;
+}
+#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-wo:hover,
+#app.app .gr-inventory .gr-inv-production-actions .gr-inv-create-po:hover{
+ background:#f3f7ff!important;border-color:#194bdf!important;
+}
+#app.app .gr-inventory .gr-inv-production-actions button:focus-visible,
+#app.app .gr-mfg-work-create button:focus-visible{
+ outline:2px solid #194bdf!important;outline-offset:3px!important;
+}
+#app.app .gr-mfg-work-create{padding:4px 0 12px;background:#fff;color:#223857;}
+#app.app .gr-mfg-work-create>.gr-mfg-detail-header{
+ display:flex;justify-content:flex-start;align-items:center;gap:16px;
+ padding:9px 0 14px;flex-wrap:wrap;
+}
+#app.app .gr-mfg-work-create .gr-mfg-work-form{
+ margin:10px 0;border:1px solid #dce5f1;border-radius:8px;
+ padding:16px;box-sizing:border-box;background:#fff;
+}
+#app.app .gr-mfg-work-create .gr-mfg-grid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;
+}
+#app.app .gr-mfg-work-create .gr-mfg-field input,
+#app.app .gr-mfg-work-create .gr-mfg-field select{min-width:0;width:100%;box-sizing:border-box}
+#app.app .gr-mfg-work-create .gr-mfg-alert{padding:14px;border-left:3px solid #194bdf;border-radius:6px}
+#app.app .gr-mfg-work-create .gr-mfg-overview-actions{margin-top:15px}
+#app.app .gr-prod .gr-prod-source{
+ border-left:3px solid #194bdf;background:#f4f7ff;
+ color:#1b3f7c;font-weight:650;padding:11px 13px;border-radius:4px;
+}
+@media(max-width:720px){
+ #app.app .gr-mfg-work-create .gr-mfg-grid{grid-template-columns:1fr}
+ #app.app .gr-inventory .gr-inv-production-actions{gap:7px}
+}
