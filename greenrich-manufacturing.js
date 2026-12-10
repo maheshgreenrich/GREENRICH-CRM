@@ -224,7 +224,7 @@
   const docs=within(data.docs),pos=docs.filter(x=>x.kind==='po'),jobs=docs.filter(x=>x.kind==='job'),
    mo=within(data.rows),wo=within(data.work),pr=within(data.requisitions),qc=within(data.qc);
   const openPo=d=>!finalStatus(d.status)&&!/^(cancelled|canceled|void|rejected)$/i.test(norm(d.status));
-  const waitingPo=d=>openPo(d)&&(/partly[\s_-]*received|approved|sent|awaiting[\s_-]*receipt/i.test(norm(d.status))||
+  const waitingPo=d=>openPo(d)&&!actionable(d.status)&&(/partly[\s_-]*received|approved|sent|awaiting[\s_-]*receipt/i.test(norm(d.status))||
    (d.payload?.lines||[]).some(l=>Number(l.quantity||l.qty||0)>Number(l.received||l.received_qty||0)));
   const atVendor=d=>/at[\s_-]*vendor|sent[\s_-]*to[\s_-]*vendor|issued[\s_-]*to[\s_-]*vendor/i.test(norm(d.status));
   const moShort=r=>r.payload?.material_shortage===true||r.payload?.shortage===true||
@@ -244,7 +244,7 @@
    ['Overdue returns',jobs.filter(d=>atVendor(d)&&overdueDate(d.payload?.due_on||d.payload?.return_due||d.payload?.expected_return)).length,'work','jw','Vendor jobs past the planned return date'],
    ['PRs to approve',pr.filter(d=>actionable(d.payload?.status)).length,'purchase','pr','Purchase Requisitions awaiting approval'],
    ['Inspection pending',qc.filter(d=>actionable(d.payload?.status)||/pending[\s_-]*inspection|inspection[\s_-]*pending/i.test(norm(d.payload?.status))).length,'quality','ncr','Quality records awaiting inspection'],
-   ['Overdue POs',pos.filter(d=>openPo(d)&&overdueDate(d.payload?.delivery_date||d.payload?.due_date||d.payload?.expected_date)).length,'purchase','po','Open Purchase Orders past their delivery date'],
+   ['Overdue POs',pos.filter(d=>openPo(d)&&!actionable(d.status)&&overdueDate(d.payload?.delivery_date||d.payload?.due_date||d.payload?.expected_date)).length,'purchase','po','Open Purchase Orders past their delivery date'],
    ['Dispatches open',openDispatch,'dispatch','','Not yet delivered or cancelled dispatch records'],
    ['Low stock alerts',low,'inventory','','Items below configured minimum stock, where balances are known'],
    ['Material shortages',materialShort,'work','wo','Manufacturing and Work Orders explicitly flagged as short of material']
