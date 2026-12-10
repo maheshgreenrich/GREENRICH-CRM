@@ -74,23 +74,32 @@
   return '<header class="gr-mfg-heading"><div><span>GREENRICH ONE · MANUFACTURING</span><h2>'+esc(label)+'</h2>'+(desc?'<p>'+esc(desc)+'</p>':'')+'</div></header>';
  }
  const pill=(status)=>'<span class="gr-mfg-pill gr-mfg-'+String(status||'Draft').toLowerCase().replaceAll(' ','-')+'">'+esc(status||'Draft')+'</span>';
+ function moDisplayStatus(mo){
+  if(mo.status==='Draft')return 'Draft';
+  if(mo.status==='Cancelled')return mo.payload?.review_result==='Rejected'?'Rejected':'Cancelled';
+  if(mo.status!=='Confirmed')return mo.status;
+  const ws=S.work.filter(w=>w.company_id===mo.company_id&&w.payload?.mo_id===mo.id);
+  if(ws.length&&ws.every(w=>['Done','Completed'].includes(w.payload?.status)))return 'Completed';
+  if(ws.some(w=>['In Progress','At Vendor','Done','Completed'].includes(w.payload?.status)))return 'In Production';
+  return 'Approved';
+ }
  function ordersList(){
-  const rows=byCompany(S.rows).filter(x=>(S.statusFilter==='all'||x.status===S.statusFilter)&&
+  const rows=byCompany(S.rows).filter(x=>(S.statusFilter==='all'||moDisplayStatus(x)===S.statusFilter)&&
     (!S.search||[ref(x),x.payload.product_name,x.payload.product_code,x.payload.source].join(' ').toLowerCase().includes(S.search.toLowerCase())));
   const all=byCompany(S.rows),totalQty=all.reduce((v,r)=>v+(Number(r.payload?.quantity)||0),0);
-  const metrics=[['All Orders',all.length],['Draft',all.filter(r=>r.status==='Draft').length],['Confirmed',all.filter(r=>r.status==='Confirmed').length],['Cancelled',all.filter(r=>r.status==='Cancelled').length]];
+  const metrics=[['All Orders',all.length],['Draft',all.filter(r=>r.status==='Draft').length],['Approved',all.filter(r=>moDisplayStatus(r)==='Approved').length],['In Production',all.filter(r=>moDisplayStatus(r)==='In Production').length],['Completed',all.filter(r=>moDisplayStatus(r)==='Completed').length]];
   return '<div class="gr-enterprise-kpis">'+metrics.map(([name,value])=>'<article class="gr-enterprise-kpi"><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></article>').join('')+'<article class="gr-enterprise-kpi"><small>Planned Quantity</small><strong>'+esc(fmt(totalQty))+'</strong></article></div>'+
-   '<nav class="gr-enterprise-status-tabs" aria-label="Manufacturing order status">'+[['all','All Orders'],['Draft','Draft'],['Confirmed','Confirmed'],['Cancelled','Cancelled']].map(([id,label])=>'<button type="button" data-mfg-status-tab="'+id+'" class="'+(S.statusFilter===id?'active':'')+'" aria-current="'+(S.statusFilter===id?'page':'false')+'">'+label+' <span class="gr-enterprise-tab-count">'+(id==='all'?all.length:all.filter(r=>r.status===id).length)+'</span></button>').join('')+'</nav>'+
+   '<nav class="gr-enterprise-status-tabs" aria-label="Manufacturing order status">'+[['all','All Orders'],['Draft','Draft'],['Approved','Approved'],['In Production','In Production'],['Completed','Completed'],['Rejected','Rejected'],['Cancelled','Cancelled']].map(([id,label])=>'<button type="button" data-mfg-status-tab="'+id+'" class="'+(S.statusFilter===id?'active':'')+'" aria-current="'+(S.statusFilter===id?'page':'false')+'">'+label+' <span class="gr-enterprise-tab-count">'+(id==='all'?all.length:all.filter(r=>moDisplayStatus(r)===id).length)+'</span></button>').join('')+'</nav>'+
    '<div class="gr-mfg-toolbar"><div class="gr-mfg-toolbar-start"><h3>Manufacturing Orders</h3></div>'+
   '<div class="gr-mfg-toolbar-end"><input data-mfg-search aria-label="Search manufacturing orders" placeholder="Search reference, product, source…" value="'+esc(S.search)+'">'+
-  '<select data-mfg-status aria-label="Filter by state">'+selectOpts([['all','All states'],['Draft','Draft'],['Confirmed','Confirmed'],['Cancelled','Cancelled']],S.statusFilter)+'</select>'+
+  '<select data-mfg-status aria-label="Filter by state">'+selectOpts([['all','All states'],['Draft','Draft'],['Approved','Approved'],['In Production','In Production'],['Completed','Completed'],['Rejected','Rejected'],['Cancelled','Cancelled']],S.statusFilter)+'</select>'+
   '<span class="gr-mfg-count">'+rows.length+' / '+byCompany(S.rows).length+'</span>'+
   '<button type="button" class="gr-mfg-primary" data-mfg-new'+(access('create')?'':' disabled')+'>+ Create Manufacturing Order</button></div></div>'+
   '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Reference</th><th>Start</th><th>Product</th><th>Next Activity</th><th>Source</th><th>Component Status</th><th class="numeric">Quantity</th><th>State</th></tr></thead><tbody>'+
   (rows.length?rows.map(row=>{const d=row.payload||{},count=Array.isArray(d.components)?d.components.length:0;
   return '<tr data-mfg-open="'+row.id+'"><td><button class="gr-mfg-link" data-mfg-open="'+row.id+'">'+esc(ref(row))+'</button></td><td>'+esc(d.scheduled_at?new Date(d.scheduled_at).toLocaleDateString('en-IN'):'—')+'</td><td><b>'+esc(d.product_name||'—')+'</b><small>'+esc(d.product_code||'')+'</small></td>'+
-   '<td><span class="gr-mfg-muted">—</span></td><td>'+esc(d.source||'—')+'</td><td><span class="'+(count?'gr-mfg-ready':'gr-mfg-muted')+'">'+(count?count+' components (not stock-checked)':'Not configured')+'</span></td>'+
-   '<td class="numeric">'+esc(fmt(d.quantity))+' '+esc(d.uom||'nos')+'</td><td>'+pill(row.status)+'</td></tr>'}).join(''):'<tr><td colspan="8" class="gr-mfg-empty">No manufacturing orders found. Select New to create a draft.</td></tr>')+
+   '<td><span class="gr-mfg-muted">'+esc(row.status==='Draft'?'Superior approval':moDisplayStatus(row)==='Approved'?'Start linked Work Orders':moDisplayStatus(row)==='In Production'?'Finish / QC / Receipt':'—')+'</span></td><td>'+esc(d.source||'—')+'</td><td><span class="'+(count?'gr-mfg-ready':'gr-mfg-muted')+'">'+(count?count+' components (not stock-checked)':'Not configured')+'</span></td>'+
+   '<td class="numeric">'+esc(fmt(d.quantity))+' '+esc(d.uom||'nos')+'</td><td>'+pill(moDisplayStatus(row))+'</td></tr>'}).join(''):'<tr><td colspan="8" class="gr-mfg-empty">No manufacturing orders found. Select New to create a draft.</td></tr>')+
   '</tbody></table></div>';
  }
  function lineOptions(type,value){
