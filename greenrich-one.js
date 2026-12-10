@@ -238,7 +238,9 @@ async function render(){
    await window.GreenRichInventory.mount(c,{
     db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
     companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
-    can:(module,action='view')=>roleName()==='Admin'||can(module,action)
+    can:(module,action='view')=>roleName()==='Admin'||can(module,action),
+    openPurchase:()=>{if(!c.isConnected||!canOpenPage('purchase'))return;page='purchase';history.replaceState(null,'','#purchase');navigation();void render()},
+    openManufacturing:()=>{if(!c.isConnected||!canOpenPage('manufacturing'))return;page='manufacturing';history.replaceState(null,'','#manufacturing');navigation();void render()}
    });
   }
   else if(page==='manufacturing'||page==='purchase')await manufacturing(c)
