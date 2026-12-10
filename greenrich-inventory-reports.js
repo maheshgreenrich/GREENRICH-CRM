@@ -151,7 +151,7 @@
  }
  function plannedSchedule(item,sources,detail,onHand){
   const d=detail||build(item,sources);
-  let remaining=onHand===null?null:onHand;
+  let remaining=onHand===undefined?num(item.aggregate):onHand;
   return d.events.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||String(a.ref).localeCompare(String(b.ref))).map(event=>{
    if(remaining!==null)remaining=n(remaining+event.qty);
    return {...event,balance:remaining};
