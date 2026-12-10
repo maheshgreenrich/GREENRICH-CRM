@@ -10,7 +10,7 @@
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
- const S={root:null,ctx:null,tab:'catalog',scope:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,stockSelection:null,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
+ const S={root:null,ctx:null,tab:'catalog',scope:'',bomFilter:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,stockSelection:null,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
  const locName=id=>S.locations.find(x=>x.id===id)?.name||'—';
  const inScope=x=>S.scope==='all'||x.company_id===S.scope;
  const companyName=id=>S.ctx.companyName(id);
@@ -171,7 +171,7 @@
     showMetric(metrics.min,unit)+'. Please check and replenish stock.</div>':'');
  }
  function layout(){
-  const tabs=[['catalog','Products'],['activity','Stock Moves']];
+  const tabs=[['catalog','Products'],['bom','Bills of Materials'],['activity','Stock Moves']];
   S.root.innerHTML='<div class="gr-inventory"><header class="gr-inv-head"><div><small>GREENRICH ONE · INVENTORY</small><h2>Inventory & Material Control</h2><p>Saleable · Purchasable · Raw material · Intermediate · Semi-finished · Final goods</p></div>'+
    '<label>Company<select data-inv-company><option value="all"'+(S.scope==='all'?' selected':'')+'>All assigned companies</option>'+companyOptions()+'</select></label></header>'+
    '<p class="gr-inv-warning">Location stock is based on verified physical counts and transfers. Existing CRM saleable stock and production balances are shown separately until reconciled; locations are NOT auto-filled from aggregate stock.</p>'+
@@ -205,8 +205,7 @@
   saveDetailLocation();if(!box)return;
   if(S.creating){box.innerHTML=newInventoryForm();bind();return;}
   if(S.focus){box.innerHTML=detail(S.focus);bind();return;}
-  if(S.tab==='bom')S.tab='catalog';
-  box.innerHTML=S.tab==='catalog'?catalog():warehouse()+'<h3>Stock Moves</h3>'+audit();
+  box.innerHTML=S.tab==='catalog'?catalog():S.tab==='bom'?bomListPage():warehouse()+'<h3>Stock Moves</h3>'+audit();
   bind();
  }
  const kindCount=k=>S.items.filter(i=>inScope(i)&&i.stage===k).length;
@@ -237,6 +236,34 @@
    '<p class="gr-inv-footnote">On-hand figures are from existing aggregate records. Verified warehouse balances are kept separate until reconciled.</p>';
  }
 
+ function bomVisibleItems(){
+  const parentCodes=new Set(S.bom.filter(inScope).map(r=>r.company_id+'|'+key(r.payload?.parent_code)));
+  const q=key(S.bomFilter);
+  return S.items.filter(inScope).filter(i=>i.stage!=='RM'&&(!q||key(i.code+' '+i.name+' '+i.stage).includes(q)))
+   .sort((a,b)=>{
+    const count=i=>[i.code,...(Array.isArray(i.material?.sku_aliases)?i.material.sku_aliases:[])].some(c=>parentCodes.has(i.company_id+'|'+key(c)))?1:0;
+    return count(b)-count(a)||a.code.localeCompare(b.code);
+   });
+ }
+ function bomListPage(){
+  const list=bomVisibleItems();
+  const rows=list.map((item,i)=>{
+   const aliases=[item.code,...(Array.isArray(item.material?.sku_aliases)?item.material.sku_aliases:[])].map(key);
+   const edges=S.bom.filter(r=>r.company_id===item.company_id&&aliases.includes(key(r.payload?.parent_code)));
+   const revision=edges[0]?.payload?.revision||'Not configured';
+   const material=item.material||{},type=material.bom_type||'mfg';
+   const subCount=edges.filter(r=>S.items.some(i=>i.company_id===item.company_id&&key(i.code)===key(r.payload?.child_code)&&i.stage!=='RM')).length;
+   const state=edges.length?(edges.some(r=>r.payload?.needs_review||key(r.payload?.status)!=='validated')?'Engineering review':'Validated'):'Not configured';
+   return '<tr><td><button type="button" class="gr-inv-bom-link" data-inv-bom-item="'+i+'">'+esc(item.name)+'</button></td><td>'+esc(edges[0]?.payload?.parent_code||item.code)+'</td><td>'+esc(item.stage)+'</td><td>'+esc(({mfg:'Manufacture',kit:'Kit',sub:'Subcontracting'})[type]||type)+'</td>'+
+    '<td>'+edges.length+(subCount?' · '+subCount+' subassemblies':'')+'</td><td>'+esc(revision)+'</td><td>'+esc(state)+'</td></tr>';
+  });
+  const configured=list.filter(item=>S.bom.some(r=>r.company_id===item.company_id&&[item.code,...(Array.isArray(item.material?.sku_aliases)?item.material.sku_aliases:[])].map(key).includes(key(r.payload?.parent_code)))).length;
+  return '<section class="gr-ir-page gr-inv-bom-list-page"><h2>Bills of Materials</h2><p>FG → SFG → IM → RM. Every record opens its own BOM detail, components, operations and multi-level overview.</p>'+
+   '<div class="gr-ir-summary"><div class="gr-ir-summary-stat"><strong>'+configured+'</strong><span>Linked products</span></div><div class="gr-ir-summary-stat"><strong>'+list.length+'</strong><span>Shown products</span></div></div>'+
+   '<div class="gr-inv-controls"><input type="search" data-inv-bom-search value="'+esc(S.bomFilter)+'" placeholder="Search product name or SKU" aria-label="Search Bills of Materials"></div>'+
+   table(['Product','Reference','Type','BoM Type','Components','Revision','Engineering status'],rows)+
+   '<p class="gr-ir-muted">Not configured means this SKU has no verified recipe. Missing BOMs are never guessed from similarly named products.</p></section>';
+ }
  function newInventoryForm(ctx=S.ctx,scope=S.scope){
  const opts=(arr,sel)=>arr.map(([id,name])=>'<option value="'+esc(id)+'"'+(id===sel?' selected':'')+'>'+esc(name)+'</option>').join('');
  const input=(name,label,placeholder='',type='text',required=false)=>'<label class="gr-inv-new-field"><b>'+label+(required?' *':'')+'</b><input name="'+name+'" type="'+type+'" '+(type==='number'?'step="any" min="0"':'')+(required?'required':'')+' placeholder="'+esc(placeholder)+'" value=""></label>';
@@ -726,6 +753,8 @@
  }
  function bind(){
   const input=S.root.querySelector('[data-inv-search]');if(input)input.oninput=e=>{S.filter=e.target.value;const pos=input.selectionStart;draw();const next=S.root.querySelector('[data-inv-search]');if(next){next.focus();next.setSelectionRange(pos,pos)}};
+  const bomSearch=S.root.querySelector('[data-inv-bom-search]');if(bomSearch)bomSearch.oninput=()=>{S.bomFilter=bomSearch.value;const p=bomSearch.selectionStart;draw();const next=S.root.querySelector('[data-inv-bom-search]');if(next){next.focus();next.setSelectionRange(p,p)}};
+  S.root.querySelectorAll('[data-inv-bom-item]').forEach(b=>b.onclick=()=>{const item=bomVisibleItems()[Number(b.dataset.invBomItem)];if(!item)return;S.focus={id:item.id,co:item.company_id,original:item.original};S.detailTab='bom';S.bomTab='components';S.reportDoc=null;draw()});
   const materialFilter=S.root.querySelector('[data-inv-material-filter]');if(materialFilter)materialFilter.onchange=()=>{S.materialFilter=materialFilter.value;draw()};
   S.root.querySelectorAll('[data-inv-item]').forEach(b=>b.onclick=()=>{
    const item=scopedItems()[Number(b.dataset.invItem)];if(item){S.focus={id:item.id,co:item.company_id,original:item.original};S.detailTab='general';S.reportDoc=null;draw()}
