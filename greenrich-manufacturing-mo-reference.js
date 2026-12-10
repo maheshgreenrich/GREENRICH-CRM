@@ -91,11 +91,23 @@ function render(mo,context={}){
    const name=w?d.work_number||d.work_order_no||w.record_id:'Planned WO '+(i+1);
    const refLink=w?'<button type="button" class="gr-mfg-link" data-mfg-work-from-mo="'+E(w.record_id)+'">'+E(name)+'</button>':
     '<span class="gr-mfg-mo-projected">'+E(name)+'</span>';
+   const stored=(context.routes||{})[task.code]||task.vendor;
+   const selected=w?d.vendor||d.work_center||task.vendor:stored;
+   const vendors=(context.vendors||[]).filter(v=>v.company_id===mo.company_id&&v.payload?.name);
+   const vendorNames=[...new Set(['In-house',...vendors.map(v=>String(v.payload.name).trim()),selected].filter(Boolean))];
+   const vendorCell=!w&&mo.status==='Draft'&&context.canEdit?
+    '<select aria-label="Vendor / mode for '+E(task.code)+'" data-mfg-route="'+E(task.code)+'" class="gr-mfg-mo-vendor">'+
+    vendorNames.map(v=>{
+     const known=vendors.find(x=>N(x.payload?.name)===N(v));
+     return '<option value="'+E(v)+'"'+(v===selected?' selected':'')+'>'+
+       E(v+(known&&known.payload.status!=='Approved'?' (vendor master pending approval)':!known&&v!=='In-house'?' (not in vendor master)':''))+
+       '</option>';
+    }).join('')+'</select>':E(selected);
    return '<tr><td>'+refLink+'</td><td>'+E(ref(mo))+'</td>'+
     '<td>'+E(w?d.operation||task.operation:task.operation)+'</td>'+
     '<td><b>'+E(task.code)+'</b> · '+E(task.name)+'</td>'+
     '<td class="gr-mfg-mo-number">'+E(num(w?d.quantity:task.qty)+' '+(d.uom||task.uom))+'</td>'+
-    '<td>'+E(w?d.vendor||d.work_center||task.vendor:task.vendor)+'</td>'+
+    '<td>'+vendorCell+'</td>'+
     '<td>'+E(d.scheduled_at||d.delivery_date||'—')+'</td>'+
     '<td><span class="gr-mfg-mo-stage">'+E(w?d.status||'Pending':'Draft')+'</span></td>'+
     '<td>'+E(w?'View Work Order':'Awaiting MO approval')+'</td></tr>';
@@ -128,7 +140,7 @@ function render(mo,context={}){
  '<div class="gr-mfg-mo-table-scroll"><table class="gr-mfg-mo-table gr-mfg-mo-work-table"><thead>'+
  '<tr><th>Work Order</th><th>MO</th><th>Operation</th><th>Product</th><th>Qty</th><th>Vendor / Mode</th><th>Delivery Date</th><th>Stage</th><th>Next Step</th></tr>'+
  '</thead><tbody>'+(works.join('')||'<tr><td colspan="9">No Work Order steps found.</td></tr>')+'</tbody></table></div>'+
- (mo.status==='Draft'?'<p class="gr-mfg-mo-note">Preview only. Real WOs are created atomically after Engineering release and authorised MO approval; no stock is posted.</p>':'')+
+ (mo.status==='Draft'?'<p class="gr-mfg-mo-note">Preview only. Select Vendor / Mode for each planned WO, then click Save Draft to retain routing. WOs are created atomically after Engineering release and authorised MO approval; no stock is posted. Vendor-master approval is separate from MO approval.</p>':'')+
  '</section>'+
  (z.issues.length?'<p class="gr-mfg-mo-warning">'+E([...new Set(z.issues)].join(' · '))+'</p>':'')+
  '</main><aside class="gr-mfg-mo-activity" aria-label="Activity for this Manufacturing Order only">'+
