@@ -474,7 +474,8 @@
    if(autoCreate)S.startNewPurchaseOrder=false;
    void window.GreenRichProduction.render({root:live,db:S.ctx.db,tab:live.dataset.mfgProductionTab,
     scope:S.company,companies:S.ctx.companies,companyName:S.ctx.companyName,role:S.ctx.role||'Employee',
-    autoCreate,can:(module,action='view')=>S.ctx.can(module,action)})
+    autoCreate,initialProduct:autoCreate?S.ctx.initialPurchaseProduct||null:null,
+    can:(module,action='view')=>S.ctx.can(module,action)})
      .catch(err=>{if(live.isConnected)live.textContent='Could not load authorized production records: '+err.message});
   }
  }
