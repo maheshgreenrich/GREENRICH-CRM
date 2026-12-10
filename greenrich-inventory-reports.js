@@ -165,16 +165,21 @@
   const farthest=Math.max(0,...records.events.map(e=>daysBetween(e.date)));
   const span=Math.max(45,Math.min(730,farthest+21));
   const group=options.group||'day',stepDays=group==='month'?30:group==='week'?7:Math.max(1,Math.ceil(span/110));
-  const steps=Math.max(4,Math.ceil(span/stepDays));
+  const steps=group==='month'?Math.max(3,Math.ceil(span/28)+1):Math.max(4,Math.ceil(span/stepDays));
   const bins=Array.from({length:steps+1},(_,i)=>{
-   const dt=new Date(start.getTime()+i*stepDays*86400000);
+   const dt=group==='month'&&i>0?
+    new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+i,0)):
+    new Date(start.getTime()+i*stepDays*86400000);
    return {date:dt.toISOString().slice(0,10),incoming:0,outgoing:0,net:0,stock:null,
     sources:[],interval:i,baseline:i===0};
   });
   records.events.forEach(e=>{
-   // An overdue open order belongs to the first period; its original
-   // expected date remains available in the transaction table.
-   const idx=Math.min(steps,Math.max(1,Math.ceil(daysBetween(e.date)/stepDays)));
+   // Overdue orders belong to the next forecast bucket. Monthly aggregation
+   // follows true calendar-month boundaries, not arbitrary 30-day periods.
+   const due=new Date((e.date||current)+'T00:00:00Z');
+   const months=Number.isFinite(+due)?(due.getUTCFullYear()-start.getUTCFullYear())*12+
+    due.getUTCMonth()-start.getUTCMonth():0;
+   const idx=Math.min(steps,Math.max(1,group==='month'?months+1:Math.ceil(daysBetween(e.date)/stepDays)));
    const b=bins[idx];b.sources.push({kind:e.kind,ref:e.ref,qty:e.qty,date:e.date});
    if(e.qty>0)b.incoming=n(b.incoming+e.qty);
    else b.outgoing=n(b.outgoing+Math.abs(e.qty));
