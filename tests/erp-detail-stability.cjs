@@ -7,7 +7,7 @@ const mfgMount=mfg.slice(mfg.indexOf('async function mount(host,ctx){'));
 const invMount=inv.slice(inv.indexOf('async function mount(root,context){'));
 assert(!mfgMount.includes('window.setInterval('),'Manufacturing must not automatically redraw an open order');
 assert(!invMount.includes('window.setInterval('),'Inventory must not automatically redraw an open product');
-assert(mfg.includes('restoreDetailLocation();S.persistenceReady=true;draw()'),'MO, WO, requisition and GRN views must restore after reload');
+assert(/restoreDetailLocation\(\);[\s\S]{0,400}S\.persistenceReady=true;draw\(\)/.test(mfg),'MO, WO, requisition and GRN views must restore after reload, allowing a purchase tab deep link');
 assert(inv.includes('restoreDetailLocation();S.persistenceReady=true;layout();draw()'),'Inventory product must restore after reload');
 assert(prod.includes('view=restoreRecordView();dirty=false'),'Purchase Order detail must restore after reload');
 assert(prod.includes("case 'back':if(leave()){persistRecordView();draw()}"),'Back must clear the persisted record view');
