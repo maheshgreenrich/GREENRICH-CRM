@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,workComposer:null,refreshTimer:null,persistenceReady:false,startNewPurchaseOrder:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[]});
+ const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,startNewPurchaseOrder:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -111,22 +111,30 @@
    '</tbody></table></div><div class="gr-mfg-linebuttons"><button type="button" data-mfg-add="'+type+'">+ Add a line</button>'+(type==='components'?'<button type="button" data-mfg-catalog>Catalog</button>':'')+
    (type==='components'?'<button type="button" data-mfg-bom-components>Load validated BOM lines</button>':'')+'</div>';
   }
-  if(type==='workorders')return '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Operation</th><th>Work Centre / Vendor</th><th>Planned Hours</th><th>State</th><th></th></tr></thead><tbody>'+
-   (a.length?a.map((l,i)=>'<tr><td><input value="'+esc(l.operation||'')+'" data-mfg-line="workorders" data-line-index="'+i+'" data-line-prop="operation" placeholder="Welding / Cutting…"></td>'+
-   '<td><input value="'+esc(l.workcenter||'')+'" data-mfg-line="workorders" data-line-index="'+i+'" data-line-prop="workcenter" placeholder="Greenrich / Vendor"></td>'+
-   '<td><input type="number" min="0" step="any" value="'+esc(l.hours||'')+'" data-mfg-line="workorders" data-line-index="'+i+'" data-line-prop="hours"></td>'+
-   '<td><span class="gr-mfg-muted">Planned</span></td><td><button type="button" class="gr-mfg-mini" data-mfg-remove="workorders" data-line-index="'+i+'">×</button></td></tr>').join(''):
-    '<tr><td colspan="5" class="gr-mfg-empty">No planned work-order lines.</td></tr>')+
-    '</tbody></table></div><div class="gr-mfg-linebuttons"><button type="button" data-mfg-add="workorders">+ Add a line</button></div>'+
-    '<p class="gr-mfg-hint">These are planning lines only. Live Work Orders and stock movements are configured separately.</p>';
+
   return '';
  }
+  function moWorkOrders(){
+  const mo=S.selected,rows=mo?S.work.filter(w=>w.company_id===mo.company_id&&w.payload?.mo_id===mo.id):[];
+  const title='<h3>Linked Work Orders</h3>';
+  if(!mo)return title+'<p class="gr-mfg-muted">Save the MO as Draft first. Work Orders are planned from validated BOM levels after superior approval.</p>';
+  if(mo.status==='Draft')return title+'<p class="gr-mfg-muted">Awaiting supervisor approval. After approval, the system creates the FG / SFG / IM Work Orders for this MO automatically.</p>';
+  if(!rows.length)return title+'<p class="gr-mfg-muted">No linked Work Orders found. Report this MO for workflow reconciliation; do not create an unrelated WO.</p>';
+  return title+'<p class="gr-mfg-muted">Each operation belongs to '+esc(ref(mo))+'. Work Orders run in dependency order after material checks.</p>'+
+   '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr><th>Work Order</th><th>Product</th><th>Operation</th><th>Vendor / Work Centre</th><th>Qty</th><th>Level</th><th>Status</th></tr></thead><tbody>'+
+   rows.slice().sort((a,b)=>Number(b.payload?.level||0)-Number(a.payload?.level||0)).map(w=>{
+    const p=w.payload||{};
+    return '<tr data-mfg-work-from-mo="'+esc(w.record_id)+'"><td><button type="button" class="gr-mfg-link" data-mfg-work-from-mo="'+esc(w.record_id)+'">'+esc(p.work_number||w.record_id)+'</button></td>'+
+     '<td>'+esc(p.product_code||'—')+'</td><td>'+esc(p.operation||'Production')+'</td>'+
+     '<td>'+esc(p.vendor||p.work_center||'In-house')+'</td><td>'+esc(fmt(p.quantity))+' '+esc(p.uom||'nos')+'</td><td>'+esc(p.level??0)+'</td><td>'+pill(p.status||'Pending')+'</td></tr>';
+   }).join('')+'</tbody></table></div>';
+ }
  function orderTabs(){
-  const content=S.tab==='misc'
-   ?'<div class="gr-mfg-grid">'+textArea('notes','Internal Notes')+input('source','Source (SO / reference)')+'</div>'+
-     '<p class="gr-mfg-hint">Confirming this order saves a planning status; it does not issue materials or complete production.</p>'
+  const content=S.tab==='workorders'?moWorkOrders():
+   S.tab==='misc'?'<div class="gr-mfg-grid">'+textArea('notes','Internal Notes')+input('source','Source (SO / reference)')+'</div>'+
+    '<p class="gr-mfg-hint">MO is submitted for approval as a draft. No material is issued until authorised WO processing.</p>'
    :renderLines(S.tab);
-  const visible=(S.selected&&S.selected.status!=='Draft')
+  const visible=(S.selected&&S.selected.status!=='Draft'&&S.tab!=='workorders')
    ?content.replace(/<(input|select|textarea)\b/g,'<$1 disabled')
    :content;
   return '<nav class="gr-mfg-detail-tabs" role="tablist" aria-label="Manufacturing Order details">'+tabs.map(t=>
@@ -134,8 +142,11 @@
    '<section class="gr-mfg-tab-body">'+visible+'</section>';
  }
   function steps(status){
-  return '<div class="gr-mfg-stepper" aria-label="Manufacturing status">'+['Draft','Confirmed','In Progress','Done'].map((step,i)=>
-   '<span class="'+(status===step?'active':(['Draft','Confirmed'].indexOf(status)>i?'complete':''))+'">'+step+'</span>').join('')+'</div>';
+  const stages=['Draft','Approved','In Production','Completed'];
+  const st=status==='Confirmed'?'Approved':status;
+  const ix=Math.max(0,stages.indexOf(st));
+  return '<div class="gr-mfg-stepper" aria-label="Manufacturing status">'+stages.map((step,i)=>
+   '<span class="'+(st===step?'active':i<ix?'complete':'')+'">'+step+'</span>').join('')+'</div>';
  }
  function orderDetail(){
   const d=S.draft||blank(),existing=!!S.selected,stage=S.selected?.status||'Draft',readOnly=stage!=='Draft'||!access(existing?'edit':'create');
@@ -145,7 +156,13 @@
   const bomCodes=[d.product_code,...(selectedProduct?.sku_aliases||[])].map(norm);
   const boms=byCompany(S.boms).filter(x=>x.company_id===company&&bomCodes.includes(norm(x.payload?.parent_code)));
   const revisions=[...new Set(boms.map(x=>x.payload?.revision||'Draft 0'))];
-  const statusInfo=stage==='Cancelled'?' · Cancelled':'';
+  const linked=existing?S.work.filter(w=>w.company_id===company&&w.payload?.mo_id===S.selected.id):[];
+  const derivedStage=stage==='Confirmed'?
+    linked.length&&linked.every(w=>['Done','Completed'].includes(w.payload?.status))?'Completed':
+    linked.some(w=>['In Progress','At Vendor','Done','Completed'].includes(w.payload?.status))?'In Production':'Approved':stage;
+  const isAdmin=S.ctx.role==='Admin';
+  const canReview=existing&&stage==='Draft'&&S.ctx.can('stock','approve')&&(isAdmin||S.selected.created_by!==S.ctx.userId);
+  const statusInfo=stage==='Cancelled'?(d.review_result==='Rejected'?' · Rejected':' · Cancelled'):'';
   const creator=S.users.find(u=>u.id===S.selected?.created_by||u.id===d.created_by);
   const createdBy=creator?.full_name||creator?.username||d.created_by_name||S.selected?.created_by||d.created_by||'Not recorded';
   return '<div class="gr-mfg-detail-header"><div class="gr-mfg-document-nav">'+
@@ -154,13 +171,18 @@
     '<button class="gr-mfg-close" type="button" data-mfg-back aria-label="Back to Manufacturing Orders">×</button></div>'+
     (existing?'<button type="button" class="gr-mfg-outline" data-mfg-audit>◷ Activities</button>':'')+'<button type="button" class="gr-mfg-outline" data-mfg-back>☰ Overview</button></div>'+
    '<div class="gr-mfg-statusrow"><div class="gr-mfg-save-actions">'+
-   (stage==='Draft'?'<button type="button" class="gr-mfg-primary" data-mfg-confirm'+(readOnly?' disabled':'')+'>Confirm</button>'+
-    '<button type="button" class="gr-mfg-outline" data-mfg-save'+(readOnly?' disabled':'')+'>Save Draft</button>'+
-    (existing?'<button type="button" class="gr-mfg-outline" data-mfg-cancel'+(readOnly?' disabled':'')+'>Cancel</button>':''):
-    '<span>'+pill(stage)+'</span>')+
-   '</div>'+steps(stage)+'<small>'+esc(statusInfo)+'</small></div>'+
+   (stage==='Draft'?
+     '<button type="button" class="gr-mfg-outline" data-mfg-save'+(readOnly?' disabled':'')+'>'+(existing?'Save Draft':'Create MO · Save Draft')+'</button>'+
+     (canReview?'<button type="button" class="gr-mfg-primary" data-mfg-review="approve">Approve MO</button><button type="button" class="gr-mfg-outline" data-mfg-review="reject">Reject</button>':
+      existing?'<span class="gr-mfg-muted">Awaiting superior approval</span>':'')+
+     (existing&&access('edit')?'<button type="button" class="gr-mfg-outline" data-mfg-cancel>Cancel</button>':'')
+    :'<span>'+pill(derivedStage)+'</span>')+
+   '</div>'+steps(derivedStage)+'<small>'+esc(statusInfo)+'</small></div>'+
    '<div class="gr-mfg-detail-grid"><div class="gr-mfg-document">'+
-   '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+ (existing?'<p class="gr-mfg-muted">Created on: '+esc(S.selected.created_at?new Date(S.selected.created_at).toLocaleString('en-IN'):'Not recorded')+' · Created by: '+esc(createdBy)+'</p>':'')+
+   '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+ (existing?'<p class="gr-mfg-muted">Created on: '+esc(S.selected.created_at?new Date(S.selected.created_at).toLocaleString('en-IN'):'Not recorded')+' · Created by: '+esc(createdBy)+
+      (d.approved_by?' · Approved by: '+esc(S.users.find(u=>u.id===d.approved_by)?.full_name||S.users.find(u=>u.id===d.approved_by)?.username||d.approved_by)+
+        ' · Approved on: '+esc(d.approved_at?new Date(d.approved_at).toLocaleString('en-IN'):'Not recorded'):'')+
+      '</p>':'')+
    (d.bom_needs_review?'<p class="gr-mfg-hint" role="alert">BOM mapping is pending Engineering review. Planning is allowed; production confirmation is blocked.</p>':'')+
    '<div class="gr-mfg-grid">'+
    '<label class="gr-mfg-field"><span>Source Sales Order</span><select data-mo-field="source_sale_id"'+(readOnly?' disabled':'')+'>'+saleOptions()+'</select><small>Live CRM source · select an SO to fill product and quantity.</small></label>'+
@@ -192,7 +214,7 @@
   if(!p||p.stage==='RM')throw Error('This Inventory product is not configured for Manufacturing. Open its Material and BOM settings.');
   if(!access('create'))throw Error('Manufacturing Create permission is required.');
   S.company=src.company;S.section='orders';S.screen='detail';S.selected=null;S.selectedWork=null;
-  S.workComposer=null;S.tab='components';S.problem='';
+  S.tab='components';S.problem='';
   S.draft={...blank(),product_code:p.code,product_name:p.name,uom:p.uom||'nos',
    quantity:String(Number(src.quantity)>0?src.quantity:1),
    source:'Inventory · '+String(src.code),source_inventory_id:src.id||'',source_inventory_origin:src.origin||'',
@@ -203,77 +225,6 @@
   if(edges.length&&rev.length===1)addBOM();
   else if(edges.length&&rev.length>1)S.problem='Select the BOM revision, then use Load BOM Components.';
   else S.problem='No BOM components are mapped to this product. Configure and validate a Bill of Materials before confirming production.';
- }
- function beginProductWO(src){
-  const p=matchInventorySource(src);
-  if(!p||p.stage==='RM')throw Error('Select a manufacturable Inventory product with a BOM.');
-  if(!access('create'))throw Error('Work Order Create permission is required.');
-  S.company=src.company;S.section='work';S.sub.work='wo';S.screen='list';
-  S.selected=null;S.selectedWork=null;S.workComposer={source:src,product:p};S.problem='';
- }
- function compatibleWorkMOs(){
-  const c=S.workComposer;if(!c)return [];
-  return S.rows.filter(m=>m.company_id===c.product.company_id&&
-   ['Confirmed','In Progress'].includes(m.status)&&
-   norm(m.payload?.product_code)===norm(c.product.code));
- }
- function workCreateForm(){
-  const c=S.workComposer;if(!c)return workList();
-  const mos=compatibleWorkMOs();
-  const title='Create Work Order · '+c.product.name;
-  return '<section class="gr-mfg-work-create">'+
-   '<div class="gr-mfg-detail-header"><button type="button" class="gr-mfg-outline" data-mfg-wo-cancel>← Work Orders</button>'+
-   '<strong>'+esc(title)+'</strong></div>'+
-   '<p class="gr-mfg-muted">Product: '+esc(c.product.code)+' · '+esc(c.product.name)+
-   ' · Source Inventory: '+esc(c.source.code)+' · Company: '+esc(labelCo(c.product.company_id))+'</p>'+
-   (!mos.length?'<div class="gr-mfg-alert" role="status">A confirmed Manufacturing Order for this product is required before you can create its Work Order. Create the MO, review its Bill of Materials and confirm it first.</div>'+
-    '<button type="button" class="gr-mfg-primary" data-mfg-wo-create-mo>+ Create MO for this Product</button>':
-   '<form data-mfg-wo-create class="gr-mfg-work-form"><div class="gr-mfg-grid">'+
-   '<label class="gr-mfg-field"><span>Manufacturing Order *</span><select name="mo_id" required>'+
-   mos.map(m=>'<option value="'+esc(m.id)+'">'+esc(ref(m)+' · '+m.status+' · '+fmt(m.payload?.quantity)+' '+(m.payload?.uom||'nos'))+'</option>').join('')+'</select></label>'+
-   '<label class="gr-mfg-field"><span>Product</span><input value="'+esc(c.product.code+' · '+c.product.name)+'" readonly></label>'+
-   '<label class="gr-mfg-field"><span>Operation *</span><input name="operation" required maxlength="150" value="'+esc(c.product.operation||c.source.operation||'')+'" placeholder="e.g. Assembly / Welding"></label>'+
-   '<label class="gr-mfg-field"><span>Work Center / Vendor</span><input name="work_center" maxlength="180" placeholder="Work center or approved vendor"></label>'+
-   '<label class="gr-mfg-field"><span>Quantity *</span><input name="quantity" type="number" min="0.000001" step="any" required value="1"></label>'+
-   '<label class="gr-mfg-field"><span>Scheduled Date</span><input name="scheduled_at" type="datetime-local" value="'+esc(nowLocal())+'"></label>'+
-   '<label class="gr-mfg-field"><span>Responsible</span><select name="responsible_id">'+employeeOptions(S.ctx.userId,S.ctx.userName)+'</select></label>'+
-   '<label class="gr-mfg-field"><span>Notes</span><input name="notes" maxlength="500" placeholder="Optional production instructions"></label>'+
-   '</div><p class="gr-mfg-hint">Creates a draft Work Order linked to the selected MO; it does not consume stock, issue material or record output.</p>'+
-   '<div class="gr-mfg-overview-actions"><button type="submit" class="gr-mfg-primary">Create Draft WO</button>'+
-   '<button type="button" class="gr-mfg-outline" data-mfg-wo-cancel>Cancel</button></div></form>')+
-   '</section>';
- }
- async function createWorkOrder(form){
-  const c=S.workComposer;if(!c||S.busy||!access('create'))throw Error('Work Order Create permission required');
-  if(!S.ctx.companies.includes(c.product.company_id))throw Error('Product company access denied');
-  const fd=new FormData(form);
-  const mo=compatibleWorkMOs().find(m=>m.id===String(fd.get('mo_id')));
-  if(!mo)throw Error('Choose a confirmed Manufacturing Order for the same product.');
-  const qty=Number(fd.get('quantity')),operation=String(fd.get('operation')||'').trim();
-  if(!Number.isFinite(qty)||qty<=0)throw Error('Work Order quantity must be greater than zero.');
-  if(!operation)throw Error('Enter the operation for this Work Order.');
-  const id=crypto.randomUUID();
-  const code='WO-'+new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)+'-'+id.slice(0,4).toUpperCase();
-  const operator=S.users.find(u=>u.id===fd.get('responsible_id'));
-  const payload={id,work_number:code,work_order_no:code,mo_id:mo.id,mo_ref:ref(mo),
-   product_code:c.product.code,product_name:c.product.name,material_id:c.product.id,
-   source_inventory_id:c.source.id||'',source_inventory_code:c.source.code,
-   quantity:qty,planned_qty:qty,uom:c.product.uom||'nos',operation,
-   work_center:String(fd.get('work_center')||'').trim(),
-   scheduled_at:String(fd.get('scheduled_at')||''),responsible_id:operator?.id||'',
-   responsible:operator?.full_name||operator?.username||'',notes:String(fd.get('notes')||'').trim(),
-   bom_revision:mo.payload?.bom_revision||'',status:'Draft',
-   created_by:S.ctx.userId,created_by_name:S.ctx.userName,created_at:new Date().toISOString()};
-  S.busy=true;
-  try{
-   const {error}=await S.ctx.db.from('gr_ops_records').insert({
-    company_id:c.product.company_id,kind:'work_order',record_id:id,payload
-   });
-   if(error)throw Error(error.message);
-   S.workComposer=null;S.section='work';S.selectedWork=id;
-   await load();S.problem='Work Order created as Draft, linked to '+ref(mo)+'. No stock has been changed.';
-   draw();
-  }finally{S.busy=false}
  }
  function workDetail(){
   const record=byCompany(S.work).find(x=>x.record_id===S.selectedWork);
@@ -466,7 +417,7 @@
    (S.loading?'<div class="gr-mfg-loading">Loading manufacturing data…</div>':
     S.section==='overview'?overviewView():S.section==='purchase'?purchaseView():
     S.section==='orders'?(S.screen==='detail'?orderDetail():ordersList()):
-    S.section==='work'?(S.sub.work==='jw'?'<div data-mfg-production-tab="job_work">Loading Job Work…</div>':S.workComposer?workCreateForm():S.selectedWork?workDetail():workList()):
+    S.section==='work'?(S.sub.work==='jw'?'<div data-mfg-production-tab="job_work">Loading Job Work…</div>':S.selectedWork?workDetail():workList()):
     S.section==='quality'?qualityView():vendorsView())+'</section>';
   const live=S.host.querySelector('[data-mfg-production-tab]');
   if(live&&window.GreenRichProduction){
@@ -613,7 +564,7 @@
    validateDraft(S.draft);
    // Unverified demo mappings may be inspected and saved as a Draft plan only.
    // Engineering release is required before confirming any plan built from them.
-   if(status==='Confirmed'&&S.draft.bom_needs_review)throw Error('This BOM mapping needs Engineering verification. You may save a Draft, but cannot confirm production from unapproved components.');
+   if(status!=='Draft')throw Error('Approval and cancellation must use the server-side review workflow.');
    if(S.draft.source_sale_id){
     const sale=(S.sales||[]).find(r=>r.company_id===(S.selected?.company_id||S.company)&&r.record_id===S.draft.source_sale_id);
     if(!sale||!openSale(sale))throw Error('Linked Sales Order was cancelled or completed. Refresh before saving.');
@@ -622,7 +573,7 @@
    const company=S.selected?.company_id||S.company;
    if(company==='all'||!S.ctx.companies.includes(company))throw Error('Choose a single company before creating an order');
    if(!access(S.selected?'edit':'create'))throw Error('Manufacturing edit permission required');
-   if(status==='Confirmed'&&S.selected?.status!=='Confirmed'&&!window.confirm('Confirm planning for this order? This does not consume stock, create actual Work Orders or record finished production.'))return;
+
    S.busy=true;
    const payload={...S.draft,quantity:Number(S.draft.quantity),components:S.draft.components.filter(x=>x.code),byproducts:S.draft.byproducts.filter(x=>x.code)};
    let response;
@@ -632,21 +583,10 @@
      .eq('id',S.selected.id).eq('company_id',company)
      .eq('updated_at',S.selected.updated_at).select('*').maybeSingle();
    }else{
-    // RLS allows initial creation as Draft only. A newly confirmed order is
-    // saved first and then confirmed; no physical stock operation is triggered.
+    // MO number is generated by the database identity column.
+    // All new orders start Draft; only superior review may confirm and create WOs.
     response=await S.ctx.db.from('gr_manufacturing_orders')
      .insert({company_id:company,status:'Draft',payload}).select('*').single();
-    if(response.data){S.selected=response.data;S.draft={...blank(),...response.data.payload}}
-    if(!response.error&&response.data&&status==='Confirmed'){
-     const confirmResult=await S.ctx.db.from('gr_manufacturing_orders')
-      .update({status:'Confirmed',updated_at:new Date().toISOString()})
-      .eq('id',response.data.id).eq('company_id',company)
-      .eq('updated_at',response.data.updated_at).select('*').maybeSingle();
-     if(confirmResult.error||!confirmResult.data)
-       throw Error('Draft saved, but confirmation failed. Reopen the order and confirm it: '+
-        (confirmResult.error?.message||'the document changed.'));
-     response=confirmResult;
-    }
    }
    const {data,error}=response;
    if(error)throw Error(error.message);
@@ -657,10 +597,49 @@
    S.problem='';draw();
   }catch(err){S.problem=err.message;draw()}finally{S.busy=false}
  }
+ async function reviewMO(decision){
+  const mo=S.selected;
+  if(!mo||mo.status!=='Draft'||S.busy||!S.ctx.can('stock','approve'))
+   return notice('Only an authorised superior can review an existing Draft MO.',true);
+  if(mo.created_by===S.ctx.userId&&S.ctx.role!=='Admin')
+   return notice('The creator cannot approve their own Manufacturing Order.',true);
+  const prompt=decision==='approve'?
+   'Approve '+ref(mo)+'? The server will verify every BOM level and create its linked Work Orders atomically. No stock is posted.':
+   'Reject '+ref(mo)+'? This will cancel the Draft without creating Work Orders.';
+  if(!window.confirm(prompt))return;
+  S.busy=true;
+  try{
+   const {data,error}=await S.ctx.db.rpc('gr_mfg_review',{
+    p_company:mo.company_id,p_mo:mo.id,p_decision:decision
+   });
+   if(error)throw Error(error.message);
+   await load();
+   S.selected=S.rows.find(x=>x.id===mo.id)||null;
+   S.draft={...blank(),...(S.selected?.payload||{})};
+   S.section='orders';S.screen='detail';S.tab='workorders';
+   S.problem=decision==='approve'?
+    'MO approved. '+fmt(data?.work_orders||0)+' linked Work Orders created from the validated BOM. No stock has been changed.':
+    'Draft MO rejected by superior.';
+   draw();
+  }catch(err){S.problem=err.message;draw()}
+  finally{S.busy=false}
+ }
  async function cancel(){
-  if(!S.selected||S.selected.status==='Cancelled'||!access('edit'))return;
-  if(!window.confirm('Cancel this Manufacturing Order? No stock entries will be posted.'))return;
-  await persist('Cancelled');
+  if(!S.selected||S.selected.status!=='Draft'||!access('edit'))return;
+  if(!window.confirm('Cancel this Draft Manufacturing Order?'))return;
+  S.busy=true;
+  try{
+   const mo=S.selected;
+   const {data,error}=await S.ctx.db.from('gr_manufacturing_orders')
+    .update({status:'Cancelled',updated_at:new Date().toISOString()})
+    .eq('company_id',mo.company_id).eq('id',mo.id).eq('status','Draft')
+    .eq('updated_at',mo.updated_at).select('*').maybeSingle();
+   if(error)throw Error(error.message);
+   if(!data)throw Error('MO changed elsewhere. Reload.');
+   await load();S.selected=S.rows.find(x=>x.id===mo.id)||null;
+   S.draft={...blank(),...(S.selected?.payload||{})};draw();
+  }catch(err){S.problem=err.message;draw()}
+  finally{S.busy=false}
  }
  function addBOM(){
   const d=S.draft,co=S.selected?.company_id||S.company;
@@ -716,17 +695,15 @@
   });
   host.addEventListener('submit',e=>{
    if(e.target.matches('[data-mfg-pr-create]')){e.preventDefault();void createPR(e.target).catch(err=>notice(err.message,true))}
-   if(e.target.matches('[data-mfg-wo-create]')){e.preventDefault();void createWorkOrder(e.target).catch(err=>notice(err.message,true))}
+
   });
   host.addEventListener('click',e=>{
-   const b=e.target.closest('button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open]');
+   const b=e.target.closest('button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open],tr[data-mfg-work-from-mo]');
    if(!b||b.disabled)return;
-   if(b.hasAttribute('data-mfg-wo-cancel')){S.workComposer=null;S.selectedWork=null;draw();return}
-   if(b.hasAttribute('data-mfg-wo-create-mo')){const src=S.workComposer?.source;if(src){beginProductMO(src);draw()}return}
    if(b.dataset.mfgStatusTab){S.statusFilter=b.dataset.mfgStatusTab;draw();return}
    if(b.dataset.mfgWorkStatusTab){S.workStatusFilter=b.dataset.mfgWorkStatusTab;draw();return}
    const section=b.dataset.mfgSection;
-   if(section&&(sections.includes(section)||(S.ctx.workspace==='purchase'&&section==='purchase'))){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.selectedWork=null;S.workComposer=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.draft=null;S.problem='';draw();return}
+   if(section&&(sections.includes(section)||(S.ctx.workspace==='purchase'&&section==='purchase'))){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.draft=null;S.problem='';draw();return}
    if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;draw()}return}
    if(b.hasAttribute('data-mfg-overview-new-po')){S.ctx.openPurchase?.('po',true);return}
    if(b.hasAttribute('data-mfg-overview-products')){S.ctx.openInventory?.();return}
@@ -750,8 +727,14 @@
    if(b.hasAttribute('data-mfg-purchase-back')){S.purchaseDetail=null;draw();return}
    if(b.dataset.mfgPurchaseOpen){const record=b.dataset.mfgPurchaseOpen==='pr'?S.requisitions.find(x=>x.record_id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany):S.docs.find(x=>x.kind==='receipt'&&x.id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany);if(record){S.purchaseDetail={kind:b.dataset.mfgPurchaseOpen,id:b.dataset.mfgRecordId,company:b.dataset.mfgRecordCompany};draw()}return}
    if(b.hasAttribute('data-mfg-purchase-audit')){const d=S.purchaseDetail;if(d)window.GreenRichERPActivity?.open({companyId:d.company,entityTable:d.kind==='pr'?'gr_ops_records':'gr_production_documents',recordType:d.kind==='pr'?'requisition':'receipt',entityId:d.id,recordLabel:d.id});return}
-   if(b.dataset.mfgWorkOpen){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkOpen&&inScope(x.company_id));if(w){S.selectedWork=w.record_id;draw()}return}
-   if(b.hasAttribute('data-mfg-work-back')){S.selectedWork=null;draw();return}
+   if(b.dataset.mfgWorkFromMo){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkFromMo&&inScope(x.company_id)&&x.payload?.mo_id===S.selected?.id);
+    if(w){S.workParentMo=S.selected?.id;S.selectedWork=w.record_id;S.section='work';S.sub.work='wo';draw()}return}
+   if(b.dataset.mfgWorkOpen){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkOpen&&inScope(x.company_id));if(w){S.workParentMo=null;S.selectedWork=w.record_id;draw()}return}
+   if(b.hasAttribute('data-mfg-work-back')){S.selectedWork=null;
+     const parent=S.rows.find(x=>x.id===S.workParentMo&&inScope(x.company_id));
+     S.workParentMo=null;
+     if(parent){S.section='orders';S.selected=parent;S.screen='detail';S.draft={...blank(),...(parent.payload||{})};S.tab='workorders'}
+     draw();return}
    if(b.hasAttribute('data-mfg-work-audit')){const w=S.work.find(x=>x.record_id===S.selectedWork&&inScope(x.company_id));if(w)window.GreenRichERPActivity?.open({companyId:w.company_id,entityTable:'gr_ops_records',recordType:'work_order',entityId:w.record_id,recordLabel:w.payload?.work_order_no||w.payload?.work_order_ref||w.record_id});return}
    if(b.hasAttribute('data-mfg-audit')){if(S.selected)window.GreenRichERPActivity?.open({companyId:S.selected.company_id,entityTable:'gr_manufacturing_orders',entityId:S.selected.id,recordLabel:ref(S.selected)});return}
    if(b.hasAttribute('data-mfg-new')||b.hasAttribute('data-mfg-overview-new-mo')){
@@ -762,13 +745,13 @@
     if(S.selected){S.draft={...blank(),...(S.selected.payload||{})};S.tab='components';S.screen='detail';S.problem='';draw()}return}
    if(b.hasAttribute('data-mfg-back')){S.screen='list';S.selected=null;S.draft=null;S.company=S.ctx.scope==='all'?'all':S.company;S.problem='';draw();return}
    if(b.hasAttribute('data-mfg-save')){void persist('Draft');return}
-   if(b.hasAttribute('data-mfg-confirm')){void persist('Confirmed');return}
+   if(b.dataset.mfgReview){void reviewMO(b.dataset.mfgReview);return}
    if(b.hasAttribute('data-mfg-cancel')){void cancel();return}
    if(b.dataset.mfgTab&&tabs.includes(b.dataset.mfgTab)){S.tab=b.dataset.mfgTab;draw();return}
    if((b.dataset.mfgAdd||b.dataset.mfgRemove||b.hasAttribute('data-mfg-bom-components')||b.hasAttribute('data-mfg-catalog'))&&S.selected?.status!=='Draft'&&S.selected)return;
    if(b.hasAttribute('data-mfg-catalog')){S.draft.components.push({code:'',qty:'',uom:'nos',note:''});draw();Array.from(host.querySelectorAll('[data-mfg-line="components"][data-line-prop="code"]')).at(-1)?.focus();return}
-   if(b.dataset.mfgAdd&&['components','byproducts','workorders'].includes(b.dataset.mfgAdd)){
-    S.draft[b.dataset.mfgAdd].push(b.dataset.mfgAdd==='workorders'?{operation:'',workcenter:'',hours:''}:{code:'',qty:'',uom:'nos',note:''});
+   if(b.dataset.mfgAdd&&['components','byproducts'].includes(b.dataset.mfgAdd)){
+    S.draft[b.dataset.mfgAdd].push({code:'',qty:'',uom:'nos',note:''});
     draw();return}
    if(b.dataset.mfgRemove&&S.draft[b.dataset.mfgRemove]){S.draft[b.dataset.mfgRemove].splice(Number(b.dataset.lineIndex),1);draw();return}
    if(b.hasAttribute('data-mfg-bom-components')){addBOM();return}
@@ -778,7 +761,7 @@
   if(ctx.workspace==='manufacturing'&&ctx.initialProductAction?.product){
    try{
     if(ctx.initialProductAction.action==='mo')beginProductMO(ctx.initialProductAction.product);
-    else if(ctx.initialProductAction.action==='wo')beginProductWO(ctx.initialProductAction.product);
+
    }catch(error){S.section='orders';S.problem=error.message}
   }
   if(ctx.workspace==='purchase'&&['pr','po','grn'].includes(ctx.initialPurchaseTab||'')){
