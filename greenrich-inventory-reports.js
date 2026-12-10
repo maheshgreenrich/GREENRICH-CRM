@@ -211,7 +211,7 @@
     }else values.push(amount(b));
    }else values.push(amount(b));
   });
-  const sectionTitle=kind==='pie'?'Stock Composition':opts.stacked&&kind==='bar'?'Incoming vs Outgoing':label[measure];
+  const sectionTitle=kind==='pie'?'Stock Composition':opts.stacked&&kind==='bar'?'Incoming vs Outgoing':measure==='forecast'&&cumulative?'Cumulative stock change':label[measure];
   const legend='<div class="gr-ir-odoo-legend"><span><i style="background:'+colors.forecast+'"></i> Forecast stock</span>'+
     '<span><i style="background:'+colors.incoming+'"></i> Incoming (PO / MO)</span>'+
     '<span><i style="background:'+colors.outgoing+'"></i> Outgoing (SO / demand)</span></div>';
@@ -245,7 +245,8 @@
   const rawMax=kind==='bar'&&opts.stacked?
     Math.max(0,...data.map(x=>x.incoming)):Math.max(0,...values.filter(v=>v!==null));
   const desired=Math.max(1,(rawMax-rawMin)/5),exp=Math.pow(10,Math.floor(Math.log10(desired)));
-  const scaled=desired/exp,step=(scaled<=1?1:scaled<=2?2:scaled<=5?5:10)*exp;
+  const scaled=desired/exp,nice=(scaled<=1?1:scaled<=2?2:scaled<=5?5:10)*exp;
+  const step=/^(nos|units?|pcs?|pieces?|sets?)$/i.test(String(unit||'').trim())?Math.max(1,Math.ceil(nice)):nice;
   const max=Math.max(step,Math.ceil((rawMax+step*.05)/step)*step),min=rawMin<0?Math.floor((rawMin-step*.05)/step)*step:0;
   const range=max-min;
   const y=v=>T+(max-v)/range*plotH;
@@ -286,7 +287,12 @@
    const points=data.map((d,i)=>({x:x(i),y:values[i]===null?null:y(values[i]),v:values[i],date:d.date}));
    const usable=points.filter(p=>p.y!==null);
    if(usable.length){
-    const path=usable.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
+    const path=usable.map((p,i)=>{
+     if(!i)return 'M'+p.x.toFixed(2)+' '+p.y.toFixed(2);
+     return kind==='area'?
+      ' L'+p.x.toFixed(2)+' '+usable[i-1].y.toFixed(2)+' L'+p.x.toFixed(2)+' '+p.y.toFixed(2):
+      ' L'+p.x.toFixed(2)+' '+p.y.toFixed(2);
+    }).join('');
     const base=y(min<=0&&max>=0?0:min),last=usable[usable.length-1],first=usable[0];
     const fill='<defs><linearGradient id="gr-fc-area" x1="0" y1="0" x2="0" y2="1">'+
      '<stop offset="0%" stop-color="#5baaf0" stop-opacity=".65"/>'+
