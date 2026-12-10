@@ -210,6 +210,7 @@
    const initials=esc((i.name||i.code).slice(0,2).toUpperCase());
    return '<button type="button" class="gr-inv-product-card" data-inv-item="'+n+'"><span class="gr-inv-product-copy"><b>'+esc(i.name)+'</b><small>'+esc(i.code)+' · '+esc(names[i.stage])+'</small>'+
     (price!==undefined&&price!==null&&price!==''?'<strong>₹ '+fmt(price)+'</strong>':'')+
+    '<span class="gr-inv-bom-card-state">'+(i.stage==='RM'?'Raw material · Used in BOM':S.bom.filter(r=>r.company_id===i.company_id&&[i.code,...(Array.isArray(i.material?.sku_aliases)?i.material.sku_aliases:[])].map(key).includes(key(r.payload?.parent_code))).length+' BOM components')+'</span>'+
     (i.material?.track_inventory===false?'':'<span class="gr-inv-onhand">'+qty+' <span>On Hand (aggregate)</span></span>')+'</span>'+
     (image?'<img loading="lazy" alt="" src="'+esc(image)+'" onerror="this.hidden=true">':'<span class="gr-inv-product-placeholder">'+initials+'</span>')+'</button>';
   }).join('');
