@@ -13,7 +13,7 @@ assert.ok(s.includes('data-inv-create-cancel'));
 assert.ok(s.includes('data-inv-create-form'));
 assert.ok(!s.includes('name="reference"'));
 assert.ok(src.includes("if(S.creating){box.innerHTML=newInventoryForm();bind();return;}"));
-assert.ok(!src.includes('showModal()'));
+assert.ok(!s.includes('showModal()')); // New Product remains a full page; Delete Product uses a separate confirmation dialog.
 assert.ok(!src.includes('data-inv-create-dialog'));
 assert.match(html,/greenrich-inventory\.js\?v=20261209-product-bom-uom-v4/);
 console.log('New Inventory opens full unsaved product page, not modal.');
