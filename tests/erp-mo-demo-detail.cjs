@@ -46,6 +46,20 @@ for(const field of ['Components','Work Orders','Product','Quantity','Source','Cr
  assert(html.includes(field),'Missing expected demo MO page element: '+field);
 }
 assert(!html.includes('data-mfg-work-from-mo'),'Pending draft WOs should NOT navigate to nonexistent records');
+const routingHtml=api.render(mo,{...data,canEdit:true,routes:{'IM-001':'Sivaji Enterprises'},
+ vendors:[{company_id:'grow-india',payload:{name:'Sivaji Enterprises',status:'Draft'}},
+ {company_id:'other-company',payload:{name:'Foreign Vendor',status:'Approved'}}]});
+assert(routingHtml.includes('data-mfg-route="IM-001"'),'Draft MO must offer vendor dropdown for each projected operation');
+assert(routingHtml.includes('Sivaji Enterprises')&&routingHtml.includes('vendor master pending approval'),
+ 'Vendor choices must show real vendor-master status');
+assert(!routingHtml.includes('Foreign Vendor'),'Do not offer vendors from another company');
+assert(manufacturing.includes('S.draft.work_routes=')&&manufacturing.includes('data-mfg-route'),
+ 'Vendor routing must persist with the Manufacturing Order Draft');
+const routingMigration=fs.readFileSync('supabase/migrations/20261210_mo_vendor_routing.sql','utf8');
+assert(routingMigration.includes("m.payload->'work_routes'->>node.code")&&
+ routingMigration.includes("allowed_vendor.company_id=p_company"),
+ 'Server approval must apply selected routing only from the same company Vendor Master');
+
 const unknown=api.render(mo,{...data,balances:[]});
 assert(unknown.includes('Stock not reconciled'),'Unrecorded stock must not silently equal zero');
 assert(!unknown.includes('Short 0.2'),'Unrecorded stock must not be presented as shortage');
@@ -78,4 +92,4 @@ assert(css.includes('.gr-mfg-mo-activity')&&css.includes('position:sticky'),
 assert(shell.indexOf('greenrich-manufacturing-mo-reference.js?')<
  shell.indexOf('greenrich-manufacturing.js?'),'Load reference renderer before Manufacturing workspace');
 assert(shell.includes('greenrich-manufacturing-mo-reference.css?'),'Load MO screenshot layout CSS');
-console.log('PASS: Reference MO Detail renders 4 summary cards, multilevel BOM, shortage and stock-unknown, draft WO preview, approved WO links and record-scoped Activity.');
+console.log('PASS: Reference MO Detail renders 4 summary cards, multilevel BOM, shortage and stock-unknown, draft WO preview, approved WO links and record-scoped Activity and vendor routing.');
