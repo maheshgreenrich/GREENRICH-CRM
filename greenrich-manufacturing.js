@@ -141,7 +141,9 @@
   const d=S.draft||blank(),existing=!!S.selected,stage=S.selected?.status||'Draft',readOnly=stage!=='Draft'||!access(existing?'edit':'create');
   const company=S.selected?.company_id||S.company;
   const choices=byCompany(S.products).filter(x=>x.company_id===company);
-  const boms=byCompany(S.boms).filter(x=>x.company_id===company&&x.payload?.parent_code===d.product_code);
+  const selectedProduct=S.products.find(x=>x.company_id===company&&x.code===d.product_code);
+  const bomCodes=[d.product_code,...(selectedProduct?.sku_aliases||[])].map(norm);
+  const boms=byCompany(S.boms).filter(x=>x.company_id===company&&bomCodes.includes(norm(x.payload?.parent_code)));
   const revisions=[...new Set(boms.map(x=>x.payload?.revision||'Draft 0'))];
   const statusInfo=stage==='Cancelled'?' · Cancelled':'';
   const creator=S.users.find(u=>u.id===S.selected?.created_by||u.id===d.created_by);
@@ -159,6 +161,7 @@
    '</div>'+steps(stage)+'<small>'+esc(statusInfo)+'</small></div>'+
    '<div class="gr-mfg-detail-grid"><div class="gr-mfg-document">'+
    '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+ (existing?'<p class="gr-mfg-muted">Created on: '+esc(S.selected.created_at?new Date(S.selected.created_at).toLocaleString('en-IN'):'Not recorded')+' · Created by: '+esc(createdBy)+'</p>':'')+
+   (d.bom_needs_review?'<p class="gr-mfg-hint" role="alert">BOM mapping is pending Engineering review. Planning is allowed; production confirmation is blocked.</p>':'')+
    '<div class="gr-mfg-grid">'+
    '<label class="gr-mfg-field"><span>Source Sales Order</span><select data-mo-field="source_sale_id"'+(readOnly?' disabled':'')+'>'+saleOptions()+'</select><small>Live CRM source · select an SO to fill product and quantity.</small></label>'+
    '<label class="gr-mfg-field"><span>Product <sup>*</sup></span><select data-mo-field="product_code"'+(readOnly?' disabled':'')+'>'+productOptions(company,d.product_code,true)+'</select></label>'+
@@ -373,7 +376,7 @@
      const p=r.payload||{},code=String(p.sku||p.code||r.record_id).trim();
      if(!code)return;
      byKey.set(r.company_id+'|'+code.toLowerCase(),{
-       company_id:r.company_id,id:r.record_id,code,name:p.name||code,stage:p.material_type||'FG',uom:p.uom||'nos'
+       company_id:r.company_id,id:r.record_id,code,name:p.name||code,stage:p.material_type||'FG',uom:p.uom||'nos',sku_aliases:Array.isArray(p.sku_aliases)?p.sku_aliases:[]
      });
    });
    S.materials.forEach(r=>{
@@ -397,7 +400,7 @@
   if(S.selected&&S.selected.company_id!==company)throw Error('Manufacturing company cannot change');
   const product=S.products.find(x=>x.company_id===company&&(norm(x.code)===norm(p.sku||p.product_code)||(p.product_id&&x.id===p.product_id)));
   if(!product)throw Error('Selected Sales Order product not found in Inventory');
-  if(S.draft.product_code!==product.code){S.draft.components=[];S.draft.workorders=[];S.draft.byproducts=[];S.draft.bom_revision=''}
+  if(S.draft.product_code!==product.code){S.draft.components=[];S.draft.workorders=[];S.draft.byproducts=[];S.draft.bom_revision='';S.draft.bom_needs_review=false}
   S.company=company;S.draft.source_sale_id=id;S.draft.source='SO '+saleRef(row);
   S.draft.product_code=product.code;S.draft.product_name=product.name;S.draft.uom=product.uom||'nos';S.draft.quantity=String(p.qty||1);draw();
  }
@@ -425,7 +428,7 @@
      S.draft.product_code=code;
     const product=S.products.find(x=>x.company_id===company&&x.code===code);
      S.draft.product_name=product?.name||code;S.draft.uom=product?.uom||'nos';
-    S.draft.bom_revision='';
+    S.draft.bom_revision='';S.draft.bom_needs_review=false;
     draw();
    }else if(field==='responsible_id'){
     const assignee=S.users.find(u=>u.id===el.value);
@@ -442,6 +445,9 @@
   if(!S.draft||S.busy)return;
   try{
    validateDraft(S.draft);
+   // Unverified demo mappings may be inspected and saved as a Draft plan only.
+   // Engineering release is required before confirming any plan built from them.
+   if(status==='Confirmed'&&S.draft.bom_needs_review)throw Error('This BOM mapping needs Engineering verification. You may save a Draft, but cannot confirm production from unapproved components.');
    if(S.draft.source_sale_id){
     const sale=(S.sales||[]).find(r=>r.company_id===(S.selected?.company_id||S.company)&&r.record_id===S.draft.source_sale_id);
     if(!sale||!openSale(sale))throw Error('Linked Sales Order was cancelled or completed. Refresh before saving.');
@@ -492,12 +498,21 @@
  }
  function addBOM(){
   const d=S.draft,co=S.selected?.company_id||S.company;
-  const candidates=S.boms.filter(r=>r.company_id===co&&r.payload?.parent_code===d.product_code&&
+  const selectedProduct=S.products.find(x=>x.company_id===co&&x.code===d.product_code);
+  const refs=[d.product_code,...(selectedProduct?.sku_aliases||[])].map(norm);
+  const candidates=S.boms.filter(r=>r.company_id===co&&refs.includes(norm(r.payload?.parent_code))&&
    (d.bom_revision===''||r.payload?.revision===d.bom_revision));
-  const approved=candidates.filter(r=>r.payload?.status==='Validated'&&!r.payload?.needs_review);
-  if(!approved.length){notice('No verified BOM lines available for this product. Please validate BOM mapping before loading components.',true);return}
-  S.draft.components=approved.map(r=>({code:r.payload.child_code,qty:r.payload.qty,uom:r.payload.uom||'nos',note:r.payload.notes||''}));
-  S.problem='';draw();
+  if(!candidates.length){notice('No BOM is mapped to this exact product SKU. Set up its BOM in Inventory first.',true);return}
+  const revisions=[...new Set(candidates.map(r=>r.payload?.revision||'Draft 0'))];
+  if(!d.bom_revision&&revisions.length>1){notice('Select a single BOM revision before loading its components.',true);return}
+  const approved=candidates.every(r=>r.payload?.status==='Validated'&&!r.payload?.needs_review);
+  S.draft.components=candidates.map(r=>({
+   code:r.payload.child_code,qty:r.payload.qty,uom:r.payload.uom||'nos',note:r.payload.notes||''
+  }));
+  S.draft.bom_revision=d.bom_revision||revisions[0];
+  S.draft.bom_needs_review=!approved;
+  S.problem=approved?'':'BOM components loaded for DRAFT PLANNING only. Engineering review is required before MO confirmation.';
+  draw();
  }
  async function createPR(form){
   if(S.busy)return;
