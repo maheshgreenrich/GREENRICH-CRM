@@ -247,7 +247,9 @@
    (eng?engineeringPanel(eng,canReview):'')+
    (existing&&window.GreenRichMOReference?window.GreenRichMOReference.render(S.selected,{
      products:S.products,materials:S.materials,boms:S.boms,balances:S.prodBalances,
-     work:S.work,users:S.users,activities:S.moActivities,editOpen:S.moEditOpen
+     work:S.work,users:S.users,activities:S.moActivities,editOpen:S.moEditOpen,
+     routes:S.draft?.work_routes||{},vendors:S.vendors,
+     canEdit:S.selected.status==='Draft'&&access('edit')
    }):'')+
    (!existing||S.moEditOpen?'<div class="gr-mfg-detail-grid gr-mfg-mo-editor"><div class="gr-mfg-document">'+
    '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+ (existing?'<p class="gr-mfg-muted">Created on: '+esc(S.selected.created_at?new Date(S.selected.created_at).toLocaleString('en-IN'):'Not recorded')+' · Created by: '+esc(createdBy)+
@@ -852,6 +854,16 @@
   host.addEventListener('change',e=>{
    const el=e.target;
    if(el.matches('[data-mfg-status]')){S.statusFilter=el.value;draw()}
+   else if(el.matches('[data-mfg-route]')){
+    const mo=S.selected,code=String(el.dataset.mfgRoute||'').trim(),vendor=String(el.value||'').trim();
+    if(!mo||mo.status!=='Draft'||!access('edit')||!code||!vendor)return;
+    const plans=window.GreenRichMOReference?.plan(mo,{
+      products:S.products,materials:S.materials,boms:S.boms,balances:S.prodBalances
+    })?.tasks||[];
+    if(!plans.some(x=>norm(x.code)===norm(code)))return notice('This Work Order is not in the current MO BOM plan.',true);
+    S.draft.work_routes={...(S.draft.work_routes||{}),[code]:vendor};
+    el.title='Routing changed. Click Save Draft to store it before approval.';
+   }
    else if(el.matches('[data-mo-field],[data-mfg-line]'))readField(el);
   });
   host.addEventListener('submit',e=>{
