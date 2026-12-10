@@ -618,7 +618,21 @@
    const section=b.dataset.mfgSection;
    if(section&&(sections.includes(section)||(S.ctx.workspace==='purchase'&&section==='purchase'))){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.section=section;S.screen='list';S.selected=null;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.draft=null;S.problem='';draw();return}
    if(b.dataset.mfgSub){if((SUBS[S.section]||[]).some(x=>x[0]===b.dataset.mfgSub)){if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;S.sub[S.section]=b.dataset.mfgSub;S.selectedWork=null;S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;draw()}return}
-   if(b.dataset.mfgOverview){if(b.dataset.mfgOverview==='purchase'&&S.ctx.workspace!=='purchase'){S.ctx.openPurchase?.();return}S.section=b.dataset.mfgOverview;if(b.dataset.mfgOverviewSub&&S.sub[S.section])S.sub[S.section]=b.dataset.mfgOverviewSub;draw();return}
+   if(b.hasAttribute('data-mfg-overview-new-po')){S.ctx.openPurchase?.('po',true);return}
+   if(b.hasAttribute('data-mfg-overview-products')){S.ctx.openInventory?.();return}
+   if(b.dataset.mfgOverview){
+    if(b.dataset.mfgOverview==='purchase'&&S.ctx.workspace!=='purchase'){
+     S.ctx.openPurchase?.(b.dataset.mfgOverviewSub||'po');return;
+    }
+    if(b.dataset.mfgOverview==='inventory'){S.ctx.openInventory?.();return}
+    if(b.dataset.mfgOverview==='dispatch'){S.ctx.openDispatch?.();return}
+    if(!sections.includes(b.dataset.mfgOverview))return;
+    if(window.GreenRichProduction?.leave&&!window.GreenRichProduction.leave())return;
+    S.section=b.dataset.mfgOverview;S.screen='list';S.selected=null;S.selectedWork=null;
+    S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;
+    if(b.dataset.mfgOverviewSub&&S.sub[S.section])S.sub[S.section]=b.dataset.mfgOverviewSub;
+    draw();return
+   }
    if(b.hasAttribute('data-mfg-vendor-back')){S.selectedVendor=null;draw();return}
    if(b.dataset.mfgVendorOpen){const x=S.vendors.find(v=>v.record_id===b.dataset.mfgVendorOpen&&v.company_id===b.dataset.mfgRecordCompany&&inScope(v.company_id));if(x){S.selectedVendor={id:x.record_id,company:x.company_id};draw()}return}
    if(b.hasAttribute('data-mfg-scrap-back')){S.selectedScrap=null;draw();return}
@@ -630,7 +644,7 @@
    if(b.hasAttribute('data-mfg-work-back')){S.selectedWork=null;draw();return}
    if(b.hasAttribute('data-mfg-work-audit')){const w=S.work.find(x=>x.record_id===S.selectedWork&&inScope(x.company_id));if(w)window.GreenRichERPActivity?.open({companyId:w.company_id,entityTable:'gr_ops_records',recordType:'work_order',entityId:w.record_id,recordLabel:w.payload?.work_order_no||w.payload?.work_order_ref||w.record_id});return}
    if(b.hasAttribute('data-mfg-audit')){if(S.selected)window.GreenRichERPActivity?.open({companyId:S.selected.company_id,entityTable:'gr_manufacturing_orders',entityId:S.selected.id,recordLabel:ref(S.selected)});return}
-   if(b.hasAttribute('data-mfg-new')){
+   if(b.hasAttribute('data-mfg-new')||b.hasAttribute('data-mfg-overview-new-mo')){
     S.section='orders';S.screen='detail';S.selected=null;S.tab='components';S.draft=blank();S.draft.responsible=S.ctx.userName||'';S.draft.responsible_id=S.ctx.userId||'';S.problem='';
     draw();return}
    if(b.hasAttribute('data-mfg-open')){
@@ -650,10 +664,14 @@
    if(b.hasAttribute('data-mfg-bom-components')){addBOM();return}
   });
   await load();
-  restoreDetailLocation();S.persistenceReady=true;draw();
+  restoreDetailLocation();
+  if(ctx.workspace==='purchase'&&['pr','po','grn'].includes(ctx.initialPurchaseTab||'')){
+   S.section='purchase';S.sub.purchase=ctx.initialPurchaseTab;S.purchaseDetail=null;
+  }
+  S.persistenceReady=true;draw();
   // Deliberately no polling: a Purchase Order or Work Order detail is never reset to its list.
   // Explicit user actions and manual reloads are the only refresh triggers.
 
  }
- window.GreenRichManufacturing={mount,validateDraft,formatReference:ref,sections:[...sections],tabs:[...tabs]};
+ window.GreenRichManufacturing={mount,validateDraft,overviewMetrics,formatReference:ref,sections:[...sections],tabs:[...tabs]};
 })();
