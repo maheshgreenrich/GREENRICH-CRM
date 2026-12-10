@@ -482,7 +482,7 @@
    '<div><b>'+direct.length+'</b> Components <span class="gr-ir-muted">· '+direct.filter(x=>byCode.get(key(x.child_code))?.stage!=='RM').length+' Sub Assemblies</span></div>'+
    '<button type="button" data-inv-bom-overview>☰ BoM Overview</button></div>';
   if(isOverview){
-   return '<section class="gr-inv-bom-connected"><h3>BoM Overview · '+esc(item.name)+'</h3>'+
+   return '<section class="gr-inv-bom-connected"><h3>Multi-level BOM explosion · '+esc(item.name)+'</h3>'+
     '<p>Complete hierarchy for 1 '+esc(item.unit)+'. Each component opens its own Inventory page. This is planning information, not an approved production issue.</p>'+
     table(['Product / Component','Type','Quantity','On Hand','Availability','Operation','Vendor'],explode(canonical,1,0,[]))+'</section>';
   }
@@ -516,14 +516,14 @@
   }
   let body='';
   if(tab==='components')body=table(['Component','Type','Quantity','Engineering status',''],quantities)+
-   (item.stage==='RM'?'<p>Raw materials do not have a manufacturing BOM.</p>':add||'<p>No components configured for this product.</p>');
+   (item.stage==='RM'?'<p>Raw materials do not have a manufacturing BOM.</p>':add||'<p>No BOM is configured for this exact SKU. Add only verified components for this product.</p>');
   if(tab==='operations')body='<h4>Operations</h4>'+
    table(['Operation / Work Centre','Component','Vendor / Source'],direct.map(p=>'<tr><td>'+esc(p.operation||byCode.get(key(p.child_code))?.material?.operation||'Not configured')+'</td><td>'+makeLink(p.child_code)+'</td><td>'+esc(p.source_type||byCode.get(key(p.child_code))?.material?.preferred_vendor||'Not configured')+'</td></tr>'))+
    '<p class="gr-ir-muted">Operations and work centres are linked to the matching BOM and Inventory component. Actual Work Orders remain in Manufacturing.</p>';
   if(tab==='byproducts')body='<h4>By-products</h4><p class="gr-inv-bom-note">No by-products are mapped in this BOM. Scrap and rejected quantities are recorded through actual Job Work and Quality transactions.</p>';
   if(tab==='misc')body='<h4>Miscellaneous</h4>'+
    '<div class="gr-inv-bom-summary"><article><small>Revision</small><strong>'+esc(revisions.join(', ')||'Not configured')+'</strong></article><article><small>Component lines</small><strong>'+direct.length+'</strong></article><article><small>Engineering status</small><strong>'+esc(direct.some(x=>x.needs_review)?'Review pending':'Check line statuses')+'</strong></article></div>'+
-   (usedIn.length?'<h4>Used in</h4>'+table(['Parent product','Qty per parent','Revision'],usedIn.map(r=>'<tr><td>'+makeLink(r.payload.parent_code)+'</td><td>'+fmt(r.payload.qty)+' '+esc(r.payload.uom||item.unit)+'</td><td>'+esc(r.payload.revision||'—')+'</td></tr>')):'<p>No parent product uses this item.</p>');
+   (usedIn.length?'<h4>Used in assemblies</h4>'+table(['Parent product','Qty per parent','Revision'],usedIn.map(r=>'<tr><td>'+makeLink(r.payload.parent_code)+'</td><td>'+fmt(r.payload.qty)+' '+esc(r.payload.uom||item.unit)+'</td><td>'+esc(r.payload.revision||'—')+'</td></tr>')):'<p>No parent product uses this item.</p>');
   return '<section class="gr-inv-bom-connected">'+
    '<nav class="gr-ir-crumb"><button type="button" data-inv-bom-list-back>Products / '+esc(item.name)+' / Bill of Materials</button><span>/ '+esc(item.name)+'</span></nav>'+
    overviewButtons+
