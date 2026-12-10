@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,startNewPurchaseOrder:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[],engineeringOpen:false});
+ const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,startNewPurchaseOrder:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[],engineeringOpen:false,moEditOpen:false,moActivities:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -245,7 +245,11 @@
     :'<span>'+pill(derivedStage)+'</span>')+
    '</div>'+steps(derivedStage)+'<small>'+esc(statusInfo)+'</small></div>'+
    (eng?engineeringPanel(eng,canReview):'')+
-   '<div class="gr-mfg-detail-grid"><div class="gr-mfg-document">'+
+   (existing&&window.GreenRichMOReference?window.GreenRichMOReference.render(S.selected,{
+     products:S.products,materials:S.materials,boms:S.boms,balances:S.prodBalances,
+     work:S.work,users:S.users,activities:S.moActivities,editOpen:S.moEditOpen
+   }):'')+
+   (!existing||S.moEditOpen?'<div class="gr-mfg-detail-grid gr-mfg-mo-editor"><div class="gr-mfg-document">'+
    '<header class="gr-mfg-document-title"><span class="gr-mfg-star">☆</span><h2>'+esc(existing?ref(S.selected):'New')+'</h2></header>'+ (existing?'<p class="gr-mfg-muted">Created on: '+esc(S.selected.created_at?new Date(S.selected.created_at).toLocaleString('en-IN'):'Not recorded')+' · Created by: '+esc(createdBy)+
       (d.approved_by?' · Approved by: '+esc(S.users.find(u=>u.id===d.approved_by)?.full_name||S.users.find(u=>u.id===d.approved_by)?.username||d.approved_by)+
         ' · Approved on: '+esc(d.approved_at?new Date(d.approved_at).toLocaleString('en-IN'):'Not recorded'):'')+
@@ -262,7 +266,7 @@
    '</div>'+
    '<div class="gr-mfg-info">Source: '+esc(d.source||'Not linked')+' · '+(boms.some(b=>b.payload?.needs_review)?'BOM mapping needs verification':'BOM lines: '+boms.length)+'</div>'+
    '<div class="gr-mfg-edit-zone">'+orderTabs()+'</div>'+
-   '</div></div>';
+   '</div></div>':'');
  }
  // Resolve a single Inventory product within its legal company; SKU aliases
  // only bridge verified product/BOM mappings, never merge two masters.
@@ -581,17 +585,22 @@
     db.from('gr_profiles').select('id,full_name,username,active,company_ids').eq('active',true).limit(1000)
    ]);
    if(mo.error)throw Error('Manufacturing Orders: '+mo.error.message);
-   const [sr,er,dr,dispatchResult,balanceResult]=await Promise.allSettled([
+   const [sr,er,dr,dispatchResult,balanceResult,activityResult]=await Promise.allSettled([
     loadAllRows(()=>db.from('gr_crm_records').select('company_id,record_id,payload').eq('kind','sales').in('company_id',cos)),
     Promise.resolve().then(()=>db.from('gr_production_events').select('company_id,material_id,product_id,movement,quantity,reference,created_at').in('company_id',cos).in('movement',['WASTAGE','SCRAP','REJECTED']).order('created_at',{ascending:false}).limit(300)),
     loadAllRows(()=>db.from('gr_production_documents').select('id,company_id,kind,number,status,payload,created_at,updated_at').in('company_id',cos)),
     loadAllRows(()=>db.from('gr_dispatch_orders').select('id,company_id,status').in('company_id',cos)),
-    loadAllRows(()=>db.from('gr_production_balances').select('company_id,material_id,quantity').in('company_id',cos))
+    loadAllRows(()=>db.from('gr_production_balances').select('company_id,material_id,quantity').in('company_id',cos)),
+    Promise.resolve().then(()=>db.from('gr_erp_activity')
+      .select('company_id,entity_id,action,field_name,actor_id,occurred_at')
+      .eq('entity_table','gr_manufacturing_orders').in('company_id',cos)
+      .order('occurred_at',{ascending:false}).limit(400))
    ]);
    S.sales=sr.status==='fulfilled'?sr.value:null;
    S.docs=dr.status==='fulfilled'?dr.value:[];
    S.dispatch=dispatchResult.status==='fulfilled'?dispatchResult.value:null;
    S.prodBalances=balanceResult.status==='fulfilled'?balanceResult.value:null;
+   S.moActivities=activityResult.status==='fulfilled'&&!activityResult.value.error?activityResult.value.data||[]:[];
    S.overviewPartial=[...(dr.status==='fulfilled'?[]:['PO / GRN']),
     ...(dispatchResult.status==='fulfilled'?[]:['Dispatch']),
     ...(balanceResult.status==='fulfilled'?[]:['Production balances']),
@@ -712,7 +721,7 @@
    if(error)throw Error(error.message);
    if(!data)throw Error('This Manufacturing Order was changed elsewhere. Reload and try again.');
    S.selected=data;S.draft={...blank(),...data.payload};
-   S.screen='detail';S.problem='';
+   S.screen='detail';S.moEditOpen=false;S.problem='';
    await load();
    S.problem='';draw();
   }catch(err){S.problem=err.message;draw()}finally{S.busy=false}
@@ -853,6 +862,7 @@
   host.addEventListener('click',e=>{
    const b=e.target.closest('button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open],tr[data-mfg-work-from-mo]');
    if(!b||b.disabled)return;
+   if(b.hasAttribute('data-mfg-mo-edit')){S.moEditOpen=!S.moEditOpen;draw();return}
    if(b.hasAttribute('data-mfg-engineering-toggle')){S.engineeringOpen=!S.engineeringOpen;draw();return}
    if(b.hasAttribute('data-mfg-engineering-close')){S.engineeringOpen=false;draw();return}
    if(b.dataset.mfgStatusTab){S.statusFilter=b.dataset.mfgStatusTab;draw();return}
@@ -901,7 +911,7 @@
     draw();return}
    if(b.hasAttribute('data-mfg-open')){
     S.selected=S.rows.find(x=>x.id===b.dataset.mfgOpen)||null;
-    if(S.selected){S.draft={...blank(),...(S.selected.payload||{})};S.tab='components';S.screen='detail';S.engineeringOpen=false;S.problem='';draw()}return}
+    if(S.selected){S.draft={...blank(),...(S.selected.payload||{})};S.tab='components';S.screen='detail';S.engineeringOpen=false;S.moEditOpen=false;S.problem='';draw()}return}
    if(b.hasAttribute('data-mfg-back')){S.screen='list';S.selected=null;S.draft=null;S.company=S.ctx.scope==='all'?'all':S.company;S.problem='';draw();return}
    if(b.hasAttribute('data-mfg-save')){void persist('Draft');return}
    if(b.dataset.mfgReview){void reviewMO(b.dataset.mfgReview);return}
