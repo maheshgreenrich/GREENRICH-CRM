@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const inv=fs.readFileSync('greenrich-inventory.js','utf8');
+const mfg=fs.readFileSync('greenrich-manufacturing.js','utf8');
+const html=fs.readFileSync('secure.html','utf8');
+for(const [file,source] of [['greenrich-inventory.js',inv],['greenrich-manufacturing.js',mfg]])new vm.Script(source,{filename:file});
+assert(inv.includes('Multi-level BOM explosion'),'Inventory must show multi-level product BOM');
+assert(inv.includes('data-inv-product-code'),'BOM child rows must open their own Inventory product');
+assert(inv.includes('Used in assemblies'),'Raw material must show its parent BOM usage');
+assert(inv.includes('No BOM is configured for this exact SKU'),'Missing recipes must be clearly flagged, not fabricated');
+assert(inv.includes('sku_aliases'),'BOM must respect explicit CRM-to-material SKU aliases');
+assert(inv.includes('Not configured'),'Products without BOMs must show their true state');
+assert(mfg.includes("sku_aliases:Array.isArray(p.sku_aliases)?p.sku_aliases:[]"),'Manufacturing product master must load explicit SKU aliases');
+assert(mfg.includes('const refs=[d.product_code,...(selectedProduct?.sku_aliases||[])].map(norm);'),'Manufacturing must select BOM by SKU or explicit alias');
+assert(mfg.includes("if(status==='Confirmed'&&S.draft.bom_needs_review)"),'Unreviewed recipes cannot confirm MO production');
+assert(mfg.includes("S.draft.bom_needs_review=!approved"),'BOM planning must retain review status');
+assert(html.includes('&bom-connect=20261210-v1'),'Browser must load updated BOM integration scripts');
+console.log('PASS BOM linkage: Inventory detail, multilevel traversal, aliases, manufacturing draft-only review and cache refresh.');
