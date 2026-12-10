@@ -10,7 +10,7 @@
  const stages=['FG','SFG','IM','RM'],names={FG:'Final / Saleable',SFG:'Semi-finished',IM:'Intermediate',RM:'Raw Material / Purchasable'};
  const type=x=>x==='RW'?'RM':stages.includes(x)?x:'RM';
  const uid=()=>crypto.randomUUID();
- const S={root:null,ctx:null,tab:'catalog',scope:'',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
+ const S={root:null,ctx:null,tab:'catalog',scope:'',bomTab:'components',items:[],bom:[],locations:[],balances:[],movements:[],pos:[],jobWork:[],sales:null,dispatch:null,requisitions:[],prodBalances:[],focus:null,filter:'',materialFilter:'all',view:'cards',detailTab:'general',creating:false,createTab:'general',newPhotoUrl:null,busy:false,persistenceReady:false,receipts:[],mos:null,workOrders:[],productionEvents:[],graphMode:'bar',graphCumulative:false,reportDoc:null};
  const locName=id=>S.locations.find(x=>x.id===id)?.name||'—';
  const inScope=x=>S.scope==='all'||x.company_id===S.scope;
  const companyName=id=>S.ctx.companyName(id);
@@ -30,7 +30,7 @@
  async function load(){
   const [products,materials,locations,balances,movements,docs,aggregates]=await Promise.all([
    rows('gr_crm_records','company_id,record_id,payload',q=>q.eq('kind','products')),
-   rows('gr_ops_records','company_id,kind,record_id,payload',q=>q.in('kind',['material','bom','requisition','work_order'])),
+   rows('gr_ops_records','company_id,kind,record_id,payload,updated_at',q=>q.in('kind',['material','bom','requisition','work_order'])),
    rows('gr_inventory_locations'),
    rows('gr_inventory_location_balances'),
    rows('gr_inventory_location_movements','*',q=>q.order('posted_at',{ascending:false})),
@@ -453,61 +453,85 @@
     throw Error('This product code already exists in the selected company.');
   return code;
  }
- function productBom(item,edges){
+ function productBom(item,edges,isOverview=false){
   const same=S.items.filter(x=>x.company_id===item.company_id);
   const aliases=x=>[x.code,...(Array.isArray(x.material?.sku_aliases)?x.material.sku_aliases:[])].map(key);
   const byCode=new Map();
   same.forEach(x=>aliases(x).forEach(code=>{if(!byCode.has(code)||x.original==='ops')byCode.set(code,x)}));
-  const children=same.filter(x=>x.id!==item.id&&x.original==='ops'&&stages.indexOf(x.stage)>stages.indexOf(item.stage));
-  const direct=edges.map(r=>r.payload||{});
+  const direct=edges.map(r=>({...r.payload,record_id:r.record_id}));
   const parents=new Set(aliases(item));
   const usedIn=S.bom.filter(r=>r.company_id===item.company_id&&parents.has(key(r.payload?.child_code)));
-  const link=(code)=>{
+  const canonical=direct[0]?.parent_code||item.code;
+  const makeLink=(code)=>{
    const child=byCode.get(key(code));
    return child?'<button type="button" class="gr-inv-bom-link" data-inv-product-code="'+esc(code)+'" data-inv-company="'+esc(item.company_id)+'">'+esc(code)+' · '+esc(child.name)+'</button>':
-    '<span class="gr-inv-bom-missing">'+esc(code)+' · No matching inventory record</span>';
+    '<span class="gr-inv-bom-missing">'+esc(code)+' · Inventory item missing</span>';
   };
-  const rows=direct.map(p=>{
-   const child=byCode.get(key(p.child_code));
-   const review=p.needs_review||String(p.status||'').toLowerCase()!=='validated';
-   return '<tr><td>'+link(p.child_code)+'</td><td>'+esc(child?.stage||'Not linked')+'</td><td class="numeric">'+fmt(p.qty)+' '+esc(p.uom||child?.unit||'')+'</td><td>'+esc(p.revision||'—')+'</td><td>'+esc(p.operation||child?.material?.operation||'—')+'</td><td><span class="'+(review?'gr-inv-bom-review':'gr-inv-bom-ready')+'">'+(review?'Needs engineering review':'Validated')+'</span></td></tr>';
-  });
-  const all=S.bom.filter(r=>r.company_id===item.company_id);
-  const listByParent=new Map();
-  all.forEach(r=>{const p=r.payload||{},code=key(p.parent_code);if(!listByParent.has(code))listByParent.set(code,[]);listByParent.get(code).push(p)});
-  const maxDepth=12;
+  const all=S.bom.filter(r=>r.company_id===item.company_id),map=new Map();
+  all.forEach(r=>{const c=key(r.payload?.parent_code);if(!map.has(c))map.set(c,[]);map.get(c).push(r.payload)});
   const explode=(code,qty,depth,trail)=>{
-   const part=byCode.get(key(code)),id=key(code),cycle=trail.includes(id);
-   const cls=cycle?'gr-inv-bom-review':'';
-   const rendered='<tr class="'+cls+'"><td style="padding-left:'+(depth*20+12)+'px">'+link(code)+'</td><td>'+esc(part?.stage||'Unknown')+'</td><td class="numeric">'+fmt(qty)+' '+esc(part?.unit||'')+'</td><td>'+esc(part?.material?.operation||part?.material?.op||'—')+'</td><td>'+esc(part?.material?.preferred_vendor||part?.material?.vendor||'—')+'</td></tr>';
-   if(cycle||depth>=maxDepth)return rendered;
-   return rendered+(listByParent.get(id)||[]).map(l=>explode(l.child_code,qty*Number(l.qty||0),depth+1,[...trail,id])).join('');
+   const part=byCode.get(key(code)),cycled=trail.includes(key(code)),rows=[];
+   const state=part?part.aggregate===null||part.aggregate===undefined?'Not recorded':Number(part.aggregate)>=qty?'Available':'Short '+fmt(Math.max(0,qty-Number(part.aggregate))):'Unknown';
+   rows.push('<tr><td style="padding-left:'+(depth*21+10)+'px">'+makeLink(code)+'</td><td>'+esc(part?.stage||'Unknown')+'</td><td>'+fmt(qty)+' '+esc(part?.unit||'')+'</td><td>'+esc(part?.aggregate??'—')+'</td><td>'+esc(state)+'</td><td>'+esc(part?.stage==='RM'?'Purchase':part?.material?.operation||part?.material?.op||'—')+'</td><td>'+esc(part?.material?.preferred_vendor||part?.material?.vendor||'—')+'</td></tr>');
+   if(cycled||depth>=12)return rows;
+   (map.get(key(code))||[]).forEach(l=>rows.push(...explode(l.child_code,qty*Number(l.qty||0),depth+1,[...trail,key(code)])));
+   return rows;
   };
-  const canonical=direct[0]?.parent_code||item.code;
-  let form='';
+  const revisions=[...new Set(direct.map(x=>x.revision||'Draft 0'))];
+  const overviewButtons='<div class="gr-inv-bom-overview-bar">'+
+   '<div><b>'+direct.length+'</b> Components <span class="gr-ir-muted">· '+direct.filter(x=>byCode.get(key(x.child_code))?.stage!=='RM').length+' Sub Assemblies</span></div>'+
+   '<button type="button" data-inv-bom-overview>☰ BoM Overview</button></div>';
+  if(isOverview){
+   return '<section class="gr-inv-bom-connected"><h3>BoM Overview · '+esc(item.name)+'</h3>'+
+    '<p>Complete hierarchy for 1 '+esc(item.unit)+'. Each component opens its own Inventory page. This is planning information, not an approved production issue.</p>'+
+    table(['Product / Component','Type','Quantity','On Hand','Availability','Operation','Vendor'],explode(canonical,1,0,[]))+'</section>';
+  }
+  const m=item.material||{},editable=S.ctx.can('stock','edit'),type=m.bom_type||'mfg';
+  const typeLabels=[['mfg','Manufacture this product'],['kit','Kit'],['sub','Subcontracting']];
+  const typeRadio=typeLabels.map(([value,label])=>'<label class="gr-ir-radio"><input type="radio" name="gr-ir-bom-type" value="'+esc(value)+'" data-inv-bom-type'+(value===type?' checked':'')+(editable?'':' disabled')+'> '+label+'</label>').join('');
+  const children=same.filter(x=>x.original==='ops'&&x.id!==item.id&&stages.indexOf(x.stage)>stages.indexOf(item.stage));
+  const editAllowed=editable&&canonical===item.code;
+  const tab=S.bomTab||'components';
+  const tabs=[['components','Components'],['operations','Operations'],['byproducts','By-products'],['misc','Miscellaneous']];
+  const quantities=direct.map(p=>{
+   const child=byCode.get(key(p.child_code));
+   const status=p.needs_review||key(p.status)!=='validated'?'Needs engineering review':'Validated';
+   const qty=editAllowed?'<input type="number" min="0.000001" step="any" data-inv-bom-qty="'+esc(p.record_id)+'" aria-label="Quantity for '+esc(p.child_code)+'" value="'+esc(p.qty)+'">':fmt(p.qty);
+   const remove=editAllowed&&S.ctx.can('stock','delete')?'<button type="button" class="gr-ir-remove" data-inv-bom-remove="'+esc(p.record_id)+'" title="Remove draft component">×</button>':'';
+   return '<tr><td>'+makeLink(p.child_code)+'</td><td>'+esc(child?.stage||'—')+'</td><td>'+qty+' '+esc(p.uom||child?.unit||'')+'</td><td>'+esc(status)+'</td><td>'+remove+'</td></tr>';
+  });
+  let add='';
   if(item.stage!=='RM'&&canonical!==item.code){
-   form='<p class="gr-inv-bom-note">This sales product is linked to reference BOM <b>'+esc(canonical)+'</b>. The SKU remains '+esc(item.code)+'. Edit components in the original reference product to avoid duplicate recipes.</p>';
+   add='<p class="gr-inv-bom-note">This sales product uses BOM reference <b>'+esc(canonical)+'</b>. Original SKU <b>'+esc(item.code)+'</b> is kept unchanged. Edit original reference materials rather than duplicating a BOM.</p>';
   }else if(item.stage!=='RM'&&children.length&&S.ctx.can('stock','create')){
    const childOptions=children.map(c=>'<option value="'+esc(item.company_id+'|'+c.id)+'" data-uom="'+esc(c.unit)+'">'+esc(c.code+' · '+c.name+' ['+c.stage+']')+'</option>').join('');
    const unitOptions=[...new Set(children.map(x=>x.unit))].map(u=>'<option value="'+esc(u)+'">'+esc(u)+'</option>').join('');
-   form='<form data-inv-bom class="gr-inv-form"><h4>Add BOM component · '+esc(item.name)+'</h4>'+
-    '<p>Parent product is fixed. New lines remain Draft until approved for manufacturing.</p>'+
-    '<input type="hidden" name="company" value="'+esc(item.company_id)+'"><input type="hidden" name="parent" value="'+esc(item.company_id+'|'+item.id)+'">'+
+   add='<form data-inv-bom class="gr-inv-form"><h4>Add a line</h4><input type="hidden" name="company" value="'+esc(item.company_id)+'"><input type="hidden" name="parent" value="'+esc(item.company_id+'|'+item.id)+'">'+
     '<div class="gr-inv-grid"><label>Component<select name="child" required>'+childOptions+'</select></label>'+
-    '<label>Quantity per product<input type="number" name="qty" min="0.000001" step="0.000001" required></label>'+
-    '<label>Component unit<select name="uom">'+unitOptions+'</select></label>'+
-    e('revision','BOM revision','R1')+e('operation','Operation / work centre','',false)+
-    e('source','Make / Buy / Job work','',false)+e('notes','Remarks','',false)+'</div><button type="submit">Save Draft BOM Line</button></form>';
+    '<label>Quantity per product<input type="number" name="qty" min="0.000001" step="any" required></label>'+
+    '<label>UoM<select name="uom">'+unitOptions+'</select></label>'+
+    e('revision','Revision',revisions[0]||'R1')+e('operation','Operation','',false)+
+    e('source','Make / Buy / Job work','',false)+e('notes','Notes','',false)+'</div>'+
+    '<button type="submit">Save Draft BOM Component</button></form>';
   }
-  const count=direct.length;
-  return '<section class="gr-inv-bom-connected"><h3>Bill of Materials · '+esc(item.name)+'</h3>'+
-   '<p>Product '+esc(item.code)+' · '+esc(item.stage)+' · Unit '+esc(item.unit)+'. Exact company + SKU (or an explicitly linked alias), not product-name guesses.</p>'+
-   '<div class="gr-inv-bom-summary"><article><small>Direct components</small><strong>'+count+'</strong></article><article><small>Used in assemblies</small><strong>'+usedIn.length+'</strong></article><article><small>Revision</small><strong>'+esc(direct[0]?.revision||'Not configured')+'</strong></article></div>'+
-   (count?table(['Component','Type','Qty per parent','Revision','Operation','Engineering status'],rows):
-    '<p class="gr-inv-bom-note">'+(item.stage==='RM'?'Raw materials do not have their own manufacturing BOM. Parent assemblies using this material are listed below.':'No BOM is configured for this exact SKU. You can add verified components below; nothing will be invented from a similar product name.')+'</p>')+
-   (count?'<h4>Multi-level BOM explosion · 1 '+esc(item.unit)+'</h4>'+table(['Item / component','Level','Required quantity','Operation','Vendor'],[explode(canonical,1,0,[])]):'')+
-   (usedIn.length?'<h4>Where this product is used</h4>'+table(['Parent product','Qty per parent','Revision'],usedIn.map(r=>'<tr><td>'+link(r.payload.parent_code)+'</td><td>'+fmt(r.payload.qty)+' '+esc(r.payload.uom||item.unit)+'</td><td>'+esc(r.payload.revision||'—')+'</td></tr>')):'')+
-   form+'</section>';
+  let body='';
+  if(tab==='components')body=table(['Component','Type','Quantity','Engineering status',''],quantities)+
+   (item.stage==='RM'?'<p>Raw materials do not have a manufacturing BOM.</p>':add||'<p>No components configured for this product.</p>');
+  if(tab==='operations')body='<h4>Operations</h4>'+
+   table(['Operation / Work Centre','Component','Vendor / Source'],direct.map(p=>'<tr><td>'+esc(p.operation||byCode.get(key(p.child_code))?.material?.operation||'Not configured')+'</td><td>'+makeLink(p.child_code)+'</td><td>'+esc(p.source_type||byCode.get(key(p.child_code))?.material?.preferred_vendor||'Not configured')+'</td></tr>'))+
+   '<p class="gr-ir-muted">Operations and work centres are linked to the matching BOM and Inventory component. Actual Work Orders remain in Manufacturing.</p>';
+  if(tab==='byproducts')body='<h4>By-products</h4><p class="gr-inv-bom-note">No by-products are mapped in this BOM. Scrap and rejected quantities are recorded through actual Job Work and Quality transactions.</p>';
+  if(tab==='misc')body='<h4>Miscellaneous</h4>'+
+   '<div class="gr-inv-bom-summary"><article><small>Revision</small><strong>'+esc(revisions.join(', ')||'Not configured')+'</strong></article><article><small>Component lines</small><strong>'+direct.length+'</strong></article><article><small>Engineering status</small><strong>'+esc(direct.some(x=>x.needs_review)?'Review pending':'Check line statuses')+'</strong></article></div>'+
+   (usedIn.length?'<h4>Used in</h4>'+table(['Parent product','Qty per parent','Revision'],usedIn.map(r=>'<tr><td>'+makeLink(r.payload.parent_code)+'</td><td>'+fmt(r.payload.qty)+' '+esc(r.payload.uom||item.unit)+'</td><td>'+esc(r.payload.revision||'—')+'</td></tr>')):'<p>No parent product uses this item.</p>');
+  return '<section class="gr-inv-bom-connected">'+
+   '<nav class="gr-ir-crumb"><button type="button" data-inv-bom-list-back>Products / '+esc(item.name)+' / Bill of Materials</button><span>/ '+esc(item.name)+'</span></nav>'+
+   overviewButtons+
+   '<div class="gr-ir-bom-identification"><div><b>Product</b><span>'+esc(item.name)+'</span><b>Quantity</b><span>1.00 '+esc(item.unit)+'</span></div>'+
+   '<div><b>Reference</b><span>'+esc(canonical)+'</span><b>BoM Type</b><span>'+typeRadio+'</span></div></div>'+
+   '<div class="gr-ir-bom-tabs">'+tabs.map(([id,label])=>'<button type="button" data-inv-bom-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+label+'</button>').join('')+'</div>'+
+   '<div class="gr-ir-bom-content">'+body+'</div>'+
+   '<p class="gr-ir-muted">BOM changes are recorded as Draft and require technical approval before production use.</p></section>';
  }
  function detail(index){
   const item=S.items.find(i=>i.company_id===index.co&&i.id===index.id&&i.original===index.original);
@@ -834,6 +858,12 @@
    S.reportDoc=null;S.detailTab=map[b.dataset.invStatus]||'general';draw();
   });
   S.root.querySelector('[data-inv-bom-open]')?.addEventListener('click',()=>{S.detailTab='bom';S.reportDoc=null;draw()});
+  S.root.querySelector('[data-inv-bom-list-back]')?.addEventListener('click',()=>{S.detailTab='bom-list';draw()});
+  S.root.querySelectorAll('[data-inv-bom-tab]').forEach(b=>b.onclick=()=>{S.bomTab=b.dataset.invBomTab;draw()});
+  S.root.querySelectorAll('[data-inv-bom-type]').forEach(el=>el.onchange=()=>{const item=currentItem();if(item)void updateItem(item,{bom_type:el.value}).catch(err=>notify(err.message,true))});
+  S.root.querySelectorAll('[data-inv-bom-qty]').forEach(el=>el.onchange=()=>void saveBomQty(el).catch(err=>{notify(err.message,true);draw()}));
+  S.root.querySelectorAll('[data-inv-bom-remove]').forEach(el=>el.onclick=()=>void removeBomLine(el.dataset.invBomRemove).catch(err=>notify(err.message,true)));
+
   S.root.querySelector('[data-inv-bom-overview]')?.addEventListener('click',()=>{S.detailTab='bom-overview';S.reportDoc=null;draw()});
   S.root.querySelectorAll('[data-inv-report-back]').forEach(b=>b.onclick=()=>{S.detailTab='general';S.reportDoc=null;draw()});
   S.root.querySelectorAll('[data-inv-document-back]').forEach(b=>b.onclick=()=>{S.reportDoc=null;draw()});
@@ -1029,6 +1059,32 @@
    await load();draw();notify('Draft BOM line saved. Engineering approval required before production.');
   }finally{S.busy=false}
  }
+ async function saveBomQty(input){
+  const item=currentItem(),id=input.dataset.invBomQty,qty=Number(input.value);
+  if(!item||!S.ctx.can('stock','edit'))throw Error('BOM edit permission required');
+  if(!Number.isFinite(qty)||qty<=0)throw Error('BOM quantity must be greater than zero');
+  const r=S.bom.find(x=>x.company_id===item.company_id&&x.record_id===id);
+  if(!r||r.payload?.parent_code!==item.code)throw Error('Edit the BOM on its original reference product');
+  if(Number(r.payload.qty)===qty)return;
+  if(!window.confirm('Change component '+r.payload.child_code+' quantity from '+r.payload.qty+' to '+qty+'? This will require new engineering approval.')){draw();return}
+  const payload={...r.payload,qty,status:'Draft',needs_review:true,updated_by:S.ctx.userId,review_note:'Quantity edited; Engineering approval required'};
+  const {data,error}=await S.ctx.db.from('gr_ops_records').update({payload}).eq('company_id',item.company_id).eq('kind','bom').eq('record_id',id).eq('updated_at',r.updated_at).select('record_id');
+  if(error)throw Error(error.message);
+  if(!data?.length)throw Error('BOM changed elsewhere or update not authorised. Refresh before retrying.');
+  await load();draw();notify('BOM quantity saved as Draft. Engineering review required.');
+ }
+ async function removeBomLine(id){
+  const item=currentItem();
+  if(!item||!S.ctx.can('stock','delete'))throw Error('BOM delete permission required');
+  const r=S.bom.find(x=>x.record_id===id&&x.company_id===item.company_id);
+  if(!r||r.payload?.parent_code!==item.code)throw Error('Only the original BOM owner can remove this line');
+  if(r.payload.status==='Validated'&&!r.payload.needs_review)throw Error('Approved BOM lines cannot be deleted without an authorised revision');
+  if(!window.confirm('Remove BOM component '+r.payload.child_code+' from '+item.code+'? Existing production history will remain unchanged.'))return;
+  const {data,error}=await S.ctx.db.from('gr_ops_records').delete().eq('company_id',item.company_id).eq('kind','bom').eq('record_id',id).eq('updated_at',r.updated_at).select('record_id');
+  if(error)throw Error(error.message);
+  if(!data?.length)throw Error('BOM line was updated by someone else or delete was not authorised.');
+  await load();draw();notify('BOM draft component removed.');
+ }
  async function savePr(event){
   event.preventDefault();if(S.busy||!S.ctx.can('purchase','create'))throw Error('Purchase permission required');
   const fd=new FormData(event.target),entry=String(fd.get('item'));
@@ -1075,7 +1131,7 @@
  async function mount(root,context){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.graphMode='bar';S.graphCumulative=false;
+  S.root=root;S.ctx=context;S.persistenceReady=false;S.scope=context.scope||context.companies[0];S.tab='catalog';S.focus=null;S.creating=false;S.createTab='general';S.reportDoc=null;S.graphMode='bar';S.graphCumulative=false;S.bomTab='components';
   root.innerHTML='<div class="gr-inventory">Loading Inventory…</div>';
   try{await load();restoreDetailLocation();S.persistenceReady=true;layout();draw();
    // Do not poll or reconstruct Inventory while a user is viewing/editing a product.
