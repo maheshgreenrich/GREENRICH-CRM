@@ -218,19 +218,20 @@
    const price=i.material?.price||i.material?.selling_price||i.material?.sales_price;
    const qty=i.aggregate===null||i.aggregate===undefined?'Not recorded':fmt(i.aggregate)+' '+esc(i.unit);
    const initials=esc((i.name||i.code).slice(0,2).toUpperCase());
-   return '<button type="button" class="gr-inv-product-card" data-inv-item="'+n+'"><span class="gr-inv-product-copy"><b>'+esc(i.name)+'</b><small>'+esc(i.code)+' · '+esc(names[i.stage])+'</small>'+
+   const materialCode=materialOverviewCode(i);
+   return '<button type="button" class="gr-inv-product-card" data-inv-item="'+n+'"><span class="gr-inv-product-copy"><b>'+esc(i.name)+'</b><small><span class="'+(materialCode?'gr-inv-card-material-code':'gr-inv-card-material-unset')+'">'+esc(materialOverviewLabel(i))+'</span> · '+esc(names[i.stage])+'</small>'+
     (price!==undefined&&price!==null&&price!==''?'<strong>₹ '+fmt(price)+'</strong>':'')+
     '<span class="gr-inv-bom-card-state">'+(i.stage==='RM'?'Raw material · Used in BOM':S.bom.filter(r=>r.company_id===i.company_id&&[i.code,...(Array.isArray(i.material?.sku_aliases)?i.material.sku_aliases:[])].map(key).includes(key(r.payload?.parent_code))).length+' BOM components')+'</span>'+
     (i.material?.track_inventory===false?'':'<span class="gr-inv-onhand">'+qty+' <span>On Hand (aggregate)</span></span>')+'</span>'+
     (image?'<img loading="lazy" alt="" src="'+esc(image)+'" onerror="this.hidden=true">':'<span class="gr-inv-product-placeholder">'+initials+'</span>')+'</button>';
   }).join('');
   const bomCount=i=>{const codes=[i.code,...(Array.isArray(i.material?.sku_aliases)?i.material.sku_aliases:[])].map(key);return S.bom.filter(r=>r.company_id===i.company_id&&codes.includes(key(r.payload?.parent_code))).length};
-  const list='<div class="gr-inv-scroll"><table><thead><tr><th>Code / Item</th><th>Level</th><th>BOM components</th><th>Saleable</th><th>Purchasable</th><th>Aggregate stock</th><th>Verified locations</th><th></th></tr></thead><tbody>'+
-   (items.map((i,n)=>'<tr><td><strong>'+esc(i.code)+'</strong><small>'+esc(i.name)+'</small></td><td>'+esc(i.stage)+'</td><td>'+(i.stage==='RM'?'N/A':bomCount(i)?bomCount(i)+' linked':'Not configured')+'</td><td>'+(i.saleable?'Yes':'—')+'</td><td>'+(i.purchasable?'Yes':'—')+
+  const list='<div class="gr-inv-scroll"><table><thead><tr><th>Material Code / Item</th><th>Level</th><th>BOM components</th><th>Saleable</th><th>Purchasable</th><th>Aggregate stock</th><th>Verified locations</th><th></th></tr></thead><tbody>'+
+   (items.map((i,n)=>'<tr><td><strong class="'+(materialOverviewCode(i)?'gr-inv-card-material-code':'gr-inv-card-material-unset')+'">'+esc(materialOverviewLabel(i))+'</strong><small>'+esc(i.name)+'</small></td><td>'+esc(i.stage)+'</td><td>'+(i.stage==='RM'?'N/A':bomCount(i)?bomCount(i)+' linked':'Not configured')+'</td><td>'+(i.saleable?'Yes':'—')+'</td><td>'+(i.purchasable?'Yes':'—')+
    '</td><td>'+(i.aggregate===null||i.aggregate===undefined?'Not recorded':fmt(i.aggregate)+' '+esc(i.unit))+'</td><td>'+fmt(getLocBalance(i))+' '+esc(i.unit)+'</td><td><button data-inv-item="'+n+'">View</button></td></tr>').join('')||
    '<tr><td colspan="8">No products found.</td></tr>')+'</tbody></table></div>';
   return '<div class="gr-inv-catalog-head"><div><h3>Products</h3><small>'+selected+' products · '+S.items.filter(inScope).length+' total in selected company</small></div><div class="gr-inv-catalog-actions">'+(S.ctx.can('stock','create')?'<button type="button" class="gr-inv-add-new" data-inv-create-open>+ Add New Inventory</button>':'')+'<button type="button" data-inv-view="cards" class="'+(S.view==='cards'?'active':'')+'" aria-label="Card view">▦ Cards</button><button type="button" data-inv-view="list" class="'+(S.view==='list'?'active':'')+'" aria-label="List view">☷ List</button></div></div>'+
-   '<div class="gr-inv-controls"><input type="search" data-inv-search value="'+esc(S.filter)+'" placeholder="Search products by name, code or stage" aria-label="Search products">'+'<label class="gr-inv-type-filter"><span>Material Type</span><select data-inv-material-filter aria-label="Filter inventory by material type"><option value="all"'+(S.materialFilter==='all'?' selected':'')+'>All Materials</option>'+stages.map(stage=>'<option value="'+stage+'"'+(S.materialFilter===stage?' selected':'')+'>'+stage+' — '+esc(names[stage])+'</option>').join('')+'</select></label></div>'+
+   '<div class="gr-inv-controls"><input type="search" data-inv-search value="'+esc(S.filter)+'" placeholder="Search by name, SKU, material code or stage" aria-label="Search products">'+'<label class="gr-inv-type-filter"><span>Material Type</span><select data-inv-material-filter aria-label="Filter inventory by material type"><option value="all"'+(S.materialFilter==='all'?' selected':'')+'>All Materials</option>'+stages.map(stage=>'<option value="'+stage+'"'+(S.materialFilter===stage?' selected':'')+'>'+stage+' — '+esc(names[stage])+'</option>').join('')+'</select></label></div>'+
    '<div class="gr-inv-stats">'+stages.map(k=>'<article><small>'+names[k]+'</small><strong>'+kindCount(k)+'</strong></article>').join('')+'</div>'+
    (S.view==='list'?list:'<div class="gr-inv-product-grid">'+(cards||'<p>No products found.</p>')+'</div>')+
    '<p class="gr-inv-footnote">On-hand figures are from existing aggregate records. Verified warehouse balances are kept separate until reconciled.</p>';
@@ -451,7 +452,19 @@
   }catch(error){showError(error)}
   finally{S.busy=false;submit.disabled=false}
  }
- const scopedItems=()=>S.items.filter(inScope).filter(i=>S.materialFilter==='all'||i.stage===S.materialFilter).filter(i=>!S.filter||[i.code,i.name,i.stage].join(' ').toLowerCase().includes(S.filter.toLowerCase()));
+ // Presentation only: material classification code and commerce SKU are different fields.
+ // Use exactly the saved Material Type / Text, never infer a code from the SKU.
+ function materialOverviewCode(item){
+  const material=item.material||{};
+  const saved=String(material.material_full_text||'').trim();
+  if(saved)return saved;
+  const suffix=String(material.material_text||'').trim();
+  const materialType=String(material.material_type||item.stage||'').trim().toUpperCase();
+  return suffix&&stages.includes(materialType)?materialType+suffix.toUpperCase():null;
+ }
+ const materialOverviewLabel=item=>materialOverviewCode(item)||'Material code not set';
+ const scopedItems=()=>S.items.filter(inScope).filter(i=>S.materialFilter==='all'||i.stage===S.materialFilter).filter(i=>!S.filter||
+  [i.code,i.name,i.stage,materialOverviewCode(i)||''].join(' ').toLowerCase().includes(S.filter.toLowerCase()));
 
  function renderProductIdentifiers(item,canEdit){
   const code=String(item.code||''),stage=item.stage||'FG';
@@ -1188,5 +1201,5 @@
 
   }catch(e){root.innerHTML='<div class="gr-inventory"><h2>Inventory</h2><p>Could not load inventory: '+esc(e.message)+'</p><button data-retry>Retry</button></div>';root.querySelector('[data-retry]').onclick=()=>void mount(root,context)}
  }
- window.GreenRichInventory={mount,computeProductMetrics:productMetrics,productStatusVisibility,renderProductStatus:stockSummary,renderProductIdentifiers,validateProductCodeChange,prepareInventoryRecord,renderNewInventoryPage:newInventoryForm};
+ window.GreenRichInventory={mount,computeProductMetrics:productMetrics,productStatusVisibility,renderProductStatus:stockSummary,renderProductIdentifiers,validateProductCodeChange,prepareInventoryRecord,renderNewInventoryPage:newInventoryForm,materialOverviewCode};
 })();
