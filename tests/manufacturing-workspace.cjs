@@ -18,6 +18,16 @@ assert(s.includes("db.from('gr_manufacturing_orders')"));
 assert(s.includes("db.from('gr_crm_records')"));
 assert(s.includes("db.from('gr_ops_records')"));
 assert(s.includes("db.rpc('gr_mfg_review'"),'Superior approval uses the server-side MO review transaction');
+const engSql=fs.readFileSync('supabase/migrations/20261210_mo_engineering_bom_release.sql','utf8');
+assert(s.includes('function engineeringTree()')&&s.includes('function engineeringPanel('),'MO must show full multi-level BOM engineering review');
+assert(s.includes('data-mfg-engineering-toggle')&&s.includes('data-mfg-bom-engineering'),'BOM review and release form must be reachable in MO detail');
+assert(s.includes("db.rpc('gr_mfg_release_bom'"),'BOM release must execute a server-controlled RPC');
+assert(s.includes("f.get('attested')!=='yes'"),'Reviewer must attest to verifying materials and units');
+assert(engSql.includes("public.gr_ops_allowed(p_company,'bom','approve')"),'BOM release requires a signed-in stock approver');
+assert(engSql.includes('v_expected @> p_reviewed_lines')&&engSql.includes('p_reviewed_lines @> v_expected'),'Server must compare the complete reviewed BOM snapshot');
+assert(engSql.includes('engineering_released_by')&&engSql.includes('engineering_review_note'),'Every released BOM line must record reviewer and reason');
+assert(engSql.includes('v_stage_to<=v_stage_from'),'BOM hierarchy must be checked before release');
+
 assert(s.includes("db.from('gr_production_events')"),'Scrap register must read the live production ledger');
 assert(s.includes('Work Orders are planned from validated BOM levels after superior approval.'),'WOs must be created through MO approval');
 assert(s.includes('Manufacturing Orders')&&s.includes('Work Orders')&&s.includes('Scrap'));
