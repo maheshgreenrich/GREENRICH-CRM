@@ -326,3 +326,115 @@
  #app.app #content{padding:10px!important}
  #app.app #content #grCrmWorkspace .content{padding:0!important}
 }
+
+/* GREENRICH ONE PURE WHITE FLAT PAGE LAYOUT V1 */
+/* Presentation-only reset: eliminate the tinted outer canvas, double white
+   surfaces, rounded page wrappers and nested gutters. Preserve Royal Blue
+   sidebar, primary actions, semantic alerts, data tables and field styling. */
+html,body{background:#fff!important}
+#app.app{
+ --erp-canvas:#fff!important;
+ --erp-bg:#fff!important;
+ --erp-radius:0px!important;
+ background:#fff!important;
+}
+#app.app .main,
+#app.app .main > #content,
+#app.app #content,
+#app.app #content .gr-route-render-host{
+ background:#fff!important;
+ background-image:none!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+}
+#app.app #content{
+ padding:5px!important;
+ margin:0!important;
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+ box-sizing:border-box!important;
+}
+#app.app #content > *,
+#app.app #content > .gr-route-render-host,
+#app.app #content #v3Content,
+#app.app #content .gr2,
+#app.app #content .gr-inventory,
+#app.app #content .gr-mfg,
+#app.app #content .gr-prod,
+#app.app #content #grCrmWorkspace,
+#app.app #content #grCrmWorkspace .content,
+#app.app #content #grCrmWorkspace .gr-crm-inner{
+ max-width:none!important;
+ width:100%!important;
+ min-width:0!important;
+ margin-left:0!important;
+ margin-right:0!important;
+ padding-left:0!important;
+ padding-right:0!important;
+ background-color:#fff!important;
+ background-image:none!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+}
+#app.app #content .gr-route-render-host,
+#app.app #content .gr-mfg,
+#app.app #content .gr-prod,
+#app.app #content .gr-inventory,
+#app.app #content #grCrmWorkspace .content{padding-top:0!important;padding-bottom:0!important}
+/* Dashboard's white 20–25px-radius banner is a second outer layer.
+   Make it a full-width flat section, not a floating card inside blue canvas. */
+#app.app #content .gr2{
+ gap:10px!important;
+ margin-top:0!important;
+ margin-bottom:0!important;
+}
+#app.app #content .gr2-heading{
+ border:0!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+ background:#fff!important;
+ background-image:none!important;
+ margin:0!important;
+ padding:5px 0!important;
+ min-height:0!important;
+}
+#app.app #content .gr2-heading::after{content:none!important;display:none!important}
+#app.app #content .gr2-toolbar,
+#app.app #content .gr2-panel,
+#app.app #content .gr2-kpi{
+ background:#fff!important;
+ background-image:none!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+}
+#app.app #content .gr2-toolbar{padding:10px!important}
+#app.app #content .gr2-kpi{padding:10px!important}
+#app.app #content .gr2-panel{padding:10px!important}
+/* Apply the same flat surface treatment across the ERP's main page containers.
+   Inputs, badges and buttons retain their own distinctive functional styling. */
+#app.app #content :is(
+ .gr-enterprise-workspace,.gr-orders-card,.gr-mfg-tablewrap,
+ .gr-inv-scroll,.gr-inv-detail-panel,.gr-inv-product-hero,
+ .gr-mfg-document,.gr-mfg-work-detail,.gr-prod-po-template,
+ .gr-contact-manager,.gr-contact-top,.gr-contact-toolbar,.gr-contact-table,
+ .gr-inv-catalog-head,.gr-mfg-toolbar,.gr-prod-head,
+ .gr-order-stat,.gr-enterprise-kpi
+){
+ border-radius:0!important;
+ box-shadow:none!important;
+ background-color:#fff!important;
+ background-image:none!important;
+}
+#app.app #content .gr-enterprise-workspace{border-left:0!important;border-right:0!important}
+#app.app #content :is(.gr-mfg-heading,.gr-inv-head,.gr-prod-head,.gr-crm-header){
+ background:#fff!important;background-image:none!important;
+ border-radius:0!important;box-shadow:none!important;
+}
+@media(max-width:1100px){
+ #app.app #content{padding:5px!important}
+}
+@media(max-width:760px){
+ #app.app #content{padding:5px!important}
+ #app.app #content .gr2-heading{padding:5px 0!important}
+}
