@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'orders',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[]});
+ const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -214,14 +214,63 @@
   return '<div class="gr-mfg-tablewrap"><table class="gr-mfg-table"><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
    (rows.length?rows.map(c=>'<tr>'+c.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+head.length+'" class="gr-mfg-empty">'+esc(empty||'No records found')+'</td></tr>')+'</tbody></table></div>';
  }
+ // Manufacturing dashboard uses existing live company-scoped business records.
+ // A source that is inaccessible is unknown (—), never silently zero.
+ const actionable=v=>/draft|pending|needs[\s_-]*approval|awaiting[\s_-]*approval|to[\s_-]*approve/i.test(norm(v));
+ const finalStatus=v=>/^(received|completed|done|delivered|cancelled|canceled|void|closed|rejected|returned|finished)$/i.test(norm(v));
+ const overdueDate=d=>{if(!d)return false;const v=String(d).slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(v)&&v<nowLocal().slice(0,10)};
+ function overviewMetrics(data){
+  const within=arr=>(arr||[]).filter(x=>data.company==='all'||x.company_id===data.company);
+  const docs=within(data.docs),pos=docs.filter(x=>x.kind==='po'),jobs=docs.filter(x=>x.kind==='job'),
+   mo=within(data.rows),wo=within(data.work),pr=within(data.requisitions),qc=within(data.qc);
+  const openPo=d=>!finalStatus(d.status)&&!/^(cancelled|canceled|void|rejected)$/i.test(norm(d.status));
+  const waitingPo=d=>openPo(d)&&(/partly[\s_-]*received|approved|sent|awaiting[\s_-]*receipt/i.test(norm(d.status))||
+   (d.payload?.lines||[]).some(l=>Number(l.quantity||l.qty||0)>Number(l.received||l.received_qty||0)));
+  const atVendor=d=>/at[\s_-]*vendor|sent[\s_-]*to[\s_-]*vendor|issued[\s_-]*to[\s_-]*vendor/i.test(norm(d.status));
+  const moShort=r=>r.payload?.material_shortage===true||r.payload?.shortage===true||
+   /material[\s_-]*shortage|waiting[\s_-]*for[\s_-]*material/i.test(norm(r.payload?.component_status));
+  const woShort=r=>r.payload?.material_shortage===true||r.payload?.shortage===true||
+   /waiting[\s_-]*for[\s_-]*material|material[\s_-]*shortage/i.test(norm(r.payload?.status));
+  const low=within(data.products).filter(p=>p.minStock!==null&&p.minStock>0&&p.available!==null&&p.available<p.minStock).length;
+  const openDispatch=data.dispatch===null?null:within(data.dispatch).filter(d=>!finalStatus(d.status)).length;
+  const materialShort=mo.filter(r=>!finalStatus(r.status)&&moShort(r)).length+
+   wo.filter(r=>!finalStatus(r.payload?.status)&&woShort(r)).length;
+  return [
+   ['POs to approve',pos.filter(d=>actionable(d.status)).length,'purchase','po','Purchase Orders awaiting approval'],
+   ['Awaiting GRN',pos.filter(waitingPo).length,'purchase','po','Purchase Orders awaiting goods receipt'],
+   ['MOs to approve',mo.filter(d=>actionable(d.status)).length,'orders','','Draft or pending Manufacturing Orders'],
+   ['WOs waiting for material',wo.filter(woShort).length,'work','wo','Work Orders explicitly flagged for material shortage'],
+   ['Jobs at vendors',jobs.filter(atVendor).length,'work','jw','Active jobs issued to vendors'],
+   ['Overdue returns',jobs.filter(d=>atVendor(d)&&overdueDate(d.payload?.due_on||d.payload?.return_due||d.payload?.expected_return)).length,'work','jw','Vendor jobs past the planned return date'],
+   ['PRs to approve',pr.filter(d=>actionable(d.payload?.status)).length,'purchase','pr','Purchase Requisitions awaiting approval'],
+   ['Inspection pending',qc.filter(d=>actionable(d.payload?.status)||/pending[\s_-]*inspection|inspection[\s_-]*pending/i.test(norm(d.payload?.status))).length,'quality','ncr','Quality records awaiting inspection'],
+   ['Overdue POs',pos.filter(d=>openPo(d)&&overdueDate(d.payload?.delivery_date||d.payload?.due_date||d.payload?.expected_date)).length,'purchase','po','Open Purchase Orders past their delivery date'],
+   ['Dispatches open',openDispatch,'dispatch','','Not yet delivered or cancelled dispatch records'],
+   ['Low stock alerts',low,'inventory','','Items below configured minimum stock, where balances are known'],
+   ['Material shortages',materialShort,'work','wo','Manufacturing and Work Orders explicitly flagged as short of material']
+  ];
+ }
  function overviewView(){
-  const docs=byCompany(S.docs),kpi=(label,count,section,sub)=>'<button type="button" class="gr-mfg-kpi" data-mfg-overview="'+section+'" data-mfg-overview-sub="'+sub+'"><small>'+esc(label)+'</small><strong>'+fmt(count)+'</strong></button>';
-  return '<div class="gr-mfg-overview-metrics">'+
-   kpi('Manufacturing Orders',byCompany(S.rows).length,'orders','')+
-   kpi('Work Orders',byCompany(S.work).length,'work','wo')+
-   kpi('Jobs at Vendors',docs.filter(d=>d.kind==='job'&&norm(d.status)==='at vendor').length,'work','jw')+
-   kpi('Scrap / Wastage',byCompany(S.scrapEntries||[]).length,'quality','scrap')+
-   '</div><p class="gr-mfg-muted">Actual production, purchase and material records from the CRM server. Stock changes require approved posting actions.</p>';
+  const metrics=overviewMetrics(S);
+  const card=([label,count,section,sub,explain])=>
+   '<button type="button" class="gr-mfg-overview-card'+(count===null?' gr-mfg-overview-unavailable':'')+
+   (typeof count==='number'&&count>0?' gr-mfg-overview-has-items':'')+'" data-mfg-overview="'+esc(section)+'"'+
+   (sub?' data-mfg-overview-sub="'+esc(sub)+'"':'')+
+   ' title="'+esc(explain)+'" aria-label="'+esc(label+': '+(count===null?'Data not available':fmt(count))+'. Open related records')+'">'+
+   '<small>'+esc(label)+'</small><strong>'+esc(count===null?'—':fmt(count))+'</strong>'+
+   '<span class="gr-mfg-overview-arrow" aria-hidden="true">›</span></button>';
+  return '<section class="gr-mfg-overview-page" aria-label="Manufacturing overview dashboard">'+
+   '<div class="gr-mfg-overview-head"><div><h3>Manufacturing Overview</h3>'+
+   '<p>Live operational summary across manufacturing, purchase, job work, quality and dispatch.</p></div>'+
+   '<span class="gr-mfg-overview-scope">'+esc(S.company==='all'?'All assigned companies':labelCo(S.company))+'</span></div>'+
+   '<div class="gr-mfg-overview-metrics">'+metrics.map(card).join('')+'</div>'+
+   '<div class="gr-mfg-overview-actions">'+
+   '<button type="button" class="gr-mfg-primary" data-mfg-overview-new-po'+(S.ctx.can('purchase','create')?'':' disabled')+'>+ New PO</button>'+
+   '<button type="button" class="gr-mfg-outline" data-mfg-overview-products>Products</button>'+
+   '<button type="button" class="gr-mfg-outline" data-mfg-overview-new-mo'+(access('create')?'':' disabled')+'>+ New MO</button></div>'+
+   (S.overviewPartial.length?'<p class="gr-mfg-overview-source-note">Some sources are not accessible: '+esc(S.overviewPartial.join(', '))+'. Their totals may be incomplete or unavailable.</p>':'')+
+   '<p class="gr-mfg-overview-source-note">Counts reflect live records and available stock sources only. Low stock uses configured minimum levels; material shortages count explicitly flagged orders. Click a card to inspect records.</p>'+
+   '</section>';
  }
  function purchaseView(){
   if(S.purchaseDetail)return purchaseRecordDetail();
@@ -356,13 +405,21 @@
     db.from('gr_profiles').select('id,full_name,username,active,company_ids').eq('active',true).limit(1000)
    ]);
    if(mo.error)throw Error('Manufacturing Orders: '+mo.error.message);
-   const [sr,er,dr]=await Promise.allSettled([
+   const [sr,er,dr,dispatchResult,balanceResult]=await Promise.allSettled([
     loadAllRows(()=>db.from('gr_crm_records').select('company_id,record_id,payload').eq('kind','sales').in('company_id',cos)),
     Promise.resolve().then(()=>db.from('gr_production_events').select('company_id,material_id,product_id,movement,quantity,reference,created_at').in('company_id',cos).in('movement',['WASTAGE','SCRAP','REJECTED']).order('created_at',{ascending:false}).limit(300)),
-    loadAllRows(()=>db.from('gr_production_documents').select('id,company_id,kind,number,status,payload,created_at,updated_at').in('company_id',cos))
+    loadAllRows(()=>db.from('gr_production_documents').select('id,company_id,kind,number,status,payload,created_at,updated_at').in('company_id',cos)),
+    loadAllRows(()=>db.from('gr_dispatch_orders').select('id,company_id,status').in('company_id',cos)),
+    loadAllRows(()=>db.from('gr_production_balances').select('company_id,material_id,quantity').in('company_id',cos))
    ]);
    S.sales=sr.status==='fulfilled'?sr.value:null;
    S.docs=dr.status==='fulfilled'?dr.value:[];
+   S.dispatch=dispatchResult.status==='fulfilled'?dispatchResult.value:null;
+   S.prodBalances=balanceResult.status==='fulfilled'?balanceResult.value:null;
+   S.overviewPartial=[...(dr.status==='fulfilled'?[]:['PO / GRN']),
+    ...(dispatchResult.status==='fulfilled'?[]:['Dispatch']),
+    ...(balanceResult.status==='fulfilled'?[]:['Production balances']),
+    ...(er.status==='fulfilled'&&!er.value.error?[]:['Scrap / Wastage'])];
    S.scrapEntries=er.status==='fulfilled'&&!er.value.error?er.value.data||[]:null;
    S.rows=mo.data||[];
    S.materials=opsRows.filter(x=>x.kind==='material');
@@ -376,7 +433,9 @@
      const p=r.payload||{},code=String(p.sku||p.code||r.record_id).trim();
      if(!code)return;
      byKey.set(r.company_id+'|'+code.toLowerCase(),{
-       company_id:r.company_id,id:r.record_id,code,name:p.name||code,stage:p.material_type||'FG',uom:p.uom||'nos',sku_aliases:Array.isArray(p.sku_aliases)?p.sku_aliases:[]
+       company_id:r.company_id,id:r.record_id,code,name:p.name||code,stage:p.material_type||'FG',uom:p.uom||'nos',sku_aliases:Array.isArray(p.sku_aliases)?p.sku_aliases:[],
+       available:p.stock!==undefined&&p.stock!==null&&p.stock!==''&&Number.isFinite(Number(p.stock))?Number(p.stock):null,
+       minStock:p.min_stock!==undefined&&p.min_stock!==null&&p.min_stock!==''&&Number.isFinite(Number(p.min_stock))?Number(p.min_stock):null
      });
    });
    S.materials.forEach(r=>{
@@ -385,7 +444,9 @@
      const key=r.company_id+'|'+code.toLowerCase();
      if(!byKey.has(key))byKey.set(key,{
        company_id:r.company_id,id:r.record_id,code,name:p.name||code,uom:p.uom||'nos',
-       stage:(p.material_type||p.type||'RM')==='RW'?'RM':(p.material_type||p.type||'RM')
+       stage:(p.material_type||p.type||'RM')==='RW'?'RM':(p.material_type||p.type||'RM'),
+       available:S.prodBalances?.find(b=>b.company_id===r.company_id&&b.material_id===r.record_id)?.quantity??null,
+       minStock:p.min_stock!==undefined&&p.min_stock!==null&&p.min_stock!==''&&Number.isFinite(Number(p.min_stock))?Number(p.min_stock):null
      });
    });
    S.products=[...byKey.values()].sort((a,b)=>a.name.localeCompare(b.name));
@@ -536,7 +597,7 @@
  async function mount(host,ctx){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.host=host;S.ctx=ctx;S.persistenceReady=false;S.section=ctx.workspace==='purchase'?'purchase':'orders';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
+  S.host=host;S.ctx=ctx;S.persistenceReady=false;S.section=ctx.workspace==='purchase'?'purchase':'overview';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
   S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];S.selectedWork=null;
   S.problem='';S.search='';S.statusFilter='all';
   host.addEventListener('input',e=>{
