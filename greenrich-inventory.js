@@ -575,23 +575,48 @@
    '<div class="gr-ir-bom-content">'+body+'</div>'+
    '<p class="gr-ir-muted">BOM changes are recorded as Draft and require technical approval before production use.</p></section>';
  }
+ // Product-specific manufacturing/procurement shortcuts. Never create a document
+ // from a navigation click: pass this inventory item's identity to the real form.
+ function inventorySource(item){
+  return {company:item.company_id,code:item.code,id:item.id,origin:item.original,
+   name:item.name,stage:item.stage,uom:item.unit,
+   aliases:Array.isArray(item.material?.sku_aliases)?item.material.sku_aliases:[]};
+ }
+ function inventoryCreateAvailability(item,edges){
+  const m=item.material||{};
+  const manufacture=item.stage!=='RM'&&m.bom_type!=='kit'&&(
+   edges.length>0||m.bom_type==='mfg'||m.bom_type==='sub'||
+   m.manufacture===true||m.manufacturing_enabled===true||m.route_manufacture===true);
+  const purchase=item.stage==='RM'||item.purchasable===true;
+  return {manufacture,purchase,work:manufacture};
+ }
+ function inventoryCreateActions(item,edges){
+  const enabled=inventoryCreateAvailability(item,edges),make=S.ctx.can('stock','create'),
+   buy=S.ctx.can('purchase','create');
+  return '<div class="gr-inv-production-actions" role="group" aria-label="Create ERP documents for '+esc(item.name)+'">'+
+   (enabled.manufacture&&make?'<button type="button" class="gr-inv-create-mo" data-inv-create-document="mo">+ Create MO</button>':'')+
+   (enabled.work&&make?'<button type="button" class="gr-inv-create-wo" data-inv-create-document="wo">+ Create WO</button>':'')+
+   (enabled.purchase&&buy?'<button type="button" class="gr-inv-create-po" data-inv-create-document="po">+ Create PO</button>':'')+
+   '</div>';
+ }
  function detail(index){
   const item=S.items.find(i=>i.company_id===index.co&&i.id===index.id&&i.original===index.original);
   if(!item)return '<p>Product not found</p>';
   const m=item.material||{}, amounts=S.locations.filter(x=>x.company_id===item.company_id);
   const edges=S.bom.filter(x=>x.company_id===item.company_id&&[item.code,...(Array.isArray(m.sku_aliases)?m.sku_aliases:[])].some(code=>String(x.payload.parent_code||'').toLowerCase()===String(code).toLowerCase()));
+  const createActions=inventoryCreateActions(item,edges);
   const recent=S.movements.filter(x=>x.company_id===item.company_id&&x.item_kind===(item.stockKind||item.stage)&&x.item_id===item.id).slice(0,15);
   const t=(S.detailTab==='sales'&&!item.saleable)||(S.detailTab==='purchase'&&!item.purchasable)?'general':(S.detailTab||'general'), image=m.image_url||m.image||m.photo_url||'';
   const report=window.GreenRichInventoryReports;
   const metrics=productMetrics(item,S);
-  if(report&&S.reportDoc)return report.document(item,S,S.reportDoc);
-  if(report&&t==='forecast')return report.forecast(item,S,metrics,{mode:S.graphMode,cumulative:S.graphCumulative,measure:S.graphMeasure,group:S.graphGroup,stacked:S.graphStacked,sort:S.graphSort});
-  if(report&&t==='moves')return report.movements(item,S,metrics);
+  if(report&&S.reportDoc)return createActions+report.document(item,S,S.reportDoc);
+  if(report&&t==='forecast')return createActions+report.forecast(item,S,metrics,{mode:S.graphMode,cumulative:S.graphCumulative,measure:S.graphMeasure,group:S.graphGroup,stacked:S.graphStacked,sort:S.graphSort});
+  if(report&&t==='moves')return createActions+report.movements(item,S,metrics);
   if(report&&['sales-orders','purchase-orders','reorder-report','vendor-routing'].includes(t))
-   return report.records(item,S,metrics,{'sales-orders':'sales','purchase-orders':'purchases','reorder-report':'reorder','vendor-routing':'vendor'}[t]);
-  if(t==='bom-list')return '<div class="gr-ir-page"><nav class="gr-ir-crumb"><button type="button" data-inv-report-back>Products / '+esc(item.name)+'</button><span>/ Bill of Materials</span></nav><h2>Bill of Materials</h2>'+
+   return createActions+report.records(item,S,metrics,{'sales-orders':'sales','purchase-orders':'purchases','reorder-report':'reorder','vendor-routing':'vendor'}[t]);
+  if(t==='bom-list')return createActions+'<div class="gr-ir-page"><nav class="gr-ir-crumb"><button type="button" data-inv-report-back>Products / '+esc(item.name)+'</button><span>/ Bill of Materials</span></nav><h2>Bill of Materials</h2>'+
    '<div class="gr-inv-scroll"><table><thead><tr><th>Product</th><th>Reference</th><th>BOM Type</th><th>Components</th></tr></thead><tbody><tr><td><button type="button" class="gr-inv-bom-link" data-inv-bom-open>'+esc(item.name)+'</button></td><td>'+esc(edges[0]?.payload?.parent_code||item.code)+'</td><td>'+esc(({mfg:'Manufacture this product',kit:'Kit',sub:'Subcontracting'})[m.bom_type]||'Manufacture this product')+'</td><td>'+edges.length+'</td></tr></tbody></table></div></div>';
-  if(t==='bom-overview')return '<div class="gr-ir-page"><nav class="gr-ir-crumb"><button type="button" data-inv-bom-open>← Bill of Materials</button><span>/ BoM Overview</span></nav>'+productBom(item,edges,true)+'</div>';
+  if(t==='bom-overview')return createActions+'<div class="gr-ir-page"><nav class="gr-ir-crumb"><button type="button" data-inv-bom-open>← Bill of Materials</button><span>/ BoM Overview</span></nav>'+productBom(item,edges,true)+'</div>';
 
   const editable=S.ctx.can('stock','edit');
   const inlineFields={
@@ -647,7 +672,7 @@
     else control='<input'+attrs+' type="'+(spec.kind==='number'?'number':'text')+'"'+(spec.kind==='number'?' step="any" min="0"':'')+' value="'+esc(raw)+'" placeholder="Click to edit">';
     return '<label class="gr-inv-field gr-inv-inline-field"><b>'+esc(label)+'</b><span class="gr-inv-inline-control">'+control+'</span></label>';
   };
-  const toolbar='<div class="gr-inv-detail-toolbar"><button type="button" data-inv-back>‹ Products</button><span>'+esc(item.code)+'</span><div class="gr-inv-detail-tools"><button type="button" data-inv-detail-action="activity">⇄ Stock Moves</button><button type="button" data-inv-detail-action="bom">⚗ Bill of Materials <b>'+edges.length+'</b></button><button type="button" data-inv-product-audit>◷ Activities</button>'+
+  const toolbar=createActions+'<div class="gr-inv-detail-toolbar"><button type="button" data-inv-back>‹ Products</button><span>'+esc(item.code)+'</span><div class="gr-inv-detail-tools"><button type="button" data-inv-detail-action="activity">⇄ Stock Moves</button><button type="button" data-inv-detail-action="bom">⚗ Bill of Materials <b>'+edges.length+'</b></button><button type="button" data-inv-product-audit>◷ Activities</button>'+
    (S.ctx.can('stock','delete')?'<button type="button" class="gr-inv-delete-open" data-inv-delete-open title="Delete this unused inventory product">⌫ Delete Inventory</button>':'')+
    '</div></div>'+
    (S.ctx.can('stock','delete')?'<dialog class="gr-inv-delete-dialog" data-inv-delete-dialog aria-labelledby="gr-inv-delete-title">'+
@@ -954,7 +979,22 @@
   const childSelect=S.root.querySelector('[data-inv-bom] select[name="child"]');
   if(childSelect){const fixUnit=()=>{const unit=childSelect.selectedOptions[0]?.dataset.uom,box=S.root.querySelector('[data-inv-bom] select[name="uom"]');if(box&&unit)box.value=unit};childSelect.onchange=fixUnit;fixUnit()}
 
-   S.root.querySelector('[data-inv-product-audit]')?.addEventListener('click',()=>{const item=currentItem();if(item)window.GreenRichERPActivity?.open({companyId:item.company_id,entityTable:item.original==='crm'?'gr_crm_records':'gr_ops_records',recordType:item.original==='crm'?'products':'material',entityId:item.id,recordLabel:item.name+' · '+item.code});});
+   S.root.querySelectorAll('[data-inv-create-document]').forEach(button=>button.addEventListener('click',()=>{
+   const item=currentItem();if(!item)return notify('Open an inventory product first.',true);
+   if(!S.ctx.companies.includes(item.company_id))return notify('Product company access denied.',true);
+   const edges=S.bom.filter(x=>x.company_id===item.company_id&&
+    [item.code,...(Array.isArray(item.material?.sku_aliases)?item.material.sku_aliases:[])]
+      .some(code=>key(x.payload?.parent_code)===key(code)));
+   const allowed=inventoryCreateAvailability(item,edges),action=button.dataset.invCreateDocument;
+   if((action==='mo'||action==='wo')&&allowed.manufacture&&S.ctx.can('stock','create')){
+    S.ctx.openManufacturing?.(action,inventorySource(item));return;
+   }
+   if(action==='po'&&allowed.purchase&&S.ctx.can('purchase','create')){
+    S.ctx.openPurchase?.('po',inventorySource(item));return;
+   }
+   notify('This product is not configured or authorised for that ERP operation.',true);
+  }));
+  S.root.querySelector('[data-inv-product-audit]')?.addEventListener('click',()=>{const item=currentItem();if(item)window.GreenRichERPActivity?.open({companyId:item.company_id,entityTable:item.original==='crm'?'gr_crm_records':'gr_ops_records',recordType:item.original==='crm'?'products':'material',entityId:item.id,recordLabel:item.name+' · '+item.code});});
   S.root.querySelector('[data-inv-delete-open]')?.addEventListener('click',()=>void showDeleteProduct().catch(e=>notify(e.message,true)));
   S.root.querySelector('[data-inv-delete-cancel]')?.addEventListener('click',()=>S.root.querySelector('[data-inv-delete-dialog]')?.close());
   S.root.querySelector('[data-inv-delete-typed]')?.addEventListener('input',e=>{
@@ -1288,5 +1328,5 @@
 
   }catch(e){root.innerHTML='<div class="gr-inventory"><h2>Inventory</h2><p>Could not load inventory: '+esc(e.message)+'</p><button data-retry>Retry</button></div>';root.querySelector('[data-retry]').onclick=()=>void mount(root,context)}
  }
- window.GreenRichInventory={mount,computeProductMetrics:productMetrics,productStatusVisibility,renderProductStatus:stockSummary,renderProductIdentifiers,validateProductCodeChange,prepareInventoryRecord,renderNewInventoryPage:newInventoryForm,materialOverviewCode};
+ window.GreenRichInventory={mount,computeProductMetrics:productMetrics,productStatusVisibility,renderProductStatus:stockSummary,renderProductIdentifiers,validateProductCodeChange,prepareInventoryRecord,renderNewInventoryPage:newInventoryForm,inventoryCreateAvailability,materialOverviewCode};
 })();
