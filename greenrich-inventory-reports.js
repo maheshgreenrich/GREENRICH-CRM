@@ -111,7 +111,18 @@
    else bucket.plannedOut=n(bucket.plannedOut+Math.abs(e.qty));
    bucket.records.push({ref:e.ref,kind:e.kind,qty:e.qty});
   });
+  const postedKeys=new Map();
   d.moves.forEach(e=>{
+   // A GRN recorded in both production and warehouse ledgers must not double
+   // the chart. Only deduplicate cross-ledger exact matches, never two
+   // independent entries within the same ledger.
+   if((e.bucket==='in'||e.bucket==='out')&&e.ref){
+    const moveKey=[e.date,key(e.ref),n(e.qty)].join('|');
+    const origin=e.kind;
+    const prev=postedKeys.get(moveKey);
+    if(prev&&prev!==origin)return;
+    if(!prev)postedKeys.set(moveKey,origin);
+   }
    const bucket=entry(e.date);
    if(e.bucket==='count'){
     bucket.counts.push({qty:e.qty,ref:e.ref});
@@ -179,7 +190,7 @@
     });
    });
   }else{
-   series.forEach(([k,title,color,sign])=>{
+   series.filter(([k])=>view.some(r=>r[k]>0)).forEach(([k,title,color,sign])=>{
     const coords=view.map((r,i)=>({x:X(i),y:Y(r[k]*sign),v:r[k],date:r.date}));
     const path=coords.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
     lines+='<path d="'+path+'" stroke="'+color+'" stroke-width="2.5" fill="none" stroke-linejoin="round"'+
