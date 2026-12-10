@@ -213,10 +213,11 @@
     (i.material?.track_inventory===false?'':'<span class="gr-inv-onhand">'+qty+' <span>On Hand (aggregate)</span></span>')+'</span>'+
     (image?'<img loading="lazy" alt="" src="'+esc(image)+'" onerror="this.hidden=true">':'<span class="gr-inv-product-placeholder">'+initials+'</span>')+'</button>';
   }).join('');
-  const list='<div class="gr-inv-scroll"><table><thead><tr><th>Code / Item</th><th>Level</th><th>Saleable</th><th>Purchasable</th><th>Aggregate stock</th><th>Verified locations</th><th></th></tr></thead><tbody>'+
-   (items.map((i,n)=>'<tr><td><strong>'+esc(i.code)+'</strong><small>'+esc(i.name)+'</small></td><td>'+esc(i.stage)+'</td><td>'+(i.saleable?'Yes':'—')+'</td><td>'+(i.purchasable?'Yes':'—')+
+  const bomCount=i=>{const codes=[i.code,...(Array.isArray(i.material?.sku_aliases)?i.material.sku_aliases:[])].map(key);return S.bom.filter(r=>r.company_id===i.company_id&&codes.includes(key(r.payload?.parent_code))).length};
+  const list='<div class="gr-inv-scroll"><table><thead><tr><th>Code / Item</th><th>Level</th><th>BOM components</th><th>Saleable</th><th>Purchasable</th><th>Aggregate stock</th><th>Verified locations</th><th></th></tr></thead><tbody>'+
+   (items.map((i,n)=>'<tr><td><strong>'+esc(i.code)+'</strong><small>'+esc(i.name)+'</small></td><td>'+esc(i.stage)+'</td><td>'+(i.stage==='RM'?'N/A':bomCount(i)?bomCount(i)+' linked':'Not configured')+'</td><td>'+(i.saleable?'Yes':'—')+'</td><td>'+(i.purchasable?'Yes':'—')+
    '</td><td>'+(i.aggregate===null||i.aggregate===undefined?'Not recorded':fmt(i.aggregate)+' '+esc(i.unit))+'</td><td>'+fmt(getLocBalance(i))+' '+esc(i.unit)+'</td><td><button data-inv-item="'+n+'">View</button></td></tr>').join('')||
-   '<tr><td colspan="7">No products found.</td></tr>')+'</tbody></table></div>';
+   '<tr><td colspan="8">No products found.</td></tr>')+'</tbody></table></div>';
   return '<div class="gr-inv-catalog-head"><div><h3>Products</h3><small>'+selected+' products · '+S.items.filter(inScope).length+' total in selected company</small></div><div class="gr-inv-catalog-actions">'+(S.ctx.can('stock','create')?'<button type="button" class="gr-inv-add-new" data-inv-create-open>+ Add New Inventory</button>':'')+'<button type="button" data-inv-view="cards" class="'+(S.view==='cards'?'active':'')+'" aria-label="Card view">▦ Cards</button><button type="button" data-inv-view="list" class="'+(S.view==='list'?'active':'')+'" aria-label="List view">☷ List</button></div></div>'+
    '<div class="gr-inv-controls"><input type="search" data-inv-search value="'+esc(S.filter)+'" placeholder="Search products by name, code or stage" aria-label="Search products">'+'<label class="gr-inv-type-filter"><span>Material Type</span><select data-inv-material-filter aria-label="Filter inventory by material type"><option value="all"'+(S.materialFilter==='all'?' selected':'')+'>All Materials</option>'+stages.map(stage=>'<option value="'+stage+'"'+(S.materialFilter===stage?' selected':'')+'>'+stage+' — '+esc(names[stage])+'</option>').join('')+'</select></label></div>'+
    '<div class="gr-inv-stats">'+stages.map(k=>'<article><small>'+names[k]+'</small><strong>'+kindCount(k)+'</strong></article>').join('')+'</div>'+
@@ -443,16 +444,44 @@
   return code;
  }
  function productBom(item,edges){
-  const same=S.items.filter(x=>x.company_id===item.company_id),byCode=new Map(same.map(x=>[String(x.code).toLowerCase(),x]));
-  const children=same.filter(x=>x.id!==item.id&&stages.indexOf(x.stage)>stages.indexOf(item.stage));
-  const rows=edges.map(e=>{const p=e.payload||{},child=byCode.get(String(p.child_code||'').toLowerCase());
-   return '<tr><td>'+esc(p.child_code||'—')+' · '+esc(child?.name||'')+'</td><td>'+esc(child?.stage||'—')+'</td><td>'+fmt(p.qty)+' '+esc(p.uom||child?.unit||'')+'</td><td>'+esc(p.revision||'—')+'</td><td>'+esc(p.operation||'—')+'</td><td>'+esc(p.status||'Draft')+'</td></tr>'});
+  const same=S.items.filter(x=>x.company_id===item.company_id);
+  const aliases=x=>[x.code,...(Array.isArray(x.material?.sku_aliases)?x.material.sku_aliases:[])].map(key);
+  const byCode=new Map();
+  same.forEach(x=>aliases(x).forEach(code=>{if(!byCode.has(code)||x.original==='ops')byCode.set(code,x)}));
+  const children=same.filter(x=>x.id!==item.id&&x.original==='ops'&&stages.indexOf(x.stage)>stages.indexOf(item.stage));
+  const direct=edges.map(r=>r.payload||{});
+  const parents=new Set(aliases(item));
+  const usedIn=S.bom.filter(r=>r.company_id===item.company_id&&parents.has(key(r.payload?.child_code)));
+  const link=(code)=>{
+   const child=byCode.get(key(code));
+   return child?'<button type="button" class="gr-inv-bom-link" data-inv-product-code="'+esc(code)+'" data-inv-company="'+esc(item.company_id)+'">'+esc(code)+' · '+esc(child.name)+'</button>':
+    '<span class="gr-inv-bom-missing">'+esc(code)+' · No matching inventory record</span>';
+  };
+  const rows=direct.map(p=>{
+   const child=byCode.get(key(p.child_code));
+   const review=p.needs_review||String(p.status||'').toLowerCase()!=='validated';
+   return '<tr><td>'+link(p.child_code)+'</td><td>'+esc(child?.stage||'Not linked')+'</td><td class="numeric">'+fmt(p.qty)+' '+esc(p.uom||child?.unit||'')+'</td><td>'+esc(p.revision||'—')+'</td><td>'+esc(p.operation||child?.material?.operation||'—')+'</td><td><span class="'+(review?'gr-inv-bom-review':'gr-inv-bom-ready')+'">'+(review?'Needs engineering review':'Validated')+'</span></td></tr>';
+  });
+  const all=S.bom.filter(r=>r.company_id===item.company_id);
+  const listByParent=new Map();
+  all.forEach(r=>{const p=r.payload||{},code=key(p.parent_code);if(!listByParent.has(code))listByParent.set(code,[]);listByParent.get(code).push(p)});
+  const maxDepth=12;
+  const explode=(code,qty,depth,trail)=>{
+   const part=byCode.get(key(code)),id=key(code),cycle=trail.includes(id);
+   const cls=cycle?'gr-inv-bom-review':'';
+   const rendered='<tr class="'+cls+'"><td style="padding-left:'+(depth*20+12)+'px">'+link(code)+'</td><td>'+esc(part?.stage||'Unknown')+'</td><td class="numeric">'+fmt(qty)+' '+esc(part?.unit||'')+'</td><td>'+esc(part?.material?.operation||part?.material?.op||'—')+'</td><td>'+esc(part?.material?.preferred_vendor||part?.material?.vendor||'—')+'</td></tr>';
+   if(cycle||depth>=maxDepth)return rendered;
+   return rendered+(listByParent.get(id)||[]).map(l=>explode(l.child_code,qty*Number(l.qty||0),depth+1,[...trail,id])).join('');
+  };
+  const canonical=direct[0]?.parent_code||item.code;
   let form='';
-  if(item.stage!=='RM'&&children.length&&S.ctx.can('stock','create')){
+  if(item.stage!=='RM'&&canonical!==item.code){
+   form='<p class="gr-inv-bom-note">This sales product is linked to reference BOM <b>'+esc(canonical)+'</b>. The SKU remains '+esc(item.code)+'. Edit components in the original reference product to avoid duplicate recipes.</p>';
+  }else if(item.stage!=='RM'&&children.length&&S.ctx.can('stock','create')){
    const childOptions=children.map(c=>'<option value="'+esc(item.company_id+'|'+c.id)+'" data-uom="'+esc(c.unit)+'">'+esc(c.code+' · '+c.name+' ['+c.stage+']')+'</option>').join('');
    const unitOptions=[...new Set(children.map(x=>x.unit))].map(u=>'<option value="'+esc(u)+'">'+esc(u)+'</option>').join('');
    form='<form data-inv-bom class="gr-inv-form"><h4>Add BOM component · '+esc(item.name)+'</h4>'+
-    '<p>Parent product is fixed. Draft lines require technical verification before production.</p>'+
+    '<p>Parent product is fixed. New lines remain Draft until approved for manufacturing.</p>'+
     '<input type="hidden" name="company" value="'+esc(item.company_id)+'"><input type="hidden" name="parent" value="'+esc(item.company_id+'|'+item.id)+'">'+
     '<div class="gr-inv-grid"><label>Component<select name="child" required>'+childOptions+'</select></label>'+
     '<label>Quantity per product<input type="number" name="qty" min="0.000001" step="0.000001" required></label>'+
@@ -460,9 +489,15 @@
     e('revision','BOM revision','R1')+e('operation','Operation / work centre','',false)+
     e('source','Make / Buy / Job work','',false)+e('notes','Remarks','',false)+'</div><button type="submit">Save Draft BOM Line</button></form>';
   }
-  return '<h3>Bill of Materials · '+esc(item.name)+'</h3><p>Product '+esc(item.code)+' · '+esc(item.stage)+' · Inventory unit '+esc(item.unit)+'. Only this product’s components appear below.</p>'+
-   table(['Component','Type','Qty / Unit','Revision','Operation','Status'],rows)+
-   (item.stage==='RM'?'<p>Raw materials have no manufacturing BOM.</p>':form||'<p>No eligible component or BOM creation permission.</p>');
+  const count=direct.length;
+  return '<section class="gr-inv-bom-connected"><h3>Bill of Materials · '+esc(item.name)+'</h3>'+
+   '<p>Product '+esc(item.code)+' · '+esc(item.stage)+' · Unit '+esc(item.unit)+'. Exact company + SKU (or an explicitly linked alias), not product-name guesses.</p>'+
+   '<div class="gr-inv-bom-summary"><article><small>Direct components</small><strong>'+count+'</strong></article><article><small>Used in assemblies</small><strong>'+usedIn.length+'</strong></article><article><small>Revision</small><strong>'+esc(direct[0]?.revision||'Not configured')+'</strong></article></div>'+
+   (count?table(['Component','Type','Qty per parent','Revision','Operation','Engineering status'],rows):
+    '<p class="gr-inv-bom-note">'+(item.stage==='RM'?'Raw materials do not have their own manufacturing BOM. Parent assemblies using this material are listed below.':'No BOM is configured for this exact SKU. You can add verified components below; nothing will be invented from a similar product name.')+'</p>')+
+   (count?'<h4>Multi-level BOM explosion · 1 '+esc(item.unit)+'</h4>'+table(['Item / component','Level','Required quantity','Operation','Vendor'],[explode(canonical,1,0,[])]):'')+
+   (usedIn.length?'<h4>Where this product is used</h4>'+table(['Parent product','Qty per parent','Revision'],usedIn.map(r=>'<tr><td>'+link(r.payload.parent_code)+'</td><td>'+fmt(r.payload.qty)+' '+esc(r.payload.uom||item.unit)+'</td><td>'+esc(r.payload.revision||'—')+'</td></tr>')):'')+
+   form+'</section>';
  }
  function detail(index){
   const item=S.items.find(i=>i.company_id===index.co&&i.id===index.id&&i.original===index.original);
@@ -765,6 +800,13 @@
       if(event.key==='Enter'&&el.tagName!=='TEXTAREA'){event.preventDefault();el.blur()}
     });
     el.onchange=()=>void saveInlineField(el).catch(err=>{notify(err.message,true);el.disabled=false});
+  });
+  S.root.querySelectorAll('[data-inv-product-code]').forEach(b=>b.onclick=()=>{
+   const code=key(b.dataset.invProductCode),company=b.dataset.invCompany;
+   const matches=S.items.filter(x=>x.company_id===company&&[x.code,...(Array.isArray(x.material?.sku_aliases)?x.material.sku_aliases:[])].some(sku=>key(sku)===code));
+   const target=matches.find(x=>x.original==='ops'&&key(x.code)===code)||matches.find(x=>key(x.code)===code)||matches[0];
+   if(!target)return notify('Linked component is not in your permitted Inventory records',true);
+   S.focus={id:target.id,co:target.company_id,original:target.original};S.detailTab='bom';draw();
   });
   S.root.querySelectorAll('[data-inv-detail-tab]').forEach(b=>b.onclick=()=>{const item=currentItem();if((b.dataset.invDetailTab==='sales'&&!item?.saleable)||(b.dataset.invDetailTab==='purchase'&&!item?.purchasable))return;S.detailTab=b.dataset.invDetailTab;draw()});
   S.root.querySelectorAll('[data-inv-detail-action]').forEach(b=>b.onclick=()=>{if(!S.focus)return;S.detailTab=b.dataset.invDetailAction==='bom'?'bom':'moves';draw()});
