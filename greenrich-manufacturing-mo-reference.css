@@ -162,3 +162,15 @@
  #app.app .gr-mfg .gr-mfg-mo-summary article{padding:10px}
  #app.app .gr-mfg .gr-mfg-mo-heading h2{font-size:18px}
 }
+/* Each Draft WO's Vendor / In-house selection is stored in the MO Draft;
+   actual approved WOs display the server-generated vendor without editing. */
+#app.app .gr-mfg .gr-mfg-mo-vendor{
+ display:block;min-width:160px;max-width:245px;width:100%;
+ padding:8px 9px;box-sizing:border-box;
+ border:1px solid #cdd9e8;border-radius:6px;
+ color:#1e3c66;background:#fff;font-size:12px;
+ cursor:pointer;
+}
+#app.app .gr-mfg .gr-mfg-mo-vendor:focus{
+ outline:2px solid #d7e6ff;border-color:#194bdf;
+}
