@@ -59,4 +59,50 @@ assert(inventoryScript.includes("data-inv-bom-qty")&&inventoryScript.includes("s
 assert(inventoryScript.includes('gr_production_events'));
 assert(inventoryScript.includes('gr_manufacturing_orders'));
 assert(html.indexOf('greenrich-inventory-reports.js?')<html.indexOf('greenrich-inventory.js?'));
+// Screenshot regression: no pending PO/SO, only a physical count and 1 On Hand.
+// The chart must render both types, without falsely treating the count as receipt.
+const empty={sales:[],dispatch:[],pos:[],mos:[],receipts:[],jobWork:[],productionEvents:[],movements:[
+ {id:'physical-count',company_id:'grow-india',item_kind:'FG',item_id:'item-1',item_code:'GRCOM2000L',
+  action:'verified_count',quantity:2,posted_at:'2026-11-16T10:30:00Z'}
+]};
+const screenshotItem={...item,aggregate:1};
+const screenshotStats=reports.totals(screenshotItem,empty,{});
+assert.equal(screenshotStats.onHand,1);
+assert.equal(screenshotStats.forecast,1);
+assert.equal(screenshotStats.physicalIn,0,'Verified count is not incoming quantity');
+const screenshotBars=reports.forecast(screenshotItem,empty,screenshotStats,{mode:'bar',cumulative:false});
+const screenshotLines=reports.forecast(screenshotItem,empty,screenshotStats,{mode:'line',cumulative:true});
+assert(screenshotBars.includes('<svg')&&!screenshotBars.includes('Try to add some incoming'));
+assert(screenshotBars.includes('Physical stock count: 2 nos'));
+assert(screenshotBars.includes('Stock count 2 nos'),'The history table must label counts without plus sign');
+assert(screenshotBars.includes('aria-label="Bar Chart"')&&screenshotBars.includes('aria-label="Line Chart"'));
+assert(screenshotLines.includes('Indicative running balance'));
+assert(screenshotBars.includes('Received / In (Posted)')&&screenshotBars.includes('Sold (Completed Orders)'));
+assert(!screenshotBars.includes('Expected Incoming</small><strong>2 nos'), 'Physical count cannot become expected incoming');
+// Actual posted inbound, outbound and completed sold are graphed separately,
+// while future confirmed orders remain planned and do not change physical stock.
+const posted={
+ ...empty,
+ productionEvents:[
+  {id:'receipt',company_id:'grow-india',material_id:'FG-001',quantity:6,movement:'PO_RECEIPT',reference:'GRN-2',created_at:'2026-11-24'},
+  {id:'issue',company_id:'grow-india',material_id:'FG-001',quantity:-2,movement:'JOB_ISSUE',reference:'JOB-2',created_at:'2026-11-25'}],
+ sales:[{company_id:'grow-india',record_id:'sale-done',payload:{sku:'GRCOM2000L',qty:3,status:'Completed',date:'2026-11-27'}}],
+ pos:[{company_id:'grow-india',id:'po-new',number:'PO-NEW',status:'Approved',created_at:'2026-12-01',payload:{delivery_date:'2026-12-15',lines:[{code:'GRCOM2000L',quantity:5,received:0}]}}]
+};
+const overview=reports.chartData(screenshotItem,posted);
+assert(overview.some(x=>x.actualIn===6),'Posted GRN should be drawn above zero');
+assert(overview.some(x=>x.actualOut===2),'Issued material should be drawn below zero');
+assert(overview.some(x=>x.sold===3),'Completed sale should be drawn below zero');
+assert(overview.some(x=>x.plannedIn===5),'Pending purchase should be drawn as expected incoming');
+const postedStats=reports.totals(screenshotItem,posted,{});
+assert.equal(postedStats.onHand,1,'Chart data must not mutate on hand');
+assert.equal(postedStats.incoming,5,'Only pending incoming belongs in forward forecast');
+assert.equal(postedStats.forecast,6);
+const actualBars=reports.forecast(screenshotItem,posted,postedStats,{mode:'bar',cumulative:false});
+const actualLines=reports.forecast(screenshotItem,posted,postedStats,{mode:'line',cumulative:true});
+assert(actualBars.includes('Actual In')&&actualBars.includes('Actual Out')&&actualBars.includes('Sold'));
+assert(actualBars.includes('Expected In')&&actualBars.includes('Expected Out'));
+assert(actualLines.includes('stroke-dasharray="7 4"'), 'Expected series must be dashed in line mode');
+console.log('PASS: empty-state screenshot scenario produces both graphs, real posted In/Out/Sold and planned quantities have separate series.');
+
 console.log('PASS: BOM-linked product forecast, real PO/MO/SO events, no double count, bar/line chart, document click, physical movement safety.');
