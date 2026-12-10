@@ -579,7 +579,7 @@
  // from a navigation click: pass this inventory item's identity to the real form.
  function inventorySource(item){
   return {company:item.company_id,code:item.code,id:item.id,origin:item.original,
-   name:item.name,stage:item.stage,uom:item.unit,
+   name:item.name,stage:item.stage,uom:item.unit,operation:item.material?.operation||item.material?.op||'',
    aliases:Array.isArray(item.material?.sku_aliases)?item.material.sku_aliases:[]};
  }
  function inventoryCreateAvailability(item,edges){
