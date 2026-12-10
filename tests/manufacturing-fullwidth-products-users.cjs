@@ -50,7 +50,7 @@ const ctx={db,companies:cos,scope:'all',userName:'Employee 0',userId:'employee0'
  await app.mount(host,ctx);
  assert(host.innerHTML.includes('Manufacturing Orders'));
  const btn=(name)=>({disabled:false,dataset:{},hasAttribute:a=>a===name});
- const click=b=>listeners.click({target:{closest:selector=>selector==='button,[data-mfg-open],tr[data-mfg-open],tr[data-mfg-work-open]'?b:null}});
+ const click=b=>listeners.click({target:{closest:selector=>selector.includes('[data-mfg-open]')&&selector.includes('tr[data-mfg-work-open]')?b:null}});
  click(btn('data-mfg-new'));
  let form=host.innerHTML;
  assert(form.includes('data-mo-field="responsible_id"'));
