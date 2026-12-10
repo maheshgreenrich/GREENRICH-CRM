@@ -462,3 +462,73 @@ html,body{background:#fff!important}
 #app.app .gr-inv-bom-note{border-left:3px solid #194bdf;padding:10px 13px!important;background:#f7f9ff!important;color:#334155!important;margin:12px 0!important}
 #app.app .gr-inv-bom-card-state{display:block;font-size:11px;color:#194bdf;margin:6px 0}
 @media(max-width:700px){#app.app .gr-inv-bom-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Mini ERP reference: Inventory smart-button reports, forecast timeline, BOM editor. */
+.gr-inventory .gr-inv-summary{display:flex;gap:9px;flex-wrap:wrap;align-items:stretch}
+.gr-inventory .gr-inv-metric-open{appearance:none;position:relative;cursor:pointer;text-align:left;font-family:inherit;min-width:145px;flex:1;background:#fff;color:#17233a;border:1px solid #dfe4ec;border-radius:9px;padding:12px 26px 12px 14px;box-shadow:0 1px 3px rgba(18,35,58,.05);transition:border-color .18s,box-shadow .18s,transform .18s}
+.gr-inventory .gr-inv-metric-open:hover{border-color:#4770c2;box-shadow:0 5px 16px rgba(25,70,140,.12);transform:translateY(-1px)}
+.gr-inventory .gr-inv-metric-open:focus-visible{outline:2px solid #1747ba;outline-offset:2px}
+.gr-inventory .gr-inv-open-mark{position:absolute;top:calc(50% - 13px);right:10px;color:#64748b;font-size:23px}
+.gr-inventory .gr-ir-page{width:100%;min-height:350px;padding:14px 4px 20px;color:#202932;background:#fff}
+.gr-inventory .gr-ir-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:12px;margin:2px 0 17px;color:#475569}
+.gr-inventory .gr-ir-crumb button{border:0!important;padding:2px 0!important;background:none!important;color:#225c8e!important;cursor:pointer;text-decoration:underline;font:inherit}
+.gr-inventory .gr-ir-page h2{font-size:21px;font-weight:750;color:#714b67;margin:12px 0}
+.gr-inventory .gr-ir-page h3{font-size:16px;color:#334155;margin:18px 0 8px}
+.gr-inventory .gr-ir-page p{font-size:13px}
+.gr-inventory .gr-ir-muted{color:#64748b;font-size:12px;line-height:1.5}
+.gr-inventory .gr-ir-actions{display:flex;align-items:center;gap:9px;margin-bottom:17px;flex-wrap:wrap}
+.gr-inventory .gr-ir-btn{border:1px solid #3d8763;border-radius:6px;padding:9px 15px;background:white;color:#226644;font:inherit;font-size:13px;cursor:pointer}
+.gr-inventory .gr-ir-btn:hover{background:#effbf5}
+.gr-inventory .gr-ir-btn.gr-ir-primary{background:#1f7a4d;color:#fff;border-color:#1f7a4d}
+.gr-inventory .gr-ir-forecast-header{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap;margin:6px 0 28px}
+.gr-inventory .gr-ir-forecast-header h2{color:#714b67;margin:0 0 5px;font-size:23px}
+.gr-inventory .gr-ir-forecast-header p{margin:0}
+.gr-inventory .gr-ir-lead{text-align:right;color:#64748b;padding-top:10px}
+.gr-inventory .gr-ir-lead b{color:#714b67}
+.gr-inventory .gr-ir-eq{display:flex;align-items:center;gap:9px}
+.gr-inventory .gr-ir-eq>span{font-size:18px;color:#94a3b8}
+.gr-inventory .gr-ir-summary-stat{min-width:82px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.gr-inventory .gr-ir-summary-stat>span{order:2;font-size:12px;color:#64748b;text-align:center}
+.gr-inventory .gr-ir-summary-stat>strong{font-size:22px;font-weight:650;color:#117346;line-height:1.3;white-space:nowrap}
+.gr-inventory .gr-ir-summary-stat>small{font-size:11px;color:#64748b}
+.gr-inventory .gr-ir-summary{display:flex;gap:12px;flex-wrap:wrap;padding:15px;margin:8px 0 20px;border:1px solid #e5e9f0;border-radius:10px;background:#fafbfe}
+.gr-inventory .gr-ir-summary .gr-ir-summary-stat{flex:1;text-align:center}
+.gr-inventory .gr-ir-chart-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:9px 0}
+.gr-inventory .gr-ir-chart-tools>label{display:flex;align-items:center;gap:10px;font-size:13px}
+.gr-inventory .gr-ir-chart-tools select{max-width:175px;border:1px solid #e2e8f0;border-radius:7px;padding:7px;background:white;color:#334155}
+.gr-inventory .gr-ir-chart-tools>div{display:flex;align-items:center;gap:16px}
+.gr-inventory .gr-ir-check{display:flex;align-items:center;gap:5px;font-size:12px;color:#475569}
+.gr-inventory .gr-ir-switch{display:inline-flex;border-radius:6px;overflow:hidden;border:1px solid #ddd7df}
+.gr-inventory .gr-ir-switch button{padding:6px 13px;border:0;border-right:1px solid #e0dce1;background:white;color:#64748b;cursor:pointer}
+.gr-inventory .gr-ir-switch button.on{background:#714b67;color:white}
+.gr-inventory .gr-ir-chart{height:268px;min-width:0;border:1px solid #e2e8f0;border-radius:9px;background:#fff;margin-bottom:10px;display:flex;align-items:center;justify-content:center;padding:7px}
+.gr-inventory .gr-ir-chart-svg{max-width:100%;width:100%;height:100%}
+.gr-inventory .gr-ir-empty-chart{color:#7d8792;font-size:13px;text-align:center}
+.gr-inventory .gr-ir-table-scroll{overflow-x:auto;border:1px solid #e1e5ea;border-radius:9px;background:#fff}
+.gr-inventory .gr-ir-table-scroll table{border-collapse:collapse;width:100%;min-width:650px}
+.gr-inventory .gr-ir-table-scroll th{color:#64748b;text-transform:uppercase;font-size:11px;letter-spacing:.025em;padding:12px;border-bottom:1px solid #e5e7eb;background:#fbfcff}
+.gr-inventory .gr-ir-table-scroll td{padding:12px;border-bottom:1px solid #e5e7eb;font-size:12px;color:#283544;vertical-align:top}
+.gr-inventory .gr-ir-table-scroll tr:last-child td{border-bottom:0}
+.gr-inventory .gr-ir-table-scroll td small{display:block;color:#64748b;margin-top:3px}
+.gr-inventory .gr-ir-table-scroll tr.gr-ir-highlight{background:#f6f7f9;font-weight:650}
+.gr-inventory .gr-ir-positive{color:#078452!important}
+.gr-inventory .gr-ir-negative{color:#b44b2c!important}
+.gr-inventory .gr-ir-doc-link{background:none!important;border:0!important;color:#235f92!important;padding:0!important;font:inherit;text-decoration:underline;cursor:pointer;text-align:left}
+.gr-inventory .gr-ir-document-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:9px}
+.gr-inventory .gr-ir-document-kv>div{border:1px solid #e5e9f0;border-radius:8px;padding:13px;background:white;display:flex;flex-direction:column;gap:6px}
+.gr-inventory .gr-ir-document-kv small{font-size:11px;color:#64748b}
+.gr-inventory .gr-ir-document-kv b{font-size:13px;color:#1e293b;font-weight:650;overflow-wrap:anywhere}
+.gr-inventory .gr-inv-bom-overview-bar{display:flex;gap:12px;justify-content:flex-end;align-items:center;margin:0 0 14px}
+.gr-inventory .gr-inv-bom-overview-bar>div{border:1px solid #e2e8f0;padding:10px;border-radius:8px;font-size:12px}
+.gr-inventory .gr-inv-bom-overview-bar>b{color:#714b67}
+.gr-inventory .gr-inv-bom-overview-bar button{border:1px solid #d9dce2;border-radius:8px;background:#fff;padding:10px 12px;color:#334155;font:inherit;font-size:12px;cursor:pointer}
+.gr-inventory .gr-ir-bom-identification{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin:10px 0 18px;background:#fff}
+.gr-inventory .gr-ir-bom-identification>div{display:grid;grid-template-columns:125px minmax(0,1fr);row-gap:11px;column-gap:12px;align-items:start;font-size:13px}
+.gr-inventory .gr-ir-bom-identification b{color:#334155}
+.gr-inventory .gr-ir-radio{display:block;font-weight:400;margin:4px 0}
+.gr-inventory .gr-ir-bom-tabs{display:flex;gap:6px;border-bottom:1px solid #e2e8f0;margin:0 0 12px;overflow-x:auto}
+.gr-inventory .gr-ir-bom-tabs button{border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:white!important;padding:12px 16px!important;font:inherit;color:#334155;cursor:pointer;white-space:nowrap}
+.gr-inventory .gr-ir-bom-tabs button.active{border-bottom-color:#714b67!important;color:#714b67;font-weight:650}
+.gr-inventory .gr-ir-bom-content input[data-inv-bom-qty]{width:90px;border:1px solid #d4dae4;border-radius:6px;padding:8px;color:#1e293b}
+.gr-inventory .gr-ir-remove{border:1px solid #e4cfd4!important;background:white!important;color:#b42318!important;border-radius:6px;font-size:16px;cursor:pointer}
+@media(max-width:760px){.gr-inventory .gr-ir-eq{gap:4px}.gr-inventory .gr-ir-summary-stat{min-width:48px}.gr-inventory .gr-ir-summary-stat>strong{font-size:15px}.gr-inventory .gr-ir-forecast-header{gap:12px}.gr-inventory .gr-ir-bom-identification{grid-template-columns:1fr}.gr-inventory .gr-ir-chart{height:230px}.gr-inventory .gr-ir-chart-tools{flex-wrap:wrap}.gr-inventory .gr-ir-page h2{font-size:18px}}
