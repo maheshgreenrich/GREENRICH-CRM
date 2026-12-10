@@ -232,21 +232,23 @@
   const woShort=r=>r.payload?.material_shortage===true||r.payload?.shortage===true||
    /waiting[\s_-]*for[\s_-]*material|material[\s_-]*shortage/i.test(norm(r.payload?.status));
   const low=within(data.products).filter(p=>p.minStock!==null&&p.minStock>0&&p.available!==null&&p.available<p.minStock).length;
+  const missingDocs=(data.overviewPartial||[]).includes('PO / GRN');
+  const missingProductionBalances=(data.overviewPartial||[]).includes('Production balances');
   const openDispatch=data.dispatch===null?null:within(data.dispatch).filter(d=>!finalStatus(d.status)).length;
   const materialShort=mo.filter(r=>!finalStatus(r.status)&&moShort(r)).length+
    wo.filter(r=>!finalStatus(r.payload?.status)&&woShort(r)).length;
   return [
-   ['POs to approve',pos.filter(d=>actionable(d.status)).length,'purchase','po','Purchase Orders awaiting approval'],
-   ['Awaiting GRN',pos.filter(waitingPo).length,'purchase','po','Purchase Orders awaiting goods receipt'],
+   ['POs to approve',missingDocs?null:pos.filter(d=>actionable(d.status)).length,'purchase','po','Purchase Orders awaiting approval'],
+   ['Awaiting GRN',missingDocs?null:pos.filter(waitingPo).length,'purchase','po','Purchase Orders awaiting goods receipt'],
    ['MOs to approve',mo.filter(d=>actionable(d.status)).length,'orders','','Draft or pending Manufacturing Orders'],
    ['WOs waiting for material',wo.filter(woShort).length,'work','wo','Work Orders explicitly flagged for material shortage'],
-   ['Jobs at vendors',jobs.filter(atVendor).length,'work','jw','Active jobs issued to vendors'],
-   ['Overdue returns',jobs.filter(d=>atVendor(d)&&overdueDate(d.payload?.due_on||d.payload?.return_due||d.payload?.expected_return)).length,'work','jw','Vendor jobs past the planned return date'],
+   ['Jobs at vendors',missingDocs?null:jobs.filter(atVendor).length,'work','jw','Active jobs issued to vendors'],
+   ['Overdue returns',missingDocs?null:jobs.filter(d=>atVendor(d)&&overdueDate(d.payload?.due_on||d.payload?.return_due||d.payload?.expected_return)).length,'work','jw','Vendor jobs past the planned return date'],
    ['PRs to approve',pr.filter(d=>actionable(d.payload?.status)).length,'purchase','pr','Purchase Requisitions awaiting approval'],
    ['Inspection pending',qc.filter(d=>actionable(d.payload?.status)||/pending[\s_-]*inspection|inspection[\s_-]*pending/i.test(norm(d.payload?.status))).length,'quality','ncr','Quality records awaiting inspection'],
-   ['Overdue POs',pos.filter(d=>openPo(d)&&!actionable(d.status)&&overdueDate(d.payload?.delivery_date||d.payload?.due_date||d.payload?.expected_date)).length,'purchase','po','Open Purchase Orders past their delivery date'],
+   ['Overdue POs',missingDocs?null:pos.filter(d=>openPo(d)&&!actionable(d.status)&&overdueDate(d.payload?.delivery_date||d.payload?.due_date||d.payload?.expected_date)).length,'purchase','po','Open Purchase Orders past their delivery date'],
    ['Dispatches open',openDispatch,'dispatch','','Not yet delivered or cancelled dispatch records'],
-   ['Low stock alerts',low,'inventory','','Items below configured minimum stock, where balances are known'],
+   ['Low stock alerts',missingProductionBalances?null:low,'inventory','','Items below configured minimum stock, where balances are known'],
    ['Material shortages',materialShort,'work','wo','Manufacturing and Work Orders explicitly flagged as short of material']
   ];
  }
@@ -368,7 +370,7 @@
     S.section==='quality'?qualityView():vendorsView())+'</section>';
   const live=S.host.querySelector('[data-mfg-production-tab]');
   if(live&&window.GreenRichProduction){
-   const autoCreate=S.startNewPurchaseOrder&&live.dataset.mfgProductionTab==='purchase_order';
+   const autoCreate=S.persistenceReady&&S.startNewPurchaseOrder&&live.dataset.mfgProductionTab==='purchase_order';
    if(autoCreate)S.startNewPurchaseOrder=false;
    void window.GreenRichProduction.render({root:live,db:S.ctx.db,tab:live.dataset.mfgProductionTab,
     scope:S.company,companies:S.ctx.companies,companyName:S.ctx.companyName,role:S.ctx.role||'Employee',
