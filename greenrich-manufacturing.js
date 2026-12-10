@@ -26,7 +26,7 @@
  }
  const ref=row=>'WH/MO/'+String(row?.mo_number??0).padStart(5,'0');
  const blank=()=>({product_code:'',product_name:'',quantity:'1',uom:'nos',scheduled_at:nowLocal(),responsible:'',source:'',source_sale_id:'',bom_revision:'',components:[],workorders:[],byproducts:[],notes:'',activities:[]});
- const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[]});
+ const state=()=>({host:null,ctx:null,section:'overview',screen:'list',selected:null,draft:null,company:'',search:'',statusFilter:'all',tab:'components',composer:'',note:'',loading:false,busy:false,problem:'',rows:[],products:[],materials:[],boms:[],work:[],users:[],sales:[],scrapEntries:[],selectedWork:null,purchaseDetail:null,selectedVendor:null,selectedScrap:null,refreshTimer:null,persistenceReady:false,startNewPurchaseOrder:false,sub:{purchase:'po',work:'wo',quality:'scrap'},docs:[],vendors:[],requisitions:[],qc:[],dispatch:null,prodBalances:null,overviewPartial:[]});
  const S=state();
  const access=(action='view')=>S.ctx?.can?.('stock',action)===true;
  const inScope=id=>S.company==='all'||id===S.company;
@@ -368,9 +368,11 @@
     S.section==='quality'?qualityView():vendorsView())+'</section>';
   const live=S.host.querySelector('[data-mfg-production-tab]');
   if(live&&window.GreenRichProduction){
+   const autoCreate=S.startNewPurchaseOrder&&live.dataset.mfgProductionTab==='purchase_order';
+   if(autoCreate)S.startNewPurchaseOrder=false;
    void window.GreenRichProduction.render({root:live,db:S.ctx.db,tab:live.dataset.mfgProductionTab,
     scope:S.company,companies:S.ctx.companies,companyName:S.ctx.companyName,role:S.ctx.role||'Employee',
-    can:(module,action='view')=>S.ctx.can(module,action)})
+    autoCreate,can:(module,action='view')=>S.ctx.can(module,action)})
      .catch(err=>{if(live.isConnected)live.textContent='Could not load authorized production records: '+err.message});
   }
  }
@@ -597,7 +599,7 @@
  async function mount(host,ctx){
   if(S.refreshTimer&&typeof window.clearInterval==='function')window.clearInterval(S.refreshTimer);
   S.refreshTimer=null;
-  S.host=host;S.ctx=ctx;S.persistenceReady=false;S.section=ctx.workspace==='purchase'?'purchase':'overview';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
+  S.host=host;S.ctx=ctx;S.persistenceReady=false;S.startNewPurchaseOrder=ctx.startNewPurchaseOrder===true;S.section=ctx.workspace==='purchase'?'purchase':'overview';S.screen='list';S.selected=null;S.draft=null;S.tab='components';
   S.purchaseDetail=null;S.selectedVendor=null;S.selectedScrap=null;S.company=ctx.scope==='all'?'all':ctx.companies.includes(ctx.scope)?ctx.scope:ctx.companies[0];S.selectedWork=null;
   S.problem='';S.search='';S.statusFilter='all';
   host.addEventListener('input',e=>{
