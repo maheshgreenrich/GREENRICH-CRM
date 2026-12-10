@@ -130,3 +130,19 @@
 
 /* Selected Work Order detail (same royal blue + white ERP theme). */
 .gr-mfg-work-detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;padding:20px 24px;background:#fff;border:1px solid #d2e1f5;border-radius:12px;margin:12px 0 20px}.gr-mfg-work-detail-field{display:grid;grid-template-columns:minmax(100px,180px) minmax(0,1fr);gap:12px;align-items:center;font-size:14px}.gr-mfg-work-detail-field>span{color:#607a9c;font-weight:600}.gr-mfg-work-detail-field strong{color:#163d73;overflow-wrap:anywhere}@media(max-width:780px){.gr-mfg-work-detail{grid-template-columns:1fr}.gr-mfg-work-detail-field{grid-template-columns:1fr;gap:3px}}
+
+/* Explicit, auditable BOM engineering release within the selected Draft MO. */
+#app.app .gr-mfg-engineering-review{
+ margin:12px 0 16px;padding:16px 18px;background:#fff;border:1px solid #cbd8ef;
+ border-left:4px solid #194bdf;border-radius:9px;box-shadow:0 3px 12px rgba(17,48,107,.07);
+}
+#app.app .gr-mfg-engineering-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+#app.app .gr-mfg-engineering-head h3{margin:0 0 8px;font-weight:760;color:#173b79}
+#app.app .gr-mfg-engineering-head p{max-width:950px;margin:0 0 10px;line-height:1.55}
+#app.app .gr-mfg-engineering-stats{margin:10px 0 12px;padding:9px 12px;border:1px solid #dfebff;background:#f3f7ff;border-radius:6px;color:#1b467d}
+#app.app .gr-mfg-engineering-form{display:grid;gap:12px;max-width:930px;margin-top:14px}
+#app.app .gr-mfg-engineering-form textarea{display:block;min-height:70px;width:100%;box-sizing:border-box;resize:vertical;border:1px solid #bdcce5;border-radius:7px;padding:10px;background:#fff;color:#192e4c}
+#app.app .gr-mfg-engineering-attest{display:flex;gap:10px;align-items:flex-start;line-height:1.55;max-width:900px}
+#app.app .gr-mfg-engineering-attest input{width:17px;height:17px;flex:0 0 17px;margin-top:3px}
+#app.app .gr-mfg-engineering-form .gr-mfg-primary{justify-self:start;max-width:100%}
+@media(max-width:680px){#app.app .gr-mfg-engineering-review{padding:11px}#app.app .gr-mfg-engineering-form .gr-mfg-primary{width:100%;white-space:normal}}
