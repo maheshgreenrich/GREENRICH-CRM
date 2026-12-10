@@ -203,6 +203,7 @@ function openInventoryWorkspace(target,host,action=null,product=null){
  if(page!=='stock'||!host?.isConnected||!['purchase','manufacturing'].includes(target)||!canOpenPage(target))return;
  if(navigator.userActivation&&navigator.userActivation.isActive===false)return;
  if(action&&product){
+  if(target==='manufacturing'&&action!=='mo')return;
   if(!window.GreenRichCompanies.allowed().includes(product.company))return;
   const destination=target==='purchase'?'gr-one-manufacturing-purchase-target':'gr-one-inventory-mfg-target';
   const value=target==='purchase'?{sub:'po',create:true,product}:{action,product};
