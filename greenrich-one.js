@@ -211,7 +211,8 @@ function openInventoryWorkspace(target,host,action=null,product=null){
  }
  page=target;history.replaceState(null,'','#'+target);navigation();void render();
 }
-async function render(classicMode=false){
+async function render(){
+ const classicMode=arguments[0]===true;
  // Render is NEVER allowed to navigate. Only an explicit user route action can change page.
  // A separate host per render prevents late responses from a previous page replacing the current view.
  const renderEpoch=++pageRenderEpoch;
