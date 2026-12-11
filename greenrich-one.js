@@ -211,7 +211,7 @@ function openInventoryWorkspace(target,host,action=null,product=null){
  }
  page=target;history.replaceState(null,'','#'+target);navigation();void render();
 }
-async function render(){
+async function render(classicMode=false){
  // Render is NEVER allowed to navigate. Only an explicit user route action can change page.
  // A separate host per render prevents late responses from a previous page replacing the current view.
  const renderEpoch=++pageRenderEpoch;
@@ -241,6 +241,25 @@ async function render(){
  c.dataset.routePage=requestedPage;
  content.replaceChildren(c);
  try{
+  const productionAccess=window.mountComposter && ['stock','purchase'].every(m=>act.every(a=>can(m,a)));
+  const showProduction=()=>{
+   const manager=window.GreenRichCompanies;
+   const container=document.createElement('div');
+   container.className='gr-route-render-host';
+   content.replaceChildren(container);
+   return window.mountComposter(container,{
+    db, companies:manager.allowed(), scope:manager.selected(user.id),entry:requestedPage,
+    companyName:id=>manager.list().find(x=>x.id===id)?.name||id
+   },()=>{if(page===requestedPage)void render(true)});
+  };
+  if(productionAccess && ['manufacturing','stock','purchase'].includes(page)){
+   if(page==='manufacturing' && classicMode!==true && !sessionStorage.getItem('gr-one-inventory-mfg-target'))
+    return await showProduction();
+   const switcher=document.createElement('button');
+   switcher.type='button';switcher.textContent='Composter Production';
+   switcher.onclick=showProduction;
+   content.prepend(switcher);
+  }
   if(page==='dashboard')await dashboard(c);
   else if(page==='attendance')await attendance(c);
   else if(page==='settings'){crmCache=null;await settings(c)}
