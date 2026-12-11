@@ -248,6 +248,7 @@ async function render(){
    content.replaceChildren(container);
    return window.mountComposter(container,{
     db,companies:manager.allowed(),scope:manager.selected(user.id),entry:requestedPage,
+    name:profile?.full_name||profile?.username||"Employee",role:roleName(),
     companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
     navigate:target=>{
      if(!container.isConnected||renderEpoch!==pageRenderEpoch||!productionRoutes.includes(target)||!canOpenPage(target))return false;

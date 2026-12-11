@@ -29,6 +29,7 @@
       if (e.source !== parent || e.data?.type !== 'production-load') return;
       window.removeEventListener('message', start);
       Object.assign(store,e.data.store);
+      window.productionContext=e.data.context;
       const script = document.createElement('script');
       script.textContent = document.querySelector('#production-source').textContent;
       document.body.append(script);
@@ -44,19 +45,17 @@
       b.type='button'; b.textContent=label; b.onclick=fn; bar.append(b);
       return b;
     };
-    const pick = document.createElement('select');
-    pick.setAttribute('aria-label','Production company');
-    const ids = ctx.scope==='all' ? ctx.companies : ctx.companies.filter(id=>id===ctx.scope);
-    if(ids.length!==1) pick.add(new Option('Select company',''));
-    ids.forEach(id=>pick.add(new Option(ctx.companyName(id),id))); if(ctx.chosen || ids.includes(lastCompany))pick.value=ctx.chosen||lastCompany;
-    pick.style.cssText='color:black;background:white;border:1px solid #cfdbfa;border-radius:7px;padding:7px';
-    bar.append(pick);
-    const classic=button('CRM records',()=>{dispose(); legacy()});
+    const companies=ctx.companies.map(id=>({id,name:ctx.companyName(id)}));
+    const id=ctx.scope==='all'?(ctx.companies.includes(lastCompany)?lastCompany:ctx.companies[0]):ctx.scope;
+    if(!ctx.companies.includes(id)){host.textContent='No active company available';return}
+    lastCompany=id;
+    const context={companies,workspace:id,name:ctx.name||'',role:ctx.role||''};
     const frame=document.createElement('iframe');
     frame.title='Greenrich ONE';
     frame.sandbox='allow-scripts allow-modals allow-downloads';
-    frame.style.cssText='width:100%;height:calc(100dvh - 155px);min-height:540px;border:0;display:block;background:white';
-    button('Full screen',()=>frame.requestFullscreen?.());
+    frame.style.cssText='width:100%;height:calc(100dvh - 115px);min-height:540px;border:0;display:block;background:white';
+    bar.style.display='none';
+    bar.setAttribute('role','alert');
     status.style.cssText='color:black;margin-left:auto';bar.append(status);
     host.replaceChildren(bar,frame);
     let pending=false, failed=false;
@@ -69,13 +68,10 @@
     const observer=new MutationObserver(()=>{if(!frame.isConnected)dispose()});
     observer.observe(document.body,{childList:true,subtree:true});
     window.addEventListener('beforeunload',unloading);
-    pick.onchange=()=>{dispose(); window.mountComposter(host,{...ctx,entry:current,chosen:pick.value},legacy)};
-    const id=pick.value;
-    lastCompany=id;
-    if(!id){status.textContent='Choose a company for Composter Production';return}
     let revision=0, next=null, previous='', restart=false;
     function fail(error){
       failed=true;
+      bar.style.display='flex';
       frame.inert=true;
       status.textContent='Not saved · '+error.message;
       status.style.color='#000';
@@ -88,7 +84,7 @@
     }
     async function flush(){
       if(pending||failed)return;
-      pending=pick.disabled=classic.disabled=true;
+      pending=true;
       status.textContent='Saving…';
       try{
         while(next){
@@ -103,7 +99,7 @@
         status.textContent='Saved';
         if(restart&&frame.isConnected){dispose();window.mountComposter(host,{...ctx,entry:current},legacy)}
       }catch(error){fail(error)}
-      finally{pending=pick.disabled=classic.disabled=false}
+      finally{pending=false}
     }
     function receive(e){
       if(!frame.isConnected||e.source!==frame.contentWindow||failed)return;
@@ -122,7 +118,7 @@
     try{
       status.textContent='Loading Composter Production…';
       const [response,{data,error}]=await Promise.all([
-        fetch('./composter-production.txt?v=20261211-blue-1'),
+        fetch('./composter-production.txt?v=20261211-products-1'),
         ctx.db.from(table).select('revision,snapshot').eq('company_id',id).maybeSingle()
       ]);
       if(error)throw error;
@@ -136,12 +132,12 @@
       window.addEventListener('message',receive);
       frame.onload=()=>{
         frame.onload=null;
-        status.textContent='Shared company records';
-        frame.contentWindow.postMessage({type:'production-load',store},'*');
+        status.textContent='';
+        frame.contentWindow.postMessage({type:'production-load',store,context},'*');
       };
       frame.srcdoc=source.replace('enterModule("manufacturing");','enterModule("'+current+'");').replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'">`)
         .replaceAll('localStorage','productionStore').replaceAll('location.reload()','productionStore.restart()')
         .replace('<script>',()=>`<script>(${bootstrap})()<\/script><script type="text/plain" id="production-source">`);
-    }catch(error){status.textContent='Cannot load production · '+error.message}
+    }catch(error){bar.style.display='flex';status.textContent='Cannot load production · '+error.message}
   };
 })();
