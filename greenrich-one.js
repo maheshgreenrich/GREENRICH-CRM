@@ -232,35 +232,52 @@ async function render(){
  $('#title').textContent=labels[requestedPage];
  const content=$('#content');
  window.GreenRichERPActivity?.install({db,companies:window.GreenRichCompanies.allowed(),companyId:window.GreenRichCompanies.selected(user.id),userId:user.id,page:requestedPage});
- if(crmMap[requestedPage]&&crmCache&&crmCache.company===window.GreenRichCompanies?.selected(user?.id)){
-  content.replaceChildren(crmCache.host);
-  window.GreenRichCRM.switchPage(crmMap[requestedPage]);
-  return;
- }
  const c=document.createElement('div');
  c.className='gr-route-render-host';
  c.dataset.routePage=requestedPage;
  content.replaceChildren(c);
  try{
-  const productionAccess=window.mountComposter && ['stock','purchase'].every(m=>act.every(a=>can(m,a)));
+  const productionRoutes=['manufacturing','stock','purchase','orders','dispatch'];
+  const productionAccess=window.mountComposter && productionRoutes.includes(requestedPage) &&
+   ['stock','purchase'].every(m=>act.every(a=>can(m,a)));
   const showProduction=()=>{
    const manager=window.GreenRichCompanies;
    const container=document.createElement('div');
    container.className='gr-route-render-host';
+   container.dataset.routePage=requestedPage;
    content.replaceChildren(container);
    return window.mountComposter(container,{
-    db, companies:manager.allowed(), scope:manager.selected(user.id),entry:requestedPage,
-    companyName:id=>manager.list().find(x=>x.id===id)?.name||id
-   },()=>{if(page===requestedPage)void render(true)});
+    db,companies:manager.allowed(),scope:manager.selected(user.id),entry:requestedPage,
+    companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
+    navigate:target=>{
+     if(!container.isConnected||renderEpoch!==pageRenderEpoch||!productionRoutes.includes(target)||!canOpenPage(target))return false;
+     page=target;
+     container.dataset.routePage=target;
+     history.replaceState(null,'','#'+target);
+     navigation();
+     $('#title').textContent=labels[target];
+     return true;
+    }
+   },()=>{if(container.isConnected)void render(true)});
   };
-  if(productionAccess && ['manufacturing','stock','purchase'].includes(page)){
-   if(page==='manufacturing' && classicMode!==true && !sessionStorage.getItem('gr-one-inventory-mfg-target'))
-    return await showProduction();
+  const nativeTarget=productionAccess&&(
+    (page==='manufacturing'&&sessionStorage.getItem('gr-one-inventory-mfg-target'))||
+    (page==='purchase'&&sessionStorage.getItem('gr-one-manufacturing-purchase-target')));
+  if(productionAccess&&!classicMode&&!nativeTarget)return await showProduction();
+ if(crmMap[requestedPage]&&crmCache&&crmCache.company===window.GreenRichCompanies?.selected(user?.id)){
+  content.replaceChildren(crmCache.host);
+  window.GreenRichCRM.switchPage(crmMap[requestedPage]);
+  if(productionAccess)addProductionSwitch();
+  return;
+ }
+  function addProductionSwitch(){
    const switcher=document.createElement('button');
-   switcher.type='button';switcher.textContent='Composter Production';
+   switcher.type='button';switcher.textContent=labels[requestedPage]+' · Production';
+   switcher.style.cssText='background:#214edc;color:white;border:0;border-radius:7px;padding:8px 14px;font-weight:600;cursor:pointer';
    switcher.onclick=showProduction;
    content.prepend(switcher);
   }
+  if(productionAccess)addProductionSwitch();
   if(page==='dashboard')await dashboard(c);
   else if(page==='attendance')await attendance(c);
   else if(page==='settings'){crmCache=null;await settings(c)}
@@ -535,7 +552,7 @@ async function manufacturing(c){
   },
   openDispatch:()=>{
    if(page!=='manufacturing'||!c.isConnected||!canOpenPage('dispatch'))return;
-   page='dispatch';history.replaceState(null,'','#dispatch');navigation();void render();
+   page='dispatch';history.replaceState(null,'','#dispatch');navigation();void render(true);
   },
   db,userId:user.id,companies:manager.allowed(),scope:manager.selected(user.id),
   companyName:id=>manager.list().find(x=>x.id===id)?.name||id,
@@ -543,7 +560,7 @@ async function manufacturing(c){
   userId:user.id,role:roleName(),
   users:people.map(p=>({id:p.id,full_name:p.full_name,username:p.username,active:p.active,company_ids:p.company_ids})),
   can:(module,action='view')=>roleName()==='Admin'||can(module,action),
-  openSalesOrders:()=>{if(!c.isConnected)return;page='orders';history.replaceState(null,'','#orders');navigation();void render()}
+  openSalesOrders:()=>{if(!c.isConnected)return;page='orders';history.replaceState(null,'','#orders');navigation();void render(true)}
  });
 }
 async function placeholder(c){c.innerHTML='<div class="panel"><h2>'+labels[page]+'</h2><div class="notice">This ERP module is not yet connected to a secured server-side database. Sales & CRM features are available in this same workspace. Connected CRM records are shared across authorized browsers and devices.</div><p>Other connected CRM features are available from the GreenRich ONE sidebar.</p></div>'}

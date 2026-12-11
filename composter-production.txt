@@ -3,9 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mini ERP – Composter Production</title>
 <style>
-:root{--bg:#f6f7f4;--sf:#fff;--tx:#1d2420;--mu:#66706a;--bd:#dde2db;--ac:#1f7a4d;--wn:#b4531a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131714;--sf:#1c211d;--tx:#e7ebe6;--mu:#98a39b;--bd:#2c342e;--ac:#4cc58a;--wn:#f0955c}}
-:root[data-theme="dark"]{--bg:#131714;--sf:#1c211d;--tx:#e7ebe6;--mu:#98a39b;--bd:#2c342e;--ac:#4cc58a;--wn:#f0955c}
+:root{color-scheme:light;--bg:#fff;--sf:#fff;--tx:#000;--mu:#000;--bd:#cfdbfa;--ac:#214edc;--pr:#214edc;--wn:#214edc;box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{padding:14px 16px 4px}h1{font-size:18px;margin:0}header p{margin:2px 0 0;color:var(--mu);font-size:12px}
@@ -26,9 +24,8 @@ input,select{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radi
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
 .k{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:9px 12px}.k b{display:block;font-size:20px}
 .l{cursor:pointer;color:var(--ac);text-decoration:underline}
-:root{--pr:#714b67}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--pr:#b98aac}}:root[data-theme="dark"]{--pr:#b98aac}
-.nb{display:flex;align-items:center;gap:6px;padding:8px 16px;background:#714b67;color:#fff;overflow-x:auto}
-.nb button{background:none;border:0;color:#eadfe7;padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+.nb{display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--pr);color:#fff;overflow-x:auto}
+.nb button{background:none;border:0;color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
 .nb button.on{background:rgba(255,255,255,.22);color:#fff}.nb .mu2{margin-left:auto;font-size:12px;opacity:.7;white-space:nowrap}
 .mn{display:flex;overflow-x:auto;padding:0 12px;background:var(--sf);border-bottom:1px solid var(--bd)}
 .mn button{background:none;border:0;border-bottom:2px solid transparent;color:var(--tx);padding:10px 12px;cursor:pointer;font:inherit;white-space:nowrap}
@@ -69,6 +66,22 @@ textarea{font:inherit;border:1px solid var(--bd);border-radius:6px;background:va
 .cm{display:flex;gap:10px;margin:12px 0}.av{width:34px;height:34px;border-radius:8px;background:var(--pr);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
 .cm b{font-size:13px}.cm .tm{color:var(--mu);font-size:12px}.cm ul{margin:3px 0 0;padding-left:16px;font-size:13px}.cm li{margin:2px 0}
 .dsep{text-align:center;color:var(--mu);font-size:12px;margin:12px 0;border-top:1px solid var(--bd);line-height:0}.dsep span{background:var(--sf);padding:0 8px}
+body,input,button,select,textarea{font-family:Inter,"Segoe UI",system-ui,sans-serif;accent-color:var(--pr)}
+.nb{background:white;color:black;flex-wrap:wrap;padding:12px 16px;gap:10px;border-bottom:1px solid var(--bd)}
+.nb strong{font-size:18px;font-weight:650}
+.nb .mu2{opacity:1;color:black;white-space:normal}
+.mn,.tb{gap:4px;flex-wrap:wrap;padding:6px 12px}
+.mn button,.tb button,button.a,button.p{font-weight:600;border-radius:7px;padding:7px 11px}
+.mn button.on,.tb button.on,button.p{color:white;background:var(--pr);border-color:var(--pr)}
+.mn button:not(.on):hover,.tb button:not(.on):hover,button.a:hover,tr:hover td{background:#eff4ff}
+.k{border-color:var(--bd);padding:14px;border-radius:10px}
+.k.cl{border-top:3px solid var(--pr)}
+.k.cl b{color:var(--pr)}
+th{background:#eff4ff;color:black;font-weight:650}
+td{padding:10px}
+input,select,textarea{color:black;background:white}
+:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+@media(max-width:700px){main{padding:6px 8px}.nb .mu2{margin:0}.mn{flex-wrap:nowrap}.fm{grid-template-columns:1fr}}
 </style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
@@ -349,10 +362,10 @@ function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),net=N(x.s+tv+f.po+f.w
   if(pt=="loc")return h+tbl(["Location","Quantity",""],[tr(["Stores (own warehouse)",x.s+" "+x.u,""]),...Object.entries(x.vs).filter(([,q])=>q>0).map(([v,q])=>tr([esc(v)+" (at vendor)",q+" "+x.u,`<button class="a" onclick="retV('${c}','${esc(v)}')">Bring back</button>`]))]);
   return h+bars([["On hand",x.s,"--ac"],["At vendors",tv,"--ac"],["PO incoming",f.po,"--ac"],["MO incoming",f.wip,"--ac"],["Sale orders",f.so,"--wn"],["Needed by WOs",f.wod,"--wn"],["Forecast",x.fc,"--wn"],["Forecasted net",net,net<0?"--wn":"--ac"]])+
     `<div class="f"><label class="mu">Forecast demand <input type="number" value="${x.fc}" style="width:90px" onchange="I[cur].fc=parseFloat(this.value)||0;R()"></label></div>`}
-V.dash=()=>{const od=S.jw.filter(j=>S.wo.find(w=>w.id==j.wo).st!="Done"&&j.due<today()).length,
-  C=[["POs to approve",S.po.filter(p=>p.st=="To Approve").length,"po"],["Awaiting GRN",S.po.filter(p=>p.st=="Approved"||p.st=="Partial").length,"po"],["MOs to approve",S.mo.filter(m=>m.st=="Draft").length,"mo"],["WOs waiting for material",S.wo.filter(w=>wst(w)=="Waiting for material").length,"wo"],["Jobs at vendors",S.wo.filter(w=>w.st=="At vendor").length,"jw"],["Overdue returns",od,"jw"],["PRs to approve",S.pr.filter(r=>r.st=="Draft").length,"pr"],["Inspection pending",S.grn.filter(g=>g.st=="QC pending").length+S.ncr.filter(n=>n.st=="Open").length,"ncr"],["Overdue POs",S.po.filter(p=>p.st!="Received"&&p.due<today()).length,"po"],["Dispatches open",S.dp.filter(d=>d.st<8).length,"dp"],["Low stock alerts",Object.keys(I).filter(low).length,"inv"],["Material shortages",mrp().filter(x=>x.short>0).length,"po"]],
-  st=["Pick a role (top right): PO approval → Purchase Manager, MO approval → Production Manager, GRN / stock → Store Keeper, work orders → Operator. Admin can do all","Plan the sale order (Sales → Plan), raise purchase requisitions, approve, compare vendor quotes, create the PO, approve and issue it","Post a GRN (received / damaged qty), inspect if flagged, match the vendor invoice – stock increases","Create an MO from a product page or a Sales order and approve it","Work Orders: issue the sheet (kg) to the job worker, then receive the SFG (nos) – scrap and balance at vendor update","Final assembly: pick the assembly vendor on the FG work order, issue the SFGs, receive the FG","Sales → Dispatch: quality and commercial release, verify, pack, dispatch, proof of delivery, close"];
-  return `<div class="g">${C.map(([l,n,t])=>`<div class="k cl" onclick="app=({inv:'inv',dp:'sales'})['${t}']||app;if('${t}'=='inv')pf='low';tab='${t}';R()">${l}<b class="${n&&l!="Jobs at vendors"?"no":""}">${n}</b></div>`).join("")}</div><div class="f"><button class="p" onclick="newPO()">+ New PO</button><button class="a" onclick="app='inv';tab='inv';R()">Products</button></div><h2>Trial flow</h2><ol>${st.map(s=>`<li>${s}</li>`).join("")}</ol>`};
+function summaryCards(section){const od=S.jw.filter(j=>S.wo.find(w=>w.id==j.wo).st!="Done"&&j.due<today()).length,
+  C=[["POs to approve",S.po.filter(p=>p.st=="To Approve").length,"po"],["Awaiting GRN",S.po.filter(p=>p.st=="Approved"||p.st=="Partial").length,"po"],["MOs to approve",S.mo.filter(m=>m.st=="Draft").length,"mo"],["WOs waiting for material",S.wo.filter(w=>wst(w)=="Waiting for material").length,"wo"],["Jobs at vendors",S.wo.filter(w=>w.st=="At vendor").length,"jw"],["Overdue returns",od,"jw"],["PRs to approve",S.pr.filter(r=>r.st=="Draft").length,"pr"],["Inspection pending",S.grn.filter(g=>g.st=="QC pending").length+S.ncr.filter(n=>n.st=="Open").length,"ncr"],["Overdue POs",S.po.filter(p=>p.st!="Received"&&p.due<today()).length,"po"],["Dispatches open",S.dp.filter(d=>d.st<8).length,"dp"],["Low stock alerts",Object.keys(I).filter(low).length,"inv"],["Material shortages",mrp().filter(x=>x.short>0).length,"po"]];
+  return `<div class="g">${C.filter(([, ,t])=>moduleFor(t)===section).map(([l,n,t])=>`<div class="k cl" onclick="if('${t}'=='inv')pf='low';tab='${t}';R()">${l}<b class="${n&&l!="Jobs at vendors"?"no":""}">${n}</b></div>`).join("")}</div>`}
+V.dash=()=>summaryCards("manufacturing")+`<div class="f"><button class="p" onclick="tab='mo';curMO=null;R()">Manufacturing Orders</button><button class="a" onclick="tab='wo';R()">Work Orders</button></div>`;
 V.po=()=>{const m=mrp(),sh=m.filter(x=>x.short>0).length;
   return `<div class="f"><button class="p" onclick="newPO()">+ New PO</button><button class="a" onclick="genPO()" ${sh?"":"disabled"}>RFQs for shortages</button></div><p class="mu">RFQ → To Approve → Approved → GRN (Partial / Received)</p>`+
   tbl(["Reference","Vendor","Lines (received / ordered)","Order date","Expected delivery","Status",""],S.po.slice().reverse().map(p=>tr([dl("po",p.id,"PO-"+p.id),esc(p.v),p.l.map(l=>`${esc(I[l.c].n)} ${l.r||0}/${l.q} ${I[l.c].u}`).join("<br>"),p.d,p.st=="Received"?p.due:`<input type="date" value="${p.due}" onchange="setDue(${p.id},this.value)">`,pill(p.st)+(p.by?`<br><span class="mu">by ${p.by}</span>`:""),
@@ -581,7 +594,11 @@ V.dp=()=>`<p class="mu">Quality release → commercial release → verify → pa
 S.lg=S.lg||[];let dt=null,fx=false;
 let LA=null;const lg=m=>{LA={m,t:Date.now()};aud(m)};
 const dl=(k,id,t)=>`<span class="l" onclick="openD('${k}','${id}')">${t}</span>`;
-function openD(k,id){dt={k,id,app,tab};R();scrollTo(0,0)}
+function openD(k,id){
+  tab=k==="so"?"sales":k;
+  ali();app=moduleFor(tab);
+  dt={k,id,app,tab};R();scrollTo(0,0)
+}
 const back=l=>`<p class="mu"><span class="l" onclick="dt=null;R()">← ${l}</span></p>`,ttl=t=>`<h2 style="font-size:20px;margin:4px 0">${t}</h2>`;
 const kv=a=>`<div class="g">${a.map(([l,v])=>`<div class="k"><span class="mu">${l}</span><b style="font-size:14px;font-weight:500">${v}</b></div>`).join("")}</div>`;
 const sbar=(st,i,bad)=>`<div style="margin:8px 0;overflow-x:auto"><span class="sb">${st.map((s,j)=>`<i class="${j<=i&&!bad?"on":""}">${s}</i>`).join("")}${bad?`<i class="rej">${bad}</i>`:""}</span></div>`;
@@ -785,8 +802,29 @@ function logNote(k){modal("Log note",[["Note for "+k,"text",""]],v=>{if(!v[0].tr
 function itemPage(){const h=itemPageB();return ["fc","bomov","mv","bomlist"].includes(pt)?h:withChat(h,cur)}
 function moForm(id){return withChat(moFormB(id),"MO-"+id)}
 function DTL(){const k=dt.k,id=dt.id,h=DTLB();let ks=k=="ven"?"":(DK[k]||"")+id;if(k=="jw"){const j=S.jw.find(x=>x.id==+id);ks=["JW-"+id,"WO-"+(j?j.wo:"")]}return withChat(h,ks)}
-const APPS={inv:["Inventory",[["inv","Products"],["bom","Bills of Materials"],["mvl","Stock Moves"]]],mfg:["Manufacturing",[["dash","Overview"],["buy","Purchase"],["mo","Manufacturing Orders"],["wo2","Work Orders"],["qa","Quality"],["ven","Vendors"]]],sales:["Sales",[["sales","Orders"],["dp","Dispatch"]]]};
-function R(){ensure();if(dt&&(dt.app!=app||dt.tab!=tab))dt=null;ali();$("#top").innerHTML=`<div class="nb">${Object.entries(APPS).map(([k,a])=>`<button class="${k==app?"on":""}" onclick="app='${k}';tab='${a[1][0][0]}';cur=null;curMO=null;dt=null;R()">${a[0]}</button>`).join("")}<span class="mu2">Name <input value="${esc(UN)}" placeholder="your name" style="width:100px;padding:3px 6px" onchange="UN=this.value.trim();try{localStorage.setItem('merp4u',UN)}catch(e){}"> Role <select onchange="USER=this.value;aud('Switched role to '+USER,[]);pa();R()">${ROLES.map(r=>`<option ${r==USER?"selected":""}>${r}</option>`).join("")}</select></span></div><div class="mn">${APPS[app][1].map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';cur=null;curMO=null;dt=null;R()">${l}</button>`).join("")}<span style="margin-left:auto"></span><button onclick="undo()" title="Undo last change">↶ Undo</button><button onclick="redo()" title="Redo">↷ Redo</button><button onclick="tt()">🧪 Test tools</button><button onclick="bk()">⬇ Backup</button><button onclick="rs()">⬆ Restore</button></div>`;
-  $("#v").innerHTML=dt?DTL():V[tab]();save();hz()}
-R();
+const APPS={
+ stock:["Inventory",[["inv","Products"],["bom","Bills of Materials"],["mvl","Stock Moves"]]],
+ manufacturing:["Manufacturing",[["dash","Overview"],["mo","Manufacturing Orders"],["wo2","Work Orders"],["qa","Quality"]]],
+ orders:["Sales Orders",[["sales","Sales Orders"]]],
+ purchase:["Purchase Orders",[["buy","Purchasing"],["ven","Vendors"]]],
+ dispatch:["Dispatch",[["dp","Dispatch"]]]
+};
+function moduleFor(t){
+ const normalized=T2[t]?.[0]||t;
+ return Object.keys(APPS).find(k=>APPS[k][1].some(([id])=>id===normalized))||"manufacturing";
+}
+let lastModule="";
+function enterModule(route){
+ app=route;tab=APPS[route][1][0][0];
+ cur=null;curMO=null;dt=null;R();
+}
+function R(){ensure();if(dt&&(dt.app!=app||dt.tab!=tab))dt=null;
+ ali();app=moduleFor(tab);
+ if(lastModule!==app){
+   lastModule=app;
+   if(typeof parent!=="undefined"&&parent!==window)parent.postMessage({type:"production-route",route:app},"*");
+ }
+ $("#top").innerHTML=`<div class="nb"><strong>${APPS[app][0]}</strong><span class="mu2">Name <input value="${esc(UN)}" placeholder="your name" style="width:100px;padding:3px 6px" onchange="UN=this.value.trim();try{localStorage.setItem('merp4u',UN)}catch(e){}"> Role <select onchange="USER=this.value;aud('Switched role to '+USER,[]);pa();R()">${ROLES.map(r=>`<option ${r==USER?"selected":""}>${r}</option>`).join("")}</select></span></div><div class="mn">${APPS[app][1].map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';cur=null;curMO=null;dt=null;R()">${l}</button>`).join("")}<span style="margin-left:auto"></span><button onclick="undo()" title="Undo last change">↶ Undo</button><button onclick="redo()" title="Redo">↷ Redo</button><button onclick="tt()">Test tools</button><button onclick="bk()">⬇ Backup</button><button onclick="rs()">⬆ Restore</button></div>`;
+  $("#v").innerHTML=dt?DTL():((tab==="inv"&&!cur||tab==="dp"||tab==="buy")?summaryCards(app):"")+V[tab]();save();hz()}
+enterModule("manufacturing");
 </script></body></html>
