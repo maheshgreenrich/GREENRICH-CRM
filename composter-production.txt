@@ -223,8 +223,49 @@ function rdyHTML(c,q){
   const rows=rdy(c,q,{},[],0),sh={};rows.forEach(r=>{if(I[r.c].t=="RM"&&r.mk>0)sh[r.c]=N((sh[r.c]||0)+r.mk)});
   const sk=Object.keys(sh),v=rows[0].mk==0?`<b class="ok">Finished goods already in stock – ready to dispatch.</b>`:sk.length?`<b class="no">Cannot complete yet – short: ${sk.map(k=>`${esc(I[k].n)} ${sh[k]} ${I[k].u}`).join(", ")}</b>`:`<b class="ok">All raw materials available – can be produced and dispatched.</b>`;
   return v+tbl(["Item","Needed","Available","To make / buy"],rows.map(r=>tr([`<span style="padding-left:${r.l*16}px">${nm(r.c)}</span>`,N(r.q),N(r.use),`<b class="${r.mk?"no":"ok"}">${N(r.mk)}</b> ${r.mk?(I[r.c].t=="RM"?"short":"to make"):""}`])))}
+// Leave production plans in S.so and read CRM demand separately.
+function productOrders(c){
+ const local=S.so.filter(s=>s.c===c&&!["Cancelled","Returned","Rejected"].includes(s.st));
+ const rows=local.filter(s=>!s.crmId||!crmContext.demand).map(s=>({...s,number:s.crmNumber||"SO-"+s.id,done:s.st==="Dispatched",state:s.st,localId:s.id}));
+ for(const o of crmContext.demand||[]){
+  if(o.company!==companyOf(I[c])||!(+o.q>0)||!Number.isFinite(+o.q))continue;
+  const plan=S.so.find(s=>s.crmId===o.id);
+  if(plan?plan.c!==c:(o.sku!==c||(o.workspace||o.company)!==crmContext.workspace))continue;
+  const done=o.done||plan?.st==="Dispatched";
+  rows.push({...o,q:+o.q,done,state:done&&!o.done?"Dispatched":o.state,localId:plan?.id});
+ }
+ return rows;
+}
+function demandNotice(){
+ return crmContext.demandError?'<p role="alert">Sales orders could not sync. Forecast may be incomplete. Retry with Refresh orders.</p>':"";
+}
+function salesHistory(c){
+ const rows=productOrders(c);
+ const created=o=>o.created?new Date(o.created).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+" IST":"—";
+ return demandNotice()+'<div class="f" style="justify-content:space-between"><h2>Sales orders · '+rows.length+'</h2><button class="a" onclick="parent.postMessage({type:&quot;refresh-demand&quot;},&quot;*&quot;)">Refresh orders</button></div>'+
+ tbl(["Order","Order date","Created","Created by","Quantity","Outgoing","Status"],rows.map(o=>tr([
+  o.localId?dl("so",o.localId,esc(o.number)):esc(o.number),esc(o.d||"—"),esc(created(o)),esc(o.by||"—"),o.q,o.done?0:o.q,esc(o.state||"Open")
+ ])));
+}
+if(typeof window.addEventListener==="function")window.addEventListener("message",e=>{
+ if(e.source!==parent||e.data?.type!=="inventory-demand")return;
+ crmContext.demandError=e.data.error;
+ if(Array.isArray(e.data.rows))crmContext.demand=e.data.rows;
+ if(tab==="inv"&&cur){R();toast(e.data.error?"Order sync unavailable":"Sales orders refreshed")}
+});
+function stockBars(values){
+ const max=Math.max(1,...values.map(x=>x[1])),min=Math.min(0,...values.map(x=>x[1]));
+ const y=v=>30+145*(max-v)/(max-min);
+ return '<svg role="img" aria-label="Stock and sales quantities" viewBox="0 0 840 224" style="width:100%;min-width:630px;max-width:1050px">'+
+ [0,.5,1].map(f=>'<path d="M10 '+(30+145*f)+'H830" stroke="#e1e9ff"/>').join("")+
+ '<path d="M10 '+y(0)+'H830" stroke="#839cd6"/>'+
+ values.map(([label,v],i)=>{
+  const x=70+140*i;
+  return `<rect x="${x-32}" width="64" y="${Math.min(y(0),y(v))}" height="${Math.max(1,Math.abs(y(v)-y(0)))}" rx="4" fill="${i===5?"#1237ae":"#2455da"}" opacity="${v?1:.3}"/><g text-anchor="middle" style="font:600 14px system-ui;fill:#101729"><text x="${x}" y="${y(v)+(v<0?17:-9)}">${v}</text><text x="${x}" y="216">${label}</text></g>`;
+ }).join("")+'</svg>';
+}
 function flow(c){
-  const so=S.so.filter(s=>s.c==c&&s.st!="Dispatched").reduce((a,s)=>a+s.q,0);let wod=0,wip=0;
+  const so=productOrders(c).filter(s=>!s.done).reduce((a,s)=>a+s.q,0);let wod=0,wip=0;
   aw().forEach(w=>{if(w.st=="Pending")(B[w.c]||[]).forEach(([k,m])=>{if(k==c)wod+=m*w.q});if(w.c==c&&w.st!="Done")wip+=w.q-w.rcv});
   const po=S.po.filter(p=>p.st!="Received").reduce((a,p)=>a+p.l.filter(l=>l.c==c).reduce((b,l)=>b+l.q-(l.r||0),0),0);
   return{so,wod:N(wod),wip:N(wip),po:N(po)}}
@@ -492,19 +533,19 @@ function bomPage(c){const x=I[c];if(x.t=="RM")return `<p class="mu">Raw material
   `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add component</button></div><h2>Multi-level explosion (1 ${x.u})</h2>`+
   tbl(["Item","Qty","Operation / purchase","Vendor"],tree(c,1,0,[]).map(r=>tr([`<span style="padding-left:${r.l*16}px">${nm(r.c)}</span>`,N(r.q)+" "+I[r.c].u,I[r.c].t=="RM"?"Direct purchase":esc(O[r.c].op||""),esc(O[r.c].v||"")])))}
 function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),tk=x.tk!==false,nt=net(c),nB=(B[c]||[]).length,rq=Math.max(x.rq||0,N((x.mn||0)-nt)),i=n=>`<i>${n}</i>`;
-  const sold=S.so.filter(s=>s.c==c&&s.st=="Dispatched").reduce((a,s)=>a+s.q,0),got=S.grn.reduce((a,g)=>a+g.l.filter(l=>l[0]==c).reduce((b,l)=>b+l[1],0),0),
+  const sold=productOrders(c).filter(s=>s.done).reduce((a,s)=>a+s.q,0),got=S.grn.reduce((a,g)=>a+g.l.filter(l=>l[0]==c).reduce((b,l)=>b+l[1],0),0),
    mI=N(S.mv.filter(m=>m.c==c&&m.loc=="Stores"&&m.q>0).reduce((a,m)=>a+m.q,0)),mO=N(-S.mv.filter(m=>m.c==c&&m.loc=="Stores"&&m.q<0).reduce((a,m)=>a+m.q,0)),
    bt=(a,g)=>`<button onclick="pt='${g}';R()">${a.split("<br>").map(line=>"<span>"+line+"</span>").join("")}</button>`;
   const sub={fc:"Forecasted",bom:"Bill of Materials",mv:"Stock moves"}[pt];
   let h=`<p class="mu">${crumb(c)}</p><div class="sbr">`+
-   [tk?bt(`${i(x.s)}On Hand<br>${i(nt)}Forecasted`,"fc"):"",x.t!="RM"?bt(`${i(nB)}Bill of Materials`,"bomlist"):"",x.sl?bt(`${i(sold)}Sold<br>${i(f.so)}Outgoing`,"sales"):"",x.pu?bt(`${i(N(got))}Purchased<br>${i(f.po)}Incoming`,"purch"):"",tk?bt(`${i(x.mn>0?1:0)}Reordering Rules`,"inv"):"",tk?bt(`${i(mI)}In<br>${i(mO)}Out`,"mv"):""].join("")+`</div>`;
+   [tk?bt(`${i(x.s)}On Hand<br>${i(nt)}Forecasted`,"fc"):"",x.t!="RM"?bt(`${i(nB)}Bill of Materials`,"bomlist"):"",(x.sl||sold||f.so)?bt(`${i(sold)}Sold<br>${i(f.so)}Outgoing`,"sales"):"",x.pu?bt(`${i(N(got))}Purchased<br>${i(f.po)}Incoming`,"purch"):"",tk?bt(`${i(x.mn>0?1:0)}Reordering Rules`,"inv"):"",tk?bt(`${i(mI)}In<br>${i(mO)}Out`,"mv"):""].join("")+`</div>`;
   if(pt=="fc"&&tk)return h+fcPage(c);if(pt=="bom")return h+bomPage(c);if(pt=="mv"&&tk)return h+mvTbl(S.mv.filter(m=>m.c==c));
-  const tabs=[["gen","General Information"],...(x.sl?[["sales","Sales"]]:[]),...(x.pu?[["purch","Purchase"]]:[]),["inv","Inventory"]];if(!tabs.some(t=>t[0]==pt))pt="gen";
+  const tabs=[["gen","General Information"],...((x.sl||sold||f.so)?[["sales","Sales"]]:[]),...(x.pu?[["purch","Purchase"]]:[]),["inv","Inventory"]];if(!tabs.some(t=>t[0]==pt))pt="gen";
   h+=low(c)?`<div class="alert">⚠ <b>Low stock:</b> forecasted ${nt} ${x.u} is below the minimum ${x.mn}. ${x.pu?`<button class="a" onclick="newPO('${c}',${rq})">Create PO · ${rq} ${esc(x.u)}</button>`:""}${x.t!="RM"?`<button class="a" onclick="newMO('${c}',${rq})">Create MO · ${rq} ${esc(x.u)}</button>`:""}</div>`:"";
   h+=`<section class="product-heading"><div class="product-intro"><h2>${esc(x.n)}</h2>
    <div class="f"><label><input type="checkbox" ${x.sl?"checked":""} onchange="setP('sl',this.checked)"> <b>Sales</b></label><label><input type="checkbox" ${x.pu?"checked":""} onchange="setP('pu',this.checked)"> <b>Purchase</b></label><span class="mu">${c} · ${x.t}</span></div><div class="f product-actions">${x.t!="RM"?`<button class="p" onclick="newMO('${c}')">Create MO</button>`:""}${x.pu?`<button class="p" onclick="newPO('${c}')">Create PO</button>`:""}</div></div>${productIdentity(x)}</section>
    <div class="tb" style="margin-bottom:0">${tabs.map(([k,l])=>`<button class="${k==pt?"on":""}" onclick="pt='${k}';R()">${l}</button>`).join("")}</div>`;
-  if(pt=="act")return h+`<h2>Activity</h2>`+actTable(AUD.filter(e=>(e.ks||[]).includes(c)));if(pt=="sales")return h+`<div class="fm"><div>${row("Sales Price","₹ "+inp("sp"))}</div></div>`+tbl(["Order","Date","Customer","Qty","Status"],S.so.filter(s=>s.c==c).map(s=>tr([dl("so",s.id,"SO-"+s.id),s.d,esc(s.cu),s.q,s.st])));
+  if(pt=="act")return h+`<h2>Activity</h2>`+actTable(AUD.filter(e=>(e.ks||[]).includes(c)));if(pt=="sales")return h+`<div class="fm"><div>${row("Sales Price","₹ "+inp("sp"))}</div></div>`+salesHistory(c);
   if(pt=="purch")return h+`<div class="fm"><div>${row("Vendor",inpO("v"))}${row("Lead time (days)",inp("lt"))}</div></div>`+tbl(["PO","Vendor","Ordered / received","Expected","Status"],S.po.filter(p=>p.l.some(l=>l.c==c)).map(p=>{const l=p.l.find(l=>l.c==c);return tr(["PO-"+p.id,esc(p.v),`${l.q} / ${l.r||0}`,p.due,p.st])}));
   if(pt=="inv")return h+`<div class="fm"><div>${row("Track Inventory",`<input type="checkbox" ${tk?"checked":""} onchange="setP('tk',this.checked)">`)}${row("Minimum qty",inp("mn"))}${row("Reorder qty",inp("rq"))}${row("Incoming inspection",`<input type="checkbox" ${x.qc?"checked":""} onchange="setP('qc',this.checked)">`)}</div><div>${row("Routes",[x.pu?"Buy":"",x.t!="RM"?"Manufacture":""].filter(Boolean).join(" · ")||"–")}${x.t!="RM"?row("Operation",inpO("op"))+row("Job worker",inpO("v")):""}</div></div>`+
     tbl(["Location","Quantity",""],[tr(["Stores (own warehouse)",x.s+" "+x.u,""]),...Object.entries(x.vs).filter(([,q])=>q>0).map(([v,q])=>tr([esc(v)+" (at vendor)",q+" "+x.u,`<button class="a" onclick="retV('${c}','${esc(v)}')">Bring back</button>`]))]);
@@ -610,8 +651,8 @@ function bomOv(c){const x=I[c];return `<h2 style="font-size:18px;margin:4px 0">B
   return tr([`<span style="padding-left:${r.l*16}px">${nm(r.c)}</span>`,y.t,N(r.q),y.u,y.tk===false?"–":y.s,`<b class="${ok?"ok":"no"}">${ok?"Available":"Not available"}</b>`,y.t=="RM"?"Purchase":esc(O[r.c].op||""),esc(O[r.c].v||"")])}))}
 function fcEv(c){const e=[],x=I[c];
   S.grn.forEach(g=>g.l.forEach(([k,q])=>{if(k==c)e.push({d:g.d,doc:`Goods receipt GRN-${g.id} · ${g.v}`,q,st:"Done",used:"PO-"+g.po+(g.dc?" · DC "+g.dc:""),due:g.d})}));
-  S.so.filter(s=>s.c==c).forEach(s=>e.push({d:s.d,doc:`Sale order SO-${s.id} · ${s.cu} · placed ${s.d}`,q:-s.q,st:s.st=="Dispatched"?"Done":"Open",used:S.mo.filter(m=>m.ref=="SO-"+s.id).map(m=>"MO-"+m.id).join(", ")||(s.st=="Dispatched"?"Dispatched":""),due:s.d}));
-  S.po.filter(p=>p.st!="Received"&&p.l.some(l=>l.c==c)).forEach(p=>{const l=p.l.find(y=>y.c==c);e.push({d:p.d,doc:`Purchase order PO-${p.id} · ${p.v} · raised ${p.d}`,q:N(l.q-(l.r||0)),st:p.st,used:"",due:p.due})});
+  productOrders(c).forEach(s=>e.push({d:s.d,doc:"Sales order "+s.number,q:-s.q,st:s.done?"Done":"Open",used:s.localId?S.mo.filter(m=>m.ref==="SO-"+s.localId).map(m=>"MO-"+m.id).join(", "):s.state,due:s.d}));
+  S.po.filter(p=>p.st!="Received").forEach(p=>p.l.filter(l=>l.c==c).forEach(l=>{const q=N(l.q-(l.r||0));if(q>0)e.push({d:p.d,doc:"Purchase order PO-"+p.id+" · "+p.v,q,st:p.st,used:"",due:p.due})}));
   aw().filter(w=>w.c==c&&w.st!="Done").forEach(w=>{const j=S.jw.find(y=>y.wo==w.id),m=S.mo.find(y=>y.id==w.mo);e.push({d:m.d,doc:`Production WO-${w.id} · ${m.ref}`,q:N(w.q-w.rcv),st:wst(w),used:"MO-"+m.id+(isJW(w)?" · "+w.v:""),due:j?j.due:m.d})});
   aw().filter(w=>w.st=="Pending").forEach(w=>{const l=(B[w.c]||[]).find(([k])=>k==c);if(l){const m=S.mo.find(y=>y.id==w.mo);e.push({d:m.d,doc:`Needed by WO-${w.id} · ${nm(w.c)}`,q:-N(l[1]*w.q),st:wst(w),used:"MO-"+m.id,due:m.d})}});
   if(x.fc)e.push({d:today(),doc:"Forecast demand (30 days)",q:-x.fc,st:"Forecast",used:"",due:dIn(30)});
@@ -619,16 +660,27 @@ function fcEv(c){const e=[],x=I[c];
 function vbars(p){const W=560,H=190,mx=Math.max(1,...p.map(a=>a[1])),mn=Math.min(0,...p.map(a=>a[1])),n=p.length,bw=Math.min(46,(W-60)/n-10),X=i=>45+(i+.5)*(W-60)/n,Y=v=>14+(mx-v)/((mx-mn)||1)*(H-50);
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:700px"><line x1="30" x2="${W-10}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--bd)"/>`+p.map((a,i)=>`<rect x="${X(i)-bw/2}" y="${Math.min(Y(0),Y(a[1]))}" width="${bw}" height="${Math.max(1,Math.abs(Y(a[1])-Y(0)))}" rx="2" style="fill:var(${a[1]<0?"--wn":"--ac"})"/><text x="${X(i)}" y="${a[1]<0?Y(a[1])+12:Y(a[1])-5}" text-anchor="middle" style="fill:var(--tx);font-size:10px">${N(a[1])}</text><text x="${X(i)}" y="${H-6}" text-anchor="middle" style="fill:var(--mu);font-size:10px">${a[0].slice(5)}</text>`).join("")+"</svg>"}
 function fcPage(c){const x=I[c],ev=fcEv(c),op=ev.filter(e=>e.st!="Done"),oh=N(x.s+vt(c)),inc=N(op.filter(e=>e.q>0).reduce((a,e)=>a+e.q,0)),out=N(-op.filter(e=>e.q<0).reduce((a,e)=>a+e.q,0)),fc=N(oh+inc-out);
-  let b=oh;const pts=op.map(e=>[e.due,cum?(b=N(b+e.q)):e.q]),rq=Math.max(x.rq||0,N(-fc),1);
+  const orders=productOrders(c),ordered=N(orders.reduce((a,s)=>a+s.q,0)),sold=N(orders.filter(s=>s.done).reduce((a,s)=>a+s.q,0));
+  const values=[["On hand",oh],["Incoming",inc],["SO quantity",ordered],["Sold",sold],["Outgoing",out],["Forecast",fc]];
+  const days=new Map();
+  for(const e of op){
+   const day=/^\d{4}-\d\d-\d\d$/.test(e.due)?e.due:today();
+   days.set(day,N((days.get(day)||0)+e.q));
+  }
+  let b=oh;
+  const pts=[...days].sort(([a],[b])=>a.localeCompare(b)).map(([day,q])=>[day,cum?b=N(b+q):q]);
+  const rq=Math.max(x.rq||0,N(-fc),1);
   const tr2=(a,qh,u,d,s,cl)=>`<tr class="${cl||""}"><td>${a}</td><td>${qh}</td><td>${u}</td><td>${d}</td><td>${s}</td></tr>`;
   return `<div class="f"><button class="p" onclick="${x.pu?"newPO":"newMO"}('${c}',${rq})">Replenish</button><button class="a" onclick="app='mfg';tab='mo';cur=null;R()">Manufacturing Forecast</button><button class="a" onclick="adj('${c}')">Update Quantity</button></div>
   <div class="f" style="justify-content:space-between;align-items:flex-start"><div><h2 style="font-size:22px;margin:4px 0;color:var(--pr)">${esc(x.n)}</h2><b>Value On Hand:</b> ₹ ${N(oh*(x.cs||0))}</div>
   <div><div class="eq"><div><b>${oh}</b>On Hand</div><span>+</span><div><b>${inc}</b>Incoming</div><span>−</span><div><b>${out}</b>Outgoing</div><span>=</span><div><b class="${fc<0?"no":""}">${fc} ${x.u}</b>Forecasted</div></div><p class="mu" style="text-align:right">Time to replenish: <b style="color:var(--pr)">${x.lt||0} days</b>${vt(c)?` · includes ${vt(c)} at vendors`:""}</p></div></div>
-  <div class="f" style="justify-content:space-between"><select><option>Quantity</option></select><span class="f"><label class="mu"><input type="checkbox" ${cum?"checked":""} onchange="cum=this.checked;R()"> Cumulative</label><span class="vt" style="margin-left:0"><button class="${fm=="bar"?"on":""}" onclick="fm='bar';R()">▮▮</button><button class="${fm=="line"?"on":""}" onclick="fm='line';R()">📈</button></span></span></div>
-  <div class="chb">${pts.length?(fm=="bar"?vbars(pts):line(pts)):`<span class="mu" style="font-size:14px">Try to add some incoming or outgoing transfers.</span>`}</div>
-  <div class="w"><table><tr><th>Available</th><th>Quantity</th><th>Used by</th><th>Delivery Date</th><th>State</th></tr>`+
+  <div class="f" style="justify-content:space-between"><b>${fm=="bar"?"Stock and sales · "+esc(x.u):cum?"Projected balance by date":"Net movement by date"}</b><span class="f">${fm=="line"?`<label><input type="checkbox" ${cum?"checked":""} onchange="cum=this.checked;R()"> Cumulative</label>`:""}<button class="${fm=="bar"?"p":"a"}" onclick="fm='bar';R()">Summary</button><button class="${fm=="line"?"p":"a"}" onclick="fm='line';R()">Trend</button></span></div>
+  <div style="overflow-x:auto"><div class="chb" style="min-width:630px">${fm=="bar"?stockBars(values):line(pts.length?pts:[[today(),cum?oh:0]])}</div></div>
+  <p class="mu">SO quantity includes open and dispatched orders. Open sales are included once in outgoing. Sold units have already been dispatched.</p>
+  ${salesHistory(c)}<h2>Stock movements</h2>
+  <div class="w"><table><tr><th>Available</th><th>Quantity</th><th>Used by</th><th>Order / Due date</th><th>State</th></tr>`+
   tr2("Free Stock",x.s+" "+x.u,"","","")+tr2("Forecasted Inventory",`<span class="${fc<0?"no":""}">${fc} ${x.u}</span>`,"","","","rw")+
-  [...op,...ev.filter(e=>e.st=="Done")].map(e=>tr2(esc(e.doc),`<b class="${e.q>0?"ok":"no"}">${e.q>0?"+":""}${e.q} ${x.u}</b>`,esc(e.used),e.due,e.st,e.st=="Done"?"dn":"")).join("")+`</table></div>`}
+  [...op,...ev.filter(e=>e.st=="Done")].map(e=>tr2(esc(e.doc),`<b class="${e.q>0?"ok":"no"}">${e.q>0?"+":""}${e.q} ${x.u}</b>`,esc(e.used||""),esc(e.due||"—"),esc(e.st),e.st=="Done"?"dn":"")).join("")+`</table></div>`}
 // ===== v8: workflow D-H (planning, procurement, subcontract, production QC, dispatch) =====
 S.pr=S.pr||[];S.ncr=S.ncr||[];S.sn=S.sn||[];S.dp=S.dp||[];S.ft=S.ft||[];let prv=null;
 ROLES.push("QC Inspector","Dispatch Executive","Accounts");
@@ -924,8 +976,15 @@ function chat(ks){ks=[].concat(ks);const g=[];AUD.filter(e=>(e.ks||[]).some(k=>k
   return `<div class="f" style="justify-content:space-between;margin-top:0"><b>Activity</b><button class="a" onclick="logNote('${ks[0]}')">Log note</button></div>${h||'<p class="mu">No activity yet.</p>'}`}
 const withChat=(h,ks)=>ks&&[].concat(ks).join("")?`<div class="cols"><div class="mainc">${h}</div><aside class="chat">${chat(ks)}</aside></div>`:h;
 function logNote(k){modal("Log note",[["Note for "+k,"text",""]],v=>{if(!v[0].trim())return "Write a note first";aud("📝 "+v[0].trim(),[k])},"Log note")}
+function productSummary(c){
+ const f=flow(c),x=I[c],orders=productOrders(c);
+ const values=[["On hand",N(x.s+vt(c))],["Incoming",N(f.po+f.wip)],["SO quantity",N(orders.reduce((n,o)=>n+o.q,0))],
+  ["Sold",N(orders.filter(o=>o.done).reduce((n,o)=>n+o.q,0))],["Outgoing",N(f.so+f.wod+(x.fc||0))],["Forecast",net(c)]];
+ return (x.tk===false?"":`<div class="f" style="justify-content:space-between"><h2>Stock and sales · ${esc(x.u)}</h2><button class="a" onclick="pt='fc';R()">Forecasted Report</button></div>
+ <div style="overflow-x:auto"><div class="chb" style="min-width:630px">${stockBars(values)}</div></div>`)+salesHistory(c);
+}
 function itemPage(){
- const h=itemPageB();
+ const h=itemPageB()+(pt==="gen"?productSummary(cur):"");
  const activity=["fc","bomov","mv","bomlist"].includes(pt)?"":`<aside class="chat" aria-label="Product activity">${chat(cur)}</aside>`;
  return `<div class="inventory-detail">${h}${activity}</div>`;
 }

@@ -719,6 +719,7 @@ function openEditor(k,id=''){
   }
   async function loadCompanyChoices(){
    const company=companyInput.value,version=++loadVersion;
+   delete $('#f-product_id').dataset.leadProduct;
    pipeline=[];populateStaff();
    if(!company)return;
    if(allowedTabs.includes('leads')){
@@ -733,16 +734,21 @@ function openEditor(k,id=''){
      if($('#editor-form').dataset.customerMode==='existing')drawCustomerMatches();
     })().catch(e=>toast('Lead search unavailable. '+e.message,'warning'));
    }
-   const {data,error}=await client.from('gr_composter_workspace').select('snapshot').eq('company_id',company).maybeSingle();
-   if(error||version!==loadVersion||!picker.isConnected||!data?.snapshot?.merp4)return;
-   const items=JSON.parse(data.snapshot.merp4).I||{};
-   const choices=Object.entries(items).filter(([,x])=>x.sl&&(!x.companyId||x.companyId===company)).map(([code,x])=>({
-    id:'inventory:'+code,sku:code,name:x.n,hsn:x.hsn||'',stock:Number(x.s||0),price:Number(x.sp||0),tax:x.gst??'',inclusive:false,inventory:true
-   }));
-   inventoryProducts.set(company,choices);
    const input=$('#f-product_id');
-   for(const p of choices)if(![...input.options].some(o=>o.value===p.id))input.append(new Option(p.name+' · '+p.sku,p.id));
-   if(existing?.product_id?.startsWith('inventory:')&&!input.value)input.value=existing.product_id;
+   input.disabled=true;
+   const {data,error}=await client.rpc('gr_saleable_inventory',{p_company:company});
+   if(version!==loadVersion||!picker.isConnected)return;
+   input.disabled=false;
+   if(error||!Array.isArray(data))throw Error('Saleable inventory unavailable');
+   const choices=data.map(p=>({...p,stock:Number(p.stock||0),price:Number(p.price||0),tax:p.tax??'',hsn:p.hsn||''}));
+   inventoryProducts.set(company,choices);
+   const selected=input.value||existing?.product_id||input.dataset.leadProduct;
+   input.replaceChildren(new Option(choices.length?'Select product':'No products marked Sales for this company',''));
+   for(const p of choices)input.append(new Option(p.name+' · '+p.sku,p.id));
+   if(existing&&company===(existing._companyId||existing.company_id||activeCompany)&&!choices.some(p=>p.id===existing.product_id))
+    input.append(new Option((existing.product_name||existing.sku)+' · existing order only',existing.product_id));
+   if([...input.options].some(o=>o.value===selected))input.value=selected;
+   if(!existing&&input.value)autoProductPricing();
   }
   function orderFields(){
    const id=$('#f-internal_order_id');
@@ -832,7 +838,7 @@ function openEditor(k,id=''){
    fillBilling();setCustomerMode($('#editor-form').dataset.customerMode||'existing');
    void loadCompanyChoices().catch(()=>toast('Inventory choices could not load.','warning'));
    fillSelect($('#f-channel_id'),db.channels.filter(x=>x.active!==false),'Select channel');
-   fillSelect($('#f-product_id'),db.products.filter(x=>x.active!==false),'Select product');
+   $('#f-product_id').replaceChildren(new Option(companyInput.value?'Loading saleable products…':'Select company first',''));
    fillSelect($('#f-customer_id'),db.customers,'Select customer');
    $('#f-customer_id').value='';
    $('#gr-customer-search').value='';
@@ -868,7 +874,7 @@ function openEditor(k,id=''){
    void loadCompanyChoices().catch(()=>toast('Inventory choices could not load.','warning'));
    if(existing.inventory_product&&!selectedDb.products.some(x=>x.id===existing.product_id))selectedDb.products.push(existing.inventory_product);
    fillSelect($('#f-channel_id'),selectedDb.channels,'Select channel');
-   fillSelect($('#f-product_id'),selectedDb.products,'Select product');
+   $('#f-product_id').replaceChildren(new Option('Select product',''),new Option(existing.product_name||existing.sku,existing.product_id));
    fillSelect($("#f-customer_id"),selectedDb.customers,"Select customer");orderFields();$('#f-channel_id').value=existing.channel_id||'';
    $('#f-channel_id').value=existing.channel_id||'';
    $('#f-product_id').value=existing.product_id||'';
@@ -908,7 +914,7 @@ function createOrderForLead(lead){
  const picker=$('.gr-customer-picker');
  if(!picker?.selectLeadForOrder)return toast('Sales Order form did not load correctly. Refresh the CRM.','error');
  picker.selectLeadForOrder({...lead,id:lead.lead_id||lead.id});
- if(lead.product_id&&$('#f-product_id')){$('#f-product_id').value=lead.product_id;$('#f-product_id').dispatchEvent(new Event('change'))}
+ if(lead.product_id&&$('#f-product_id'))$('#f-product_id').dataset.leadProduct=lead.product_id;
  if($('#f-notes'))$('#f-notes').value='Sales Order from lead: '+(lead.contact||lead.title||'Enquiry')+' ('+(lead.lead_id||lead.id)+')';
  toast('Lead details filled. Verify the customer, product, stock and order information before saving.','info');
 }
@@ -926,7 +932,16 @@ async function saveEditor(event){
  let old=editId?copy[editing].find(r=>r.id===editId):null;
  if(editId&&!old)return toast('Record could not be found in the selected company');
  if(editing==='sales'){
-  const product=saleProducts(copy,targetId).find(p=>p.id===row.product_id)||(old?.product_id===row.product_id?old?.inventory_product:null);
+  let product=saleProducts(copy,targetId).find(p=>p.id===row.product_id)||(old?.product_id===row.product_id?old?.inventory_product:null);
+  if(!old||row.product_id!==old.product_id){
+   if(!product?.inventory)return toast('Select a product marked Sales in Inventory.');
+   const {data:catalog,error}=await pipelineConfig.client.rpc('gr_saleable_inventory',{p_company:targetId});
+   if(error||!Array.isArray(catalog))return toast('Could not verify saleable products. Retry saving.');
+   const latest=catalog.find(p=>p.id===row.product_id);
+   if(!latest)return toast('This product is no longer marked Sales for this company. Reopen the order form.');
+   if(String(latest.tax??'')!==String(product.tax))return toast('Inventory GST changed. Reopen the form to check pricing.');
+   product={...product,stock:Number(latest.stock||0)};
+  }
   const channel=copy.channels.find(c=>c.id===row.channel_id)||(row.channel_id==='manual'?{id:'manual',name:'Manual'}:null);
   if(product?.inventory&&product.tax===''&&!row.tax_rate)return toast('Enter product GST %.');
   if(!old&&row.internal_order_id!==peekOrderId(copy,targetId)){

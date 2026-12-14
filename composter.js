@@ -101,8 +101,27 @@
       }catch(error){fail(error)}
       finally{pending=false}
     }
+    let request=0;
+    async function demand(){
+      const version=++request;
+      try{
+        const groups=await Promise.all(companies.map(async co=>{
+          const {data,error}=await ctx.db.rpc('gr_inventory_demand',{p_company:co.id});
+          if(error||!Array.isArray(data))throw Error('Sales orders unavailable');
+          return data;
+        }));
+        if(request!==version)return;
+        context.demand=groups.flat();context.demandError=false;
+      }catch{if(request===version)context.demandError=true}
+    }
     function receive(e){
       if(!frame.isConnected||e.source!==frame.contentWindow||failed)return;
+      if(e.data?.type==='refresh-demand'){
+        void demand().then(()=>{
+          if(frame.isConnected)frame.contentWindow.postMessage({type:'inventory-demand',rows:context.demand,error:context.demandError},'*');
+        });
+        return;
+      }
       if(e.data?.type==='production-orders'&&current==='orders'){
         if(!pending){dispose();legacy()}
         return;
@@ -122,10 +141,11 @@
     try{
       status.textContent='Loading Composter Production…';
       const [response,{data,error}]=await Promise.all([
-        fetch('./composter-production.txt?v=20261214-so-1'),
+        fetch('./composter-production.txt?v=20261214-demand-1'),
         ctx.db.from(table).select('revision,snapshot').eq('company_id',id).maybeSingle()
       ]);
       if(error)throw error;
+      await demand();
       if(current==='orders'){
         context.orders=[];
         try{
