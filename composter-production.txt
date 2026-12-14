@@ -95,6 +95,59 @@ input,select,textarea{color:black;background:white}
 .product-company{font-size:12px;margin:5px 0;overflow-wrap:anywhere}
 #draft-photo{margin:8px 0}
 .sr{flex-wrap:wrap}
+/* Product details use the whole record width, including the activity timeline. */
+.inventory-detail{width:100%;min-width:0;container-type:inline-size}
+.inventory-detail *{box-sizing:border-box}
+.inventory-detail .sbr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr));gap:1px;background:var(--bd);border-radius:12px;margin:12px 0}
+.inventory-detail .sbr:empty{display:none}
+.inventory-detail .sbr button{display:grid;align-content:center;gap:4px;min-height:86px;padding:12px clamp(10px,1.25vw,22px);border:0;background:white;font-size:15px;font-weight:650;line-height:1.3;min-width:0}
+.inventory-detail .sbr button:hover,.inventory-detail .sbr button:focus-visible{background:#eff4ff;box-shadow:inset 0 -3px var(--pr)}
+.inventory-detail .sbr button span{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+.inventory-detail .sbr button i{order:2;font-size:clamp(18px,1.45vw,23px);font-weight:750;letter-spacing:-.025em;line-height:1.25;margin:0;font-variant-numeric:tabular-nums}
+.inventory-detail .alert{background:#f4f7ff;border-color:var(--bd);border-left-color:var(--pr);padding:11px 15px;margin:12px 0}
+.product-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 0}
+.product-intro{min-width:0;display:grid;gap:12px}
+.product-intro h2{font-size:clamp(21px,2vw,30px);line-height:1.22;letter-spacing:-.025em;margin:0;overflow-wrap:anywhere}
+.product-intro .f{margin:0;gap:14px}
+.product-intro label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.product-intro input{margin:0;width:16px;height:16px}
+.product-intro .mu{font-weight:650;background:#eff4ff;color:var(--pr);padding:4px 10px;border-radius:6px}
+.product-actions:empty{display:none}
+.product-heading .product-identity{flex:none;margin:0;display:grid;grid-template-columns:minmax(0,300px) auto;gap:18px;align-items:center}
+.product-heading .product-identity select{width:100%;height:42px;font:inherit;font-weight:500;min-width:0}
+.inventory-detail .tb{padding:8px 0;margin-top:0;gap:8px}
+.inventory-detail .fm{border:1px solid var(--bd);border-radius:0 0 12px 12px;border-top:0;padding:16px 20px;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.inventory-detail .fm>div:only-child{grid-column:1/-1}
+.inventory-detail .fr{display:grid;grid-template-columns:minmax(116px,30%) minmax(0,1fr);min-height:50px;padding:6px 0;gap:12px}
+.inventory-detail .fr>span:first-child{width:auto;font-size:14px}
+.inventory-detail .fr>span:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;overflow-wrap:anywhere}
+.inventory-detail .fr .mu{flex-basis:100%;line-height:1.5}
+.inventory-detail .fr :is(input,select,button){max-width:100%}
+.inventory-detail .fr input:not([type=checkbox]),.inventory-detail .fr select{min-height:36px}
+.inventory-detail textarea{margin-top:6px;padding:12px;border-radius:9px;resize:vertical}
+.inventory-detail>.chat{width:100%;position:static;max-height:none;margin-top:22px;padding:16px 20px;overflow:visible;overflow-wrap:anywhere}
+.inventory-detail>.chat>.f>b{font-size:18px}
+.inventory-detail .cm .av{flex-shrink:0}
+@container (max-width:1000px){
+ .inventory-detail .sbr{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .inventory-detail .sbr:has(>button:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .inventory-detail .fm{grid-template-columns:minmax(0,1fr)}
+ .product-heading .product-identity{grid-template-columns:minmax(0,260px) auto;gap:12px}
+}
+@container (max-width:760px){
+ .product-heading{flex-direction:column;align-items:stretch;gap:16px}
+ .product-heading .product-identity{grid-template-columns:minmax(0,1fr) auto}
+ .inventory-detail .sbr{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .inventory-detail .sbr>button:last-child:nth-child(odd){grid-column:1/-1}
+ .inventory-detail .sbr button{font-size:14px;min-height:74px}
+ .inventory-detail .fm,.inventory-detail>.chat{padding:12px}
+}
+@container (max-width:460px){
+ .inventory-detail .fr{grid-template-columns:minmax(0,1fr);gap:5px}
+ .product-heading .product-identity{grid-template-columns:1fr}
+ .product-heading .photo-field{justify-self:end}
+ .inventory-detail .sbr button span{flex-wrap:wrap;gap:4px}
+}
 </style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
@@ -441,15 +494,15 @@ function bomPage(c){const x=I[c];if(x.t=="RM")return `<p class="mu">Raw material
 function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),tk=x.tk!==false,nt=net(c),nB=(B[c]||[]).length,rq=Math.max(x.rq||0,N((x.mn||0)-nt)),i=n=>`<i>${n}</i>`;
   const sold=S.so.filter(s=>s.c==c&&s.st=="Dispatched").reduce((a,s)=>a+s.q,0),got=S.grn.reduce((a,g)=>a+g.l.filter(l=>l[0]==c).reduce((b,l)=>b+l[1],0),0),
    mI=N(S.mv.filter(m=>m.c==c&&m.loc=="Stores"&&m.q>0).reduce((a,m)=>a+m.q,0)),mO=N(-S.mv.filter(m=>m.c==c&&m.loc=="Stores"&&m.q<0).reduce((a,m)=>a+m.q,0)),
-   bt=(a,g)=>`<button onclick="pt='${g}';R()">${a}</button>`;
+   bt=(a,g)=>`<button onclick="pt='${g}';R()">${a.split("<br>").map(line=>"<span>"+line+"</span>").join("")}</button>`;
   const sub={fc:"Forecasted",bom:"Bill of Materials",mv:"Stock moves"}[pt];
-  let h=`<p class="mu"><span class="l" onclick="cur=null;R()">Products</span> / ${crumb(c)}</p><div class="sbr">`+
+  let h=`<p class="mu">${crumb(c)}</p><div class="sbr">`+
    [tk?bt(`${i(x.s)}On Hand<br>${i(nt)}Forecasted`,"fc"):"",x.t!="RM"?bt(`${i(nB)}Bill of Materials`,"bomlist"):"",x.sl?bt(`${i(sold)}Sold<br>${i(f.so)}Outgoing`,"sales"):"",x.pu?bt(`${i(N(got))}Purchased<br>${i(f.po)}Incoming`,"purch"):"",tk?bt(`${i(x.mn>0?1:0)}Reordering Rules`,"inv"):"",tk?bt(`${i(mI)}In<br>${i(mO)}Out`,"mv"):""].join("")+`</div>`;
   if(pt=="fc"&&tk)return h+fcPage(c);if(pt=="bom")return h+bomPage(c);if(pt=="mv"&&tk)return h+mvTbl(S.mv.filter(m=>m.c==c));
   const tabs=[["gen","General Information"],...(x.sl?[["sales","Sales"]]:[]),...(x.pu?[["purch","Purchase"]]:[]),["inv","Inventory"]];if(!tabs.some(t=>t[0]==pt))pt="gen";
-  h+=(low(c)?`<div class="alert">⚠ <b>Low stock:</b> forecasted ${nt} ${x.u} is below the minimum ${x.mn}. ${x.pu?`<button class="a" onclick="newPO('${c}',${rq})">Create PO</button>`:""}${x.t!="RM"?`<button class="a" onclick="newMO('${c}',${rq})">Create MO</button>`:""}</div>`:"")+
-   `${productIdentity(x)}<div class="f" style="justify-content:space-between"><h2 style="font-size:24px;margin:6px 0">${esc(x.n)}</h2><span class="f">${x.t!="RM"?`<button class="p" onclick="newMO('${c}')">Create MO</button>`:""}${x.pu?`<button class="p" onclick="newPO('${c}')">Create PO</button>`:""}</span></div>
-   <div class="f"><label><input type="checkbox" ${x.sl?"checked":""} onchange="setP('sl',this.checked)"> <b>Sales</b></label><label><input type="checkbox" ${x.pu?"checked":""} onchange="setP('pu',this.checked)"> <b>Purchase</b></label><span class="mu">${c} · ${x.t}</span></div>
+  h+=low(c)?`<div class="alert">⚠ <b>Low stock:</b> forecasted ${nt} ${x.u} is below the minimum ${x.mn}. ${x.pu?`<button class="a" onclick="newPO('${c}',${rq})">Create PO · ${rq} ${esc(x.u)}</button>`:""}${x.t!="RM"?`<button class="a" onclick="newMO('${c}',${rq})">Create MO · ${rq} ${esc(x.u)}</button>`:""}</div>`:"";
+  h+=`<section class="product-heading"><div class="product-intro"><h2>${esc(x.n)}</h2>
+   <div class="f"><label><input type="checkbox" ${x.sl?"checked":""} onchange="setP('sl',this.checked)"> <b>Sales</b></label><label><input type="checkbox" ${x.pu?"checked":""} onchange="setP('pu',this.checked)"> <b>Purchase</b></label><span class="mu">${c} · ${x.t}</span></div><div class="f product-actions">${x.t!="RM"?`<button class="p" onclick="newMO('${c}')">Create MO</button>`:""}${x.pu?`<button class="p" onclick="newPO('${c}')">Create PO</button>`:""}</div></div>${productIdentity(x)}</section>
    <div class="tb" style="margin-bottom:0">${tabs.map(([k,l])=>`<button class="${k==pt?"on":""}" onclick="pt='${k}';R()">${l}</button>`).join("")}</div>`;
   if(pt=="act")return h+`<h2>Activity</h2>`+actTable(AUD.filter(e=>(e.ks||[]).includes(c)));if(pt=="sales")return h+`<div class="fm"><div>${row("Sales Price","₹ "+inp("sp"))}</div></div>`+tbl(["Order","Date","Customer","Qty","Status"],S.so.filter(s=>s.c==c).map(s=>tr([dl("so",s.id,"SO-"+s.id),s.d,esc(s.cu),s.q,s.st])));
   if(pt=="purch")return h+`<div class="fm"><div>${row("Vendor",inpO("v"))}${row("Lead time (days)",inp("lt"))}</div></div>`+tbl(["PO","Vendor","Ordered / received","Expected","Status"],S.po.filter(p=>p.l.some(l=>l.c==c)).map(p=>{const l=p.l.find(l=>l.c==c);return tr(["PO-"+p.id,esc(p.v),`${l.q} / ${l.r||0}`,p.due,p.st])}));
@@ -488,11 +541,11 @@ function photoControl(x,draft=false){
  ${photo?`<button type="button" class="a" onclick="removePhoto(${draft})">Remove</button>`:""}</div>`;
 }
 function productIdentity(x){
- return `<div class="product-identity">${photoControl(x)}
+ return `<div class="product-identity">
  <label>Company<select aria-label="Product company" onchange="assignCompany(this.value)">
  ${productCompanies.some(c=>c.id===companyOf(x))?"":'<option disabled selected>Select company</option>'}
  ${productCompanies.map(c=>`<option value="${esc(c.id)}" ${companyOf(x)===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
- </select></label></div>`;
+ </select></label>${photoControl(x)}</div>`;
 }
 function removePhoto(draft){
  if(draft){delete MD.photo;$("#draft-photo").innerHTML=photoControl(MD,true)}
@@ -850,7 +903,11 @@ function chat(ks){ks=[].concat(ks);const g=[];AUD.filter(e=>(e.ks||[]).some(k=>k
   return `<div class="f" style="justify-content:space-between;margin-top:0"><b>Activity</b><button class="a" onclick="logNote('${ks[0]}')">Log note</button></div>${h||'<p class="mu">No activity yet.</p>'}`}
 const withChat=(h,ks)=>ks&&[].concat(ks).join("")?`<div class="cols"><div class="mainc">${h}</div><aside class="chat">${chat(ks)}</aside></div>`:h;
 function logNote(k){modal("Log note",[["Note for "+k,"text",""]],v=>{if(!v[0].trim())return "Write a note first";aud("📝 "+v[0].trim(),[k])},"Log note")}
-function itemPage(){const h=itemPageB();return ["fc","bomov","mv","bomlist"].includes(pt)?h:withChat(h,cur)}
+function itemPage(){
+ const h=itemPageB();
+ const activity=["fc","bomov","mv","bomlist"].includes(pt)?"":`<aside class="chat" aria-label="Product activity">${chat(cur)}</aside>`;
+ return `<div class="inventory-detail">${h}${activity}</div>`;
+}
 function moForm(id){return withChat(moFormB(id),"MO-"+id)}
 function DTL(){const k=dt.k,id=dt.id,h=DTLB();let ks=k=="ven"?"":(DK[k]||"")+id;if(k=="jw"){const j=S.jw.find(x=>x.id==+id);ks=["JW-"+id,"WO-"+(j?j.wo:"")]}return withChat(h,ks)}
 const APPS={

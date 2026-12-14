@@ -20,6 +20,15 @@ function open(){
 (async()=>{
  let run=open();
  run(`enterModule("stock");assert(!/your name|Role|Undo|Redo|Test tools|Backup|Restore/.test($("#top").innerHTML));
+ go("SFG-001");
+ const detail=$("#v").innerHTML;
+ assert(detail.includes("inventory-detail"));
+ assert(detail.indexOf("product-intro")<detail.indexOf("product-identity"));
+ assert(detail.indexOf("Product company")<detail.indexOf("Product image"));
+ assert(detail.indexOf("Product activity")>detail.indexOf("INTERNAL NOTES"));
+ assert.equal(detail.split(">Products</span>").length,2);
+ for(const target of ["fc","bomlist","inv","mv"])assert(detail.includes("pt='"+target+"'"));
+ for(const section of ["gen","inv"]){pt=section;R();assert($("#v").innerHTML.includes("logNote('SFG-001')"))}
  go("FG-001");assert($("#v").innerHTML.includes("Product image"));assert($("#v").innerHTML.includes("Beta"));
  assignCompany("B");assert.equal(companyOf(I["RM-001"]),"A");`);
  await run('uploadPhoto({files:[{type:"image/jpeg",size:1000}]},false)');
