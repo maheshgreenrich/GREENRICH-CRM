@@ -169,6 +169,13 @@ input,select,textarea{color:black;background:white}
 .product-audit td strong{color:var(--pr)}
 .product-audit .w{overflow-x:auto;max-height:480px}
 .product-audit th{position:sticky;top:0;background:#eef3ff}
+.mo-detail{width:100%;min-width:0;container-type:inline-size}
+.mo-detail>.g{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mo-detail .k{overflow-wrap:anywhere}
+.mo-detail>.w{max-width:100%;overflow-x:auto}
+.mo-detail>.chat{box-sizing:border-box;width:100%;position:static;max-height:none;overflow:visible;margin-top:22px;padding:16px}
+@container (max-width:780px){.mo-detail>.g{grid-template-columns:repeat(2,minmax(0,1fr))}.mo-detail .sb{flex-wrap:wrap}}
+@container (max-width:440px){.mo-detail>.g{grid-template-columns:1fr}}
 </style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
@@ -394,7 +401,7 @@ scrap(){return `<p class="mu">Captured at job work receipt (kg) and in-house fin
 };
 let app="mfg",curMO=null,pf="",pq="";
 const pill=s=>`<span class="b ${/Approved|Completed|Received/.test(s)?"ok":/Reject/.test(s)?"no":""}">${s}</span>`;
-const stage=m=>m.st=="Approved"&&S.wo.some(w=>w.mo==m.id&&w.st!="Pending")?"In progress":m.st;
+const stage=(m,store=S)=>m.st=="Approved"&&store.wo.some(w=>w.mo==m.id&&w.st!="Pending")?"In progress":m.st;
 
 const setDue=(id,d)=>{S.po.find(p=>p.id==id).due=d;save()};
 function scrapNew(){const c=$("#xc").value,q=parseFloat($("#xq").value);if(!(q>0)||q>I[c].s)return toast("Invalid qty / not enough stock");
@@ -409,7 +416,7 @@ function moFormB(id){const m=S.mo.find(x=>x.id==id),st=stage(m),ws=S.wo.filter(w
   ws.forEach(w=>(B[w.c]||[]).forEach(([k,q])=>comp[k]=N((comp[k]||0)+q*w.q)));
   return `<p><span class="l" onclick="curMO=null;R()">← Manufacturing Orders</span></p>
   <div class="f">${m.st=="Draft"?`<button class="p" onclick="moAct(${id},'Approved')">Approve</button><button class="a" onclick="moAct(${id},'Rejected')">Reject</button>`:""}<span class="sb">${steps.map((s,i)=>`<i class="${st!="Rejected"&&i<=ix?"on":""}">${s}</i>`).join("")}${st=="Rejected"?`<i class="rej">Rejected</i>`:""}</span></div>
-  <h2 style="font-size:18px;margin:6px 0">MO-${id}</h2>${m.by?`<p class="mu">${m.st} by ${m.by} on ${m.at}</p>`:""}
+  <h2 style="font-size:18px;margin:6px 0">MO-${id}</h2>${m.by?`<p class="mu">${m.st==="Rejected"?"Rejected":"Approved"} by ${esc(m.by)} on ${esc(m.at)}</p>`:""}
   <div class="g"><div class="k">Product<b style="font-size:14px">${nm(m.c)}</b></div><div class="k">Quantity<b>${m.q} ${I[m.c].u}</b></div><div class="k">Source<b style="font-size:14px">${esc(m.ref)}</b></div><div class="k">Created<b style="font-size:14px">${m.d}</b></div></div>
   <h2>Components</h2>`+tbl(["Component","To consume","Available","Status"],Object.entries(comp).map(([k,q])=>{const mk=ws.some(w=>w.c==k&&w.st!="Done");
     return tr([nm(k),q+" "+I[k].u,I[k].s,mk?`<span class="mu">Made in this MO</span>`:`<b class="${I[k].s>=q?"ok":"no"}">${I[k].s>=q?"Available":"Short "+N(q-I[k].s)}</b>`])}))+`<h2>Work Orders</h2>`+woTable(ws)+hist("MO-"+id)}
@@ -508,7 +515,7 @@ const snap=()=>{const o={};for(const c in I){o[c+"|Stores"]=I[c].s;for(const v i
 function track(label,fn){const a=snap(),r=fn(),b=snap();
   Object.keys({...a,...b}).forEach(k=>{const d=N((b[k]||0)-(a[k]||0));if(d){const [c,loc]=k.split("|");S.mv.push({t:new Date().toLocaleString("en-GB"),c,loc,q:d,bal:N(b[k]||0),ref:label,u:USER})}});return r}
 const poAct=(id,s)=>{if(!chkP(s=="Approved"?"approvePO":"po"))return;const p=S.po.find(x=>x.id==id);p.st=s;if(s=="Approved"){p.by=USER;p.at=today()}R()};
-function moAct(id,s){if(!chkP("approveMO"))return;const m=S.mo.find(x=>x.id==id);m.st=s;m.by=USER;m.at=today();R()}
+function moAct(id,s){if(!chkP("approveMO"))return;const m=S.mo.find(x=>x.id==id);m.st=s;m.by=actor();m.at=today();R()}
 function blk(w){const out=[],rm=[];(B[w.c]||[]).forEach(([k,q])=>{const need=N(q*w.q),have=I[k].s+(isJW(w)?(I[k].vs[w.v]||0):0);if(have>=need-1e-9||I[k].tk===false)return;
   const mk=S.wo.find(x=>x.mo==w.mo&&x.c==k&&x.st!="Done");
   if(mk)out.push(`waiting for WO-${mk.id} (${I[k].n})`);else{out.push(`${I[k].n} short by ${N(need-have)} ${I[k].u}`);if(I[k].t=="RM")rm.push([k,N(need-have)])}});return{out,rm}}
@@ -1043,6 +1050,13 @@ const DK={so:"SO-",pr:"PR-",po:"PO-",grn:"GRN-",mo:"MO-",wo:"WO-",jw:"JW-",dp:"D
 const DF={st:"Status",q:"Quantity",v:"Vendor",due:"Due date",rcv:"Received",cu:"Customer",ref:"Reference",c:"Product",inv:"Invoice",cost:"Service cost",pod:"POD",lr:"LR / AWB",tr:"Transporter",ew:"E-way bill",pk:"Packages",dc:"Challan",bt:"Batch",dest:"Destination",sh:"Tracking shared",fu:"Follow-up",quotes:"Quotations",sel:"Selected vendor",l:"Lines",iss:"Material issued",rc:"Receipts",note:"Notes",is:"Delivery issue",sn:"Serial numbers",ty:"Type",ps:"Packing slip"};
 const sv=v=>v!==null&&typeof v=="object"?JSON.stringify(v):String(v);
 const dsum=(k,d)=>k=="so"?`${d.cu} · ${d.c} × ${d.q}`:k=="pr"?`${d.c} × ${d.q} (${d.src})`:k=="po"?`${d.v} · ${(d.l||[]).map(l=>l.c+" × "+l.q).join(", ")}`:k=="grn"?`PO-${d.po} · ${d.v}`:k=="mo"?`${d.c} × ${d.q} (${d.ref})`:k=="wo"?`${d.c} × ${d.q} · MO-${d.mo}`:k=="jw"?`${d.v} · WO-${d.wo}`:k=="dp"?`SO-${d.so} · ${d.cu}`:`WO-${d.wo} · ${d.c} × ${d.q}`;
+function auditValue(f,v){
+ if(f==="rc"&&Array.isArray(v))return v.map(r=>r.d+" · "+r.q+" received, "+(r.rj||0)+" rejected"+(r.dc?" · "+r.dc:"")).join("\n")||"—";
+ if(f==="iss"&&Array.isArray(v))return v.map(([c,q])=>c+" × "+q).join(", ")||"—";
+ if(f==="inv"&&v?.no)return v.no+" · ₹"+v.amt;
+ if(typeof v==="boolean")return v?"Yes":"No";
+ return sv(v??"—");
+}
 function auditDiff(o,n,pre){const out=[],add=(m,ks,change)=>out.push([(pre||"")+m,ks,change]);
   const record=(c,field,before,after,reason="")=>{
    const detail={field,before:String(before??"—"),after:String(after??"—"),reason};
@@ -1076,8 +1090,25 @@ function auditDiff(o,n,pre){const out=[],add=(m,ks,change)=>out.push([(pre||"")+
       add(field+": "+old+" → "+next,[p,k],{field,before:old,after:next});
     }
   });
-  for(const k in DK){const A=n.S[k]||[],Bo=o.S[k]||[];A.forEach(d=>{const e=Bo.find(z=>z.id==d.id),id=DK[k]+d.id;if(!e){add(`${id} created · ${dsum(k,d)}`,[id]);return}
-    for(const f in d){if(SKP[f]||sv(d[f])===sv(e[f]))continue;const lb=DF[f]||f;add(typeof d[f]=="object"&&d[f]!==null?`${id} · ${lb} updated`:`${id} · ${lb}: ${sv(e[f]??"–")} → ${sv(d[f])}`,[id])}});
+  for(const entry of (n.S.sc||[]).slice(o.S.sc?.length||0)){
+    if(!entry.wo)continue;
+    const ref="WO-"+entry.wo,amount=entry.q+" "+(entry.u||"");
+    add(ref+" · Scrap · "+entry.c+" × "+amount,[ref],{field:"Scrap · "+entry.c,after:amount,reason:entry.why});
+  }
+  for(const k of [...Object.keys(DK).filter(k=>k!=="mo"),"mo"]){const A=n.S[k]||[],Bo=o.S[k]||[];A.forEach(d=>{const e=Bo.find(z=>z.id==d.id),id=DK[k]+d.id;if(!e){
+      const summary=dsum(k,d);
+      add(id+" created · "+summary,[id],["mo","wo","jw","ncr"].includes(k)?
+        {field:"Created",after:d.st||"Issued",reason:summary+(k==="ncr"&&d.note?" · "+d.note:"")}:undefined);
+      return
+    }
+    for(const f of Object.keys({...e,...d})){
+      if(SKP[f])continue;
+      const before=k==="mo"&&f==="st"?stage(e,o.S):e[f],after=k==="mo"&&f==="st"?stage(d,n.S):d[f];
+      if(sv(before)===sv(after))continue;
+      const lb=DF[f]||(f==="closed"?"Closed":f),description=id+" · "+lb;
+      const detail=["mo","wo","jw","ncr"].includes(k)?{field:lb,before:auditValue(f,before),after:auditValue(f,after)}:undefined;
+      add(typeof after==="object"&&after!==null?description+" updated":description+": "+sv(before??"–")+" → "+sv(after??"–"),[id],detail);
+    }});
     Bo.forEach(e=>{if(!A.find(d=>d.id==e.id))add(`${DK[k]}${e.id} deleted`,[DK[k]+e.id])})}
   if(sv(n.S.um)!==sv(o.S.um))add("Units list changed",[]);out.forEach(([m,ks,detail])=>aud(m,ks,detail));return out.map(x=>x[0])}
 function hz(){const j=snapJ();if(HZ.a[HZ.i]===j){HZ.skipA=0;pa();return}
@@ -1103,25 +1134,30 @@ function chat(ks){ks=[].concat(ks);const g=[];AUD.filter(e=>(e.ks||[]).some(k=>k
     h+=`<div class="cm"><div class="av">${esc(((x.u.split(" · ")[0]||"?")[0]||"?").toUpperCase())}</div><div><b>${esc(x.u)}</b> <span class="tm" title="${esc(fmtT(x.t))}">· ${ago(x.t)}</span><ul>${x.ms.map(m=>`<li>${cl(m,ks)}</li>`).join("")}</ul></div></div>`});
   return `<div class="f" style="justify-content:space-between;margin-top:0"><b>Activity</b><button class="a" onclick="logNote('${ks[0]}')">Log note</button></div>${h||'<p class="mu">No activity yet.</p>'}`}
 const withChat=(h,ks)=>ks&&[].concat(ks).join("")?`<div class="cols"><div class="mainc">${h}</div><aside class="chat">${chat(ks)}</aside></div>`:h;
-function logNote(k){if(Object.hasOwn(I,k))return;modal("Log note",[["Note for "+k,"text",""]],v=>{if(!v[0].trim())return "Write a note first";aud("📝 "+v[0].trim(),[k])},"Log note")}
+function logNote(k){if(Object.hasOwn(I,k)||/^MO-/.test(k))return;modal("Log note",[["Note for "+k,"text",""]],v=>{if(!v[0].trim())return "Write a note first";aud("📝 "+v[0].trim(),[k])},"Log note")}
 const productTime=new Intl.DateTimeFormat("en-GB",{
  timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",
  hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
 });
-function productActivity(c){
- const history=AUD.filter(e=>e.ks?.includes(c)&&!String(e.m).startsWith("📝")).reverse();
+function productActivity(c){return recordActivity(new Set([c]),"Product")}
+function recordActivity(keys,label){
+ const manufacturing=label==="Manufacturing order";
+ const history=AUD.filter(e=>e.ks?.some(k=>keys.has(k))&&!String(e.m).startsWith("📝")).reverse();
  const rows=history.map(e=>{
+  const c=e.ks.find(k=>keys.has(k));
   const date=new Date(e.t);
   const time=Number.isFinite(+date)&&/^\d{4}-\d\d-\d\dT/.test(e.t)?productTime.format(date)+" IST":e.t||"—";
   const text=String(e.m||""),msg=text.startsWith(c+" · ")?text.slice(c.length+3):text;
   // Older entries only have a message. Keep their original detail when no values were recorded.
   const prior=/^([^:]+): (.*?) → (.*?)(?: — via (.*))?$/s.exec(msg);
-  const change=e.change||(prior?{field:prior[1],before:prior[2],after:prior[3],reason:prior[4]}:null);
+  const created=manufacturing&&msg.startsWith(c+" created · ");
+  const change=e.change||(created?{field:"Created",reason:msg.slice((c+" created · ").length)}:prior?{field:prior[1],before:prior[2],after:prior[3],reason:prior[4]}:null);
   const field=change?.field||msg;
-  return tr([esc(time),esc(e.u||"—"),'<b>'+esc(field)+'</b>'+(change?.reason?'<div class="mu">'+esc(change.reason)+'</div>':""),
+  const reference=manufacturing&& !field.startsWith(c+" ")?c+" · ":"";
+  return tr([esc(time),esc(e.u||"—"),'<b>'+esc(reference+field)+'</b>'+(change?.reason?'<div class="mu">'+esc(change.reason)+'</div>':""),
    esc(change?.before??"—"),'<strong>'+esc(change?.after??"—")+'</strong>']);
  });
- return `<aside class="chat product-audit" aria-label="Product activity"><h2>Activity</h2>${rows.length?
+ return `<aside class="chat product-audit" aria-label="${label} activity"><h2>Activity</h2>${rows.length?
   tbl(["Date and time","Changed by","Change","Previous value","New value"],rows):'<p class="mu">No changes recorded yet.</p>'}</aside>`;
 }
 function itemPage(){
@@ -1129,7 +1165,12 @@ function itemPage(){
  const activity=["fc","bomov","mv","bomlist"].includes(pt)?"":productActivity(cur);
  return `<div class="inventory-detail">${h}${activity}</div>`;
 }
-function moForm(id){return withChat(moFormB(id),"MO-"+id)}
+function moForm(id){
+ const linked=new Set(S.wo.filter(w=>w.mo==id).map(w=>w.id));
+ const keys=new Set(["MO-"+id,...Array.from(linked,w=>"WO-"+w)]);
+ for(const k of ["jw","ncr"])for(const row of S[k]||[])if(linked.has(row.wo))keys.add(DK[k]+row.id);
+ return `<div class="mo-detail">${moFormB(id)}${recordActivity(keys,"Manufacturing order")}</div>`;
+}
 function DTL(){const k=dt.k,id=dt.id,h=DTLB();let ks=k=="ven"?"":(DK[k]||"")+id;if(k=="jw"){const j=S.jw.find(x=>x.id==+id);ks=["JW-"+id,"WO-"+(j?j.wo:"")]}return withChat(h,ks)}
 const APPS={
  stock:["Inventory",[["inv","Products"],["bom","Bills of Materials"],["mvl","Stock Moves"]]],
