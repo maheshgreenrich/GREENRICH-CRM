@@ -418,8 +418,8 @@ function moFormB(id){const m=S.mo.find(x=>x.id==id),st=stage(m),ws=S.wo.filter(w
   <div class="f">${m.st=="Draft"?`<button class="p" onclick="moAct(${id},'Approved')">Approve</button><button class="a" onclick="moAct(${id},'Rejected')">Reject</button>`:""}<span class="sb">${steps.map((s,i)=>`<i class="${st!="Rejected"&&i<=ix?"on":""}">${s}</i>`).join("")}${st=="Rejected"?`<i class="rej">Rejected</i>`:""}</span></div>
   <h2 style="font-size:18px;margin:6px 0">MO-${id}</h2>${m.by?`<p class="mu">${m.st==="Rejected"?"Rejected":"Approved"} by ${esc(m.by)} on ${esc(m.at)}</p>`:""}
   <div class="g"><div class="k">Product<b style="font-size:14px">${nm(m.c)}</b></div><div class="k">Quantity<b>${m.q} ${I[m.c].u}</b></div><div class="k">Source<b style="font-size:14px">${esc(m.ref)}</b></div><div class="k">Created<b style="font-size:14px">${m.d}</b></div></div>
-  <h2>Components</h2>`+tbl(["Component","To consume","Available","Status"],Object.entries(comp).map(([k,q])=>{const mk=ws.some(w=>w.c==k&&w.st!="Done");
-    return tr([nm(k),q+" "+I[k].u,I[k].s,mk?`<span class="mu">Made in this MO</span>`:`<b class="${I[k].s>=q?"ok":"no"}">${I[k].s>=q?"Available":"Short "+N(q-I[k].s)}</b>`])}))+`<h2>Work Orders</h2>`+woTable(ws)+hist("MO-"+id)}
+  <h2>Components</h2>`+tbl(["Component","To consume","Available","Status","Purchase status"],Object.entries(comp).map(([k,q])=>{const mk=ws.some(w=>w.c==k&&w.st!="Done");
+    return tr([nm(k),q+" "+I[k].u,I[k].s,mk?`<span class="mu">Made in this MO</span>`:`<b class="${I[k].s>=q?"ok":"no"}">${I[k].s>=q?"Available":"Short "+N(q-I[k].s)}</b>`,I[k].t==="RM"?moPurchaseCell(ws,k):"—"])}))+`<h2>Work Orders</h2>`+woTable(ws)+hist("MO-"+id)}
 V.inv=()=>{if(cur)return itemPage();
   const TY=[["","All"],["FG","Finished"],["SFG","Semi-finished"],["IM","Intermediate"],["RM","Raw material"]],q=pq.toLowerCase(),cs=Object.keys(I).filter(c=>(!pf||I[c].t==pf)&&(c+I[c].n).toLowerCase().includes(q));
   return `<div class="f">${TY.map(([k,l])=>`<button class="${k==pf?"p":"a"}" onclick="pf='${k}';R()">${l}</button>`).join("")}<input placeholder="Search…" value="${esc(pq)}" onchange="pq=this.value;R()"></div>`+
@@ -520,13 +520,108 @@ function blk(w){const out=[],rm=[];(B[w.c]||[]).forEach(([k,q])=>{const need=N(q
   const mk=S.wo.find(x=>x.mo==w.mo&&x.c==k&&x.st!="Done");
   if(mk)out.push(`waiting for WO-${mk.id} (${I[k].n})`);else{out.push(`${I[k].n} short by ${N(need-have)} ${I[k].u}`);if(I[k].t=="RM")rm.push([k,N(need-have)])}});return{out,rm}}
 function wst(w){const m=S.mo.find(x=>x.id==w.mo);if(m.st=="Rejected")return "Cancelled";if(w.st!="Pending")return w.st;if(m.st=="Draft")return "Draft";return blk(w).out.length?"Waiting for material":"Ready"}
+
+// Purchase tracking is separate from physical material availability. Explicit WO links
+// prevent an existing order from being mistaken for a new requirement.
+const woPOStates=["RFQ","To Approve","Approved","Issued","Partial","Received"];
+const woPOLabels={"RFQ":"PO raised · RFQ draft","To Approve":"PO raised · awaiting approval","Approved":"PO approved · awaiting issue","Issued":"PO issued · awaiting receipt","Partial":"PO partially received","Received":"PO received"};
+function woPOItems(ws,k){
+ const ids=new Set(ws.map(w=>String(w.id))),items=[];
+ for(const p of S.po){
+  if(!woPOStates.includes(p.st))continue;
+  (p.l||[]).forEach((l,i)=>{
+   if(l.c!==k)return;
+   const linked=ids.has(String(l.wo))||ws.some(w=>l.ref==="WO-"+w.id);
+   const qc=N((S.grn||[]).filter(g=>g.po==p.id&&g.st==="QC pending").reduce((n,g)=>n+(g.l||[]).filter(x=>x[0]===k&&(!l.ref||x[4]===l.ref)).reduce((a,x)=>a+(+x[1]||0),0),0));
+   const pending=N(Math.max(0,l.q-(l.r||0))+qc);
+   // Old direct RFQs have no source. Do not silently attribute them to a WO.
+   const unlinked=!linked&&l.wo==null&&!l.ref&&pending>0;
+   if(linked||unlinked)items.push({p,l,i,linked,pending,qc});
+  });
+ }
+ return items;
+}
+function woPORemaining(w,k){
+ const short=N(blk(w).rm.filter(([c])=>c===k).reduce((n,[,q])=>n+q,0));
+ const items=woPOItems([w],k),covered=N(items.filter(x=>x.linked).reduce((n,x)=>n+x.pending,0));
+ return {short,covered,remaining:N(Math.max(0,short-covered)),items};
+}
+function woPODescription(x){
+ const {p,l,pending,qc}=x,u=esc(I[l.c].u);
+ return (x.linked?"":"<b>Existing unlinked PO · verify source</b> · ")+dl("po",p.id,"PO-"+p.id)+" · "+esc(woPOLabels[p.st])+
+  '<br><span class="mu">'+esc(p.v||"Vendor not set")+" · ordered "+l.q+" "+u+" · pending "+pending+" "+u+(qc?" (QC pending "+qc+" "+u+")":"")+(p.due?" · expected "+esc(p.due):"")+"</span>";
+}
+function woPurchaseCell(w,k,actions=true){
+ const {short,covered,remaining,items}=woPORemaining(w,k),u=esc(I[k].u),candidate=items.some(x=>!x.linked);
+ const active=w.st==="Pending"&&S.mo.find(m=>m.id==w.mo)?.st==="Approved";
+ let h=items.map(x=>'<div style="margin-top:5px">'+woPODescription(x)+
+  (actions&&active&&remaining>0&&!x.linked?' <button class="a" onclick="linkWOPO('+w.id+','+esc(JSON.stringify(k))+','+x.p.id+','+x.i+')">Link existing PO</button>':'')+'</div>').join("");
+ if(short>0&&covered>0)h+='<div class="mu">Covered by linked purchase: '+Math.min(short,covered)+' '+u+' · still to order: '+remaining+' '+u+'</div>';
+ if(actions&&active&&remaining>0)h+='<button class="a" style="margin-top:6px" onclick="newWOPO('+w.id+','+esc(JSON.stringify(k))+')">'+(candidate?'Create separate PO':covered>0?'Create PO for balance':'Create PO')+' · '+esc(I[k].n)+' · '+remaining+' '+u+'</button>';
+ return h;
+}
+function woStageText(w,s){
+ if(s!=="Waiting for material")return s;
+ const b=blk(w);
+ if(b.rm.length&&b.out.length===b.rm.length&&b.rm.every(([k])=>woPORemaining(w,k).remaining<=0))return "Purchase in progress";
+ return s;
+}
+function woPurchaseBlock(w,b){
+ return '<div style="white-space:normal;min-width:210px"><span class="no">'+esc(b.out.join("; "))+'</span>'+
+  [...new Set(b.rm.map(([k])=>k))].map(k=>woPurchaseCell(w,k)).join("")+'</div>';
+}
+function canBuyForWO(w,k){
+ return w&&w.st==="Pending"&&S.mo.find(m=>m.id==w.mo)?.st==="Approved"&&I[k]?.t==="RM";
+}
+function newWOPO(id,k){
+ if(!chkP("po"))return;
+ const w=S.wo.find(x=>x.id==id);
+ if(!canBuyForWO(w,k))return toast("Work order is not awaiting an approved material purchase");
+ const state=woPORemaining(w,k);
+ if(state.remaining<=0)return toast("Purchase already raised or material available");
+ const candidates=state.items.filter(x=>!x.linked);
+ modal("New purchase order · WO-"+id+" · "+esc(I[k].n),[
+  ["Quantity ("+esc(I[k].u)+")","number",state.remaining],
+  ["Vendor","select",O[k].v,vl().filter(x=>x!=="In-house").map(x=>[x,x])],
+  ["Expected delivery","date",dIn(7)],["Unit price (₹)","number",0]
+ ],v=>{
+  if(!canBuyForWO(w,k)||woPORemaining(w,k).remaining<=0)return "Purchase already raised or material available";
+  const q=Number(v[0]);
+  if(!Number.isFinite(q)||q<=0)return "Enter quantity";
+  if(!v[1])return "Select vendor";
+  if(!v[2])return "Select expected delivery";
+  const p={id:S.n.po++,v:v[1],l:[{c:k,q,r:0,pr:+v[3]||0,ref:"WO-"+id,wo:w.id,mo:w.mo}],d:today(),due:v[2],st:"RFQ",fu:[]};
+  S.po.push(p);
+  toast("PO-"+p.id+" raised · awaiting purchase approval");
+ },"Create RFQ",candidates.length?"Existing unlinked purchase found: "+candidates.map(x=>"PO-"+x.p.id).join(", ")+". Create a separate PO only if those orders are not for this requirement.":"This purchase will be linked to WO-"+id+" / MO-"+w.mo+". You will stay on this page.");
+}
+function linkWOPO(id,k,pid,index){
+ if(!chkP("po"))return;
+ const w=S.wo.find(x=>x.id==id);
+ if(!canBuyForWO(w,k))return toast("Work order is no longer awaiting purchase");
+ const get=()=>woPORemaining(w,k).items.find(x=>!x.linked&&x.p.id==pid&&x.i===index);
+ if(!get()||woPORemaining(w,k).remaining<=0)return toast("Existing PO is no longer available to link");
+ modal("Link existing PO-"+pid+" to WO-"+id,[],()=>{
+  const x=get();
+  if(!canBuyForWO(w,k)||!x||woPORemaining(w,k).remaining<=0)return "Existing PO is no longer available to link";
+  x.l.wo=w.id;x.l.mo=w.mo;x.l.ref="WO-"+id;
+  // Preserve QC tracking for receipts that predate the WO link.
+  for(const g of S.grn||[])if(g.po==pid)for(const l of g.l||[])if(l[0]===k&&!l[4])l[4]=x.l.ref;
+  toast("PO-"+pid+" linked to WO-"+id);
+ },"Confirm link","Confirm this existing order was raised for this work order. No new PO will be created.");
+}
+function moPurchaseCell(ws,k){
+ const relevant=ws.filter(w=>(B[w.c]||[]).some(([c])=>c===k));
+ return woPOItems(relevant,k).map(x=>'<div style="margin-top:5px">'+woPODescription(x)+'</div>').join("")||'<span class="mu">—</span>';
+}
+
 const pill2=s=>`<span class="b ${/Done|Ready|In progress|At vendor/.test(s)?"ok":/Waiting|Cancel/.test(s)?"no":""}">${s}</span>`;
 function woTable(ws){return tbl(["Work Order","MO","Operation","Product","Qty","Vendor / mode","Delivery date","Stage","Next step"],ws.map(w=>{
   const m=S.mo.find(x=>x.id==w.mo),j=S.jw.find(x=>x.wo==w.id),s=wst(w),b=s=="Waiting for material"?blk(w):null;
-  const act=s=="Draft"?`<span class="mu">Awaiting MO approval</span>`:s=="Ready"?`<button class="a" onclick="startWO(${w.id})">${isJW(w)?"Issue to vendor":"Start"}</button>`:b?`<div style="white-space:normal;min-width:210px"><span class="no">${b.out.join("; ")}</span>${b.rm.map(([k,q])=>`<br><button class="a" onclick="newPO('${k}',${q})">Create PO · ${esc(I[k].n)}</button>`).join("")}</div>`:(w.st=="At vendor"||w.st=="In progress")?`<button class="a" onclick="${isJW(w)?"recvWO":"doneWO"}(${w.id})">${isJW(w)?"Receive":"Finish"}</button>`:"";
+  const act=s=="Draft"?`<span class="mu">Awaiting MO approval</span>`:s=="Ready"?`<button class="a" onclick="startWO(${w.id})">${isJW(w)?"Issue to vendor":"Start"}</button>`:b?woPurchaseBlock(w,b):(w.st=="At vendor"||w.st=="In progress")?`<button class="a" onclick="${isJW(w)?"recvWO":"doneWO"}(${w.id})">${isJW(w)?"Receive":"Finish"}</button>`:"";
   return tr([dl("wo",w.id,"WO-"+w.id),`<span class="l" onclick="app='mfg';tab='mo';curMO=${m.id};R()">MO-${m.id}</span>`,esc(O[w.c].op||""),nm(w.c),w.q+" "+I[w.c].u,
    w.st=="Pending"&&m.st!="Rejected"?`<select onchange="setV(${w.id},this.value)">${vl().map(v=>`<option ${v==w.v?"selected":""}>${esc(v)}</option>`).join("")}</select>`:esc(w.v),
-   j?`<span class="${w.st!="Done"&&j.due<today()?"no":""}">${j.due}</span>`:"",pill2(s),act])}))}
+   j?`<span class="${w.st!="Done"&&j.due<today()?"no":""}">${j.due}</span>`:"",pill2(woStageText(w,s)),act])}))}
 const mvTbl=l=>tbl(["Date","Product","Location","Qty","Balance there","Reason / reference","By"],l.slice().reverse().map(m=>tr([m.t,nm(m.c),esc(m.loc=="Stores"?"Stores":m.loc+" (vendor)"),`<b class="${m.q>0?"ok":"no"}">${m.q>0?"+":""}${m.q} ${I[m.c].u}</b>`,m.bal,esc(m.ref),m.u])));
 V.mvl=()=>`<p class="mu">Every stock change: GRN, issue to vendor, receipt back, scrap, adjustment, dispatch.</p>`+mvTbl(S.mv);
 function mOk(){const v=MD.fields.map((f,i)=>$("#m"+i).value);let e;track(MD.title.replace(/<[^>]*>/g,""),()=>{e=MD.ok(v)});
@@ -956,9 +1051,9 @@ function dGRN(id){const g=S.grn.find(x=>x.id==id),i=g.st=="QC pending"?1:g.inv&&
   tbl(["Product","Accepted / to inspect","Damaged","Unit price","Amount","Reserved for"],g.l.map(l=>tr([nm(l[0]),l[1]+" "+I[l[0]].u,l[2]||0,"₹ "+(l[3]||0),"₹ "+N(l[1]*(l[3]||0)),esc(l[4]||"–")])))+hist("GRN-"+id)}
 function dWO(id){const w=S.wo.find(x=>x.id==id),m=S.mo.find(x=>x.id==w.mo),j=S.jw.find(x=>x.wo==id),s=wst(w),out=N(w.q-w.rcv);
   return back("Work Orders")+ttl(`WO-${id} · ${esc(I[w.c].n)}`)+sbar(["Draft","Ready","In progress","Done"],{Draft:0,"Waiting for material":1,Ready:1,"In progress":2,"At vendor":2,Done:3}[s]??0,s=="Cancelled"?"Cancelled":"")+
-  kv([["Manufacturing order",moL(m.id)],["Reference",esc(m.ref)],["Product",nm(w.c)],["Quantity",w.q+" "+I[w.c].u],["Accepted / outstanding",`${w.rcv} / ${out}`],["Operation",esc(O[w.c].op||"")],["Vendor / mode",isJW(w)?dl("ven",w.v,esc(w.v))+" (job work)":"In-house"],["Stage",s],["Job work",j?dl("jw",j.id,"JW-"+j.id):"–"]])+
-  `<div class="f">${s=="Ready"?`<button class="p" onclick="startWO(${id})">${isJW(w)?"Issue to vendor":"Start"}</button>`:(w.st=="At vendor"||w.st=="In progress")?`<button class="p" onclick="${isJW(w)?"recvWO":"doneWO"}(${id})">${isJW(w)?"Receive":"Finish"}</button>`:s=="Waiting for material"?`<span class="no">${blk(w).out.join("; ")}</span>`:""}</div><h2>Components</h2>`+
-  tbl(["Component","Required","In stores","At vendor","Status"],(B[w.c]||[]).map(([k,q])=>{const n=N(q*w.q),ok=I[k].tk===false||I[k].s+(isJW(w)?(I[k].vs[w.v]||0):0)>=n;return tr([nm(k),n+" "+I[k].u,I[k].s,I[k].vs[w.v]||0,w.st!="Pending"?"Issued":`<b class="${ok?"ok":"no"}">${ok?"Available":"Short"}</b>`])}))+rel("Quality reports",S.ncr.filter(n=>n.wo==id).map(n=>[dl("ncr",n.id,"NCR-"+n.id),n.st+" · "+n.q]))+hist("WO-"+id)}
+  kv([["Manufacturing order",moL(m.id)],["Reference",esc(m.ref)],["Product",nm(w.c)],["Quantity",w.q+" "+I[w.c].u],["Accepted / outstanding",`${w.rcv} / ${out}`],["Operation",esc(O[w.c].op||"")],["Vendor / mode",isJW(w)?dl("ven",w.v,esc(w.v))+" (job work)":"In-house"],["Stage",woStageText(w,s)],["Job work",j?dl("jw",j.id,"JW-"+j.id):"–"]])+
+  `<div class="f">${s=="Ready"?`<button class="p" onclick="startWO(${id})">${isJW(w)?"Issue to vendor":"Start"}</button>`:(w.st=="At vendor"||w.st=="In progress")?`<button class="p" onclick="${isJW(w)?"recvWO":"doneWO"}(${id})">${isJW(w)?"Receive":"Finish"}</button>`:s=="Waiting for material"?woPurchaseBlock(w,blk(w)):""}</div><h2>Components</h2>`+
+  tbl(["Component","Required","In stores","At vendor","Status","Purchase status"],(B[w.c]||[]).map(([k,q])=>{const n=N(q*w.q),ok=I[k].tk===false||I[k].s+(isJW(w)?(I[k].vs[w.v]||0):0)>=n;return tr([nm(k),n+" "+I[k].u,I[k].s,I[k].vs[w.v]||0,w.st!="Pending"?"Issued":`<b class="${ok?"ok":"no"}">${ok?"Available":"Short"}</b>`,I[k].t==="RM"?woPurchaseCell(w,k,false)||"—":"—"])}))+rel("Quality reports",S.ncr.filter(n=>n.wo==id).map(n=>[dl("ncr",n.id,"NCR-"+n.id),n.st+" · "+n.q]))+hist("WO-"+id)}
 function dJW(id){const j=S.jw.find(x=>x.id==id),w=S.wo.find(x=>x.id==j.wo),out=N(w.q-w.rcv);
   return back("Job Work")+ttl(`JW-${id} · ${j.ch||""}`)+sbar(["Issued","At vendor","Received","Invoice","Closed"],j.closed?4:j.inv?3:w.st=="Done"?2:1)+kv([["Work order",dl("wo",w.id,"WO-"+w.id)],["Order reference",esc(j.ref||"")],["Vendor",dl("ven",j.v,esc(j.v))],["Purpose",esc(j.pur)],["Product",nm(j.c)],["Batch / lot",esc(j.bt||"–")],["Issued on",j.d],["Return due",`<span class="${!j.closed&&out>0&&j.due<today()?"no":""}">${j.due}</span>`],["Ordered / accepted / outstanding",`${w.q} / ${w.rcv} / ${out}`],["Service cost","₹ "+(j.cost||0)],["Vendor invoice",j.inv?esc(j.inv.no)+" ₹"+j.inv.amt:"–"]])+
   (j.closed?"":`<div class="f">${w.st=="At vendor"?`<button class="p" onclick="recvWO(${w.id})">Receive</button>`:""}${w.st=="At vendor"?`<button class="a" onclick="jwMore(${id})">Send more material</button>`:""}<button class="a" onclick="jwInv(${id})">Vendor invoice</button><button class="a" onclick="jwClose(${id})">Reconcile & close</button></div>`)+
@@ -1169,6 +1264,7 @@ function moForm(id){
  const linked=new Set(S.wo.filter(w=>w.mo==id).map(w=>w.id));
  const keys=new Set(["MO-"+id,...Array.from(linked,w=>"WO-"+w)]);
  for(const k of ["jw","ncr"])for(const row of S[k]||[])if(linked.has(row.wo))keys.add(DK[k]+row.id);
+  for(const p of S.po)if(p.l.some(l=>l.mo==id||linked.has(l.wo)||[...linked].some(w=>l.ref==="WO-"+w))){keys.add("PO-"+p.id);for(const g of S.grn||[])if(g.po==p.id)keys.add("GRN-"+g.id)}
  return `<div class="mo-detail">${moFormB(id)}${recordActivity(keys,"Manufacturing order")}</div>`;
 }
 function DTL(){const k=dt.k,id=dt.id,h=DTLB();let ks=k=="ven"?"":(DK[k]||"")+id;if(k=="jw"){const j=S.jw.find(x=>x.id==+id);ks=["JW-"+id,"WO-"+(j?j.wo:"")]}return withChat(h,ks)}
