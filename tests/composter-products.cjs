@@ -28,11 +28,30 @@ function open(){
  assert(detail.indexOf("Product activity")>detail.indexOf("INTERNAL NOTES"));
  assert.equal(detail.split(">Products</span>").length,2);
  for(const target of ["fc","bomlist","inv","mv"])assert(detail.includes("pt='"+target+"'"));
- for(const section of ["gen","inv"]){pt=section;R();assert($("#v").innerHTML.includes("logNote('SFG-001')"))}
+ for(const section of ["gen","inv"]){
+  pt=section;R();const page=$("#v").innerHTML;
+  assert(page.includes("Product activity"));
+  assert(!/logNote|Log note|Stock and sales|Sales orders ·|Refresh orders|Forecasted Report/.test(page));
+ }
+ setP("mn",13);setP("mn",17);
+ const updated=$("#v").innerHTML;
+ assert(updated.includes("Minimum qty</b></td><td>13</td><td><strong>17</strong>"));
+ assert(updated.includes("Test user · Admin"));assert(updated.includes(" IST"));
+ const count=AUD.length;setP("mn",17);R();assert.equal(AUD.length,count);
+ adj("SFG-001");$("#m0").value="2";mOk();
+ assert($("#v").innerHTML.includes("On hand (stores)"));
+ assert($("#v").innerHTML.includes("Adjust stock · SFG-001"));
+ setP("nt","first <tag>");setP("nt","second → value");
+ assert(productActivity(cur).includes("first &lt;tag&gt;"));
+ assert(!productActivity(cur).includes("<tag>"));
  go("FG-001");assert($("#v").innerHTML.includes("Product image"));assert($("#v").innerHTML.includes("Beta"));
- assignCompany("B");assert.equal(companyOf(I["RM-001"]),"A");`);
+ assert(!productActivity(cur).includes("second → value"));
+ assignCompany("B");assert(productActivity(cur).includes("Alpha</td><td><strong>Beta"));assert.equal(companyOf(I["RM-001"]),"A");`);
  await run('uploadPhoto({files:[{type:"image/jpeg",size:1000}]},false)');
  run=open();
+ run(`assert(productActivity("SFG-001").includes("second → value"));
+ assert(productActivity("FG-001").includes("Product image"));
+ assert(!productActivity("FG-001").includes("base64"));`);
  assert.equal(run('I["FG-001"].photo'),photo);
  run(`assert.equal(companyOf(I["FG-001"]),"B");enterModule("stock");
  companyFilter="B";vw="ls";R();assert($("#v").innerHTML.includes("FG-001"));assert(!$("#v").innerHTML.includes("RM-001"));
@@ -40,6 +59,9 @@ function open(){
  await run('uploadPhoto({files:[{type:"image/png",size:2000}]},true)');
  const id=run('MD.ok(["Test","RM","nos",5,"","B"]);cur');
  run=open();
+ run(`assert(productActivity("SFG-001").includes("second → value"));
+ assert(productActivity("FG-001").includes("Product image"));
+ assert(!productActivity("FG-001").includes("base64"));`);
  assert.equal(run('I["'+id+'"].photo'),photo);
  assert.equal(run('I["'+id+'"].companyId'),'B');
  run('go("FG-001");removePhoto(false)');

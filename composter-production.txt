@@ -163,6 +163,12 @@ input,select,textarea{color:black;background:white}
 .inventory-detail .eq{flex-wrap:wrap;gap:clamp(6px,1.3vw,22px)}
 .inventory-detail .eq b{font-weight:700}
 @container (max-width:700px){.fc-modes{margin-left:0}.fc-caption{font-size:12px}.fc-toolbar select,.fc-toolbar button{font-size:13px;padding:6px}}
+.product-audit h2{margin:0 0 14px;font-size:18px}
+.product-audit table{width:100%;min-width:760px;table-layout:fixed}
+.product-audit :is(th,td){white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;vertical-align:top;padding:12px}
+.product-audit td strong{color:var(--pr)}
+.product-audit .w{overflow-x:auto;max-height:480px}
+.product-audit th{position:sticky;top:0;background:#eef3ff}
 </style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
@@ -555,12 +561,12 @@ function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),tk=x.tk!==false,nt=ne
   let h=`<p class="mu">${crumb(c)}</p><div class="sbr">`+
    [tk?bt(`${i(x.s)}On Hand<br>${i(nt)}Forecasted`,"fc"):"",x.t!="RM"?bt(`${i(nB)}Bill of Materials`,"bomlist"):"",(x.sl||sold||f.so)?bt(`${i(sold)}Sold<br>${i(f.so)}Outgoing`,"sales"):"",x.pu?bt(`${i(N(got))}Purchased<br>${i(f.po)}Incoming`,"purch"):"",tk?bt(`${i(x.mn>0?1:0)}Reordering Rules`,"inv"):"",tk?bt(`${i(mI)}In<br>${i(mO)}Out`,"mv"):""].join("")+`</div>`;
   if(pt=="fc"&&tk)return h+fcPage(c);if(pt=="bom")return h+bomPage(c);if(pt=="mv"&&tk)return h+mvTbl(S.mv.filter(m=>m.c==c));
-  const tabs=[["gen","General Information"],...((x.sl||sold||f.so)?[["sales","Sales"]]:[]),...(x.pu?[["purch","Purchase"]]:[]),["inv","Inventory"]];if(!tabs.some(t=>t[0]==pt))pt="gen";
+  const tabs=[["gen","General Information"],...(x.sl?[["sales","Sales"]]:[]),...(x.pu?[["purch","Purchase"]]:[]),["inv","Inventory"]];if(!tabs.some(t=>t[0]==pt))pt="gen";
   h+=low(c)?`<div class="alert">⚠ <b>Low stock:</b> forecasted ${nt} ${x.u} is below the minimum ${x.mn}. ${x.pu?`<button class="a" onclick="newPO('${c}',${rq})">Create PO · ${rq} ${esc(x.u)}</button>`:""}${x.t!="RM"?`<button class="a" onclick="newMO('${c}',${rq})">Create MO · ${rq} ${esc(x.u)}</button>`:""}</div>`:"";
   h+=`<section class="product-heading"><div class="product-intro"><h2>${esc(x.n)}</h2>
    <div class="f"><label><input type="checkbox" ${x.sl?"checked":""} onchange="setP('sl',this.checked)"> <b>Sales</b></label><label><input type="checkbox" ${x.pu?"checked":""} onchange="setP('pu',this.checked)"> <b>Purchase</b></label><span class="mu">${c} · ${x.t}</span></div><div class="f product-actions">${x.t!="RM"?`<button class="p" onclick="newMO('${c}')">Create MO</button>`:""}${x.pu?`<button class="p" onclick="newPO('${c}')">Create PO</button>`:""}</div></div>${productIdentity(x)}</section>
    <div class="tb" style="margin-bottom:0">${tabs.map(([k,l])=>`<button class="${k==pt?"on":""}" onclick="pt='${k}';R()">${l}</button>`).join("")}</div>`;
-  if(pt=="act")return h+`<h2>Activity</h2>`+actTable(AUD.filter(e=>(e.ks||[]).includes(c)));if(pt=="sales")return h+`<div class="fm"><div>${row("Sales Price","₹ "+inp("sp"))}</div></div>`+salesHistory(c);
+  if(pt=="act")return h+`<h2>Activity</h2>`+actTable(AUD.filter(e=>(e.ks||[]).includes(c)));if(pt=="sales")return h+`<div class="fm"><div>${row("Sales Price","₹ "+inp("sp"))}</div></div>`;
   if(pt=="purch")return h+`<div class="fm"><div>${row("Vendor",inpO("v"))}${row("Lead time (days)",inp("lt"))}</div></div>`+tbl(["PO","Vendor","Ordered / received","Expected","Status"],S.po.filter(p=>p.l.some(l=>l.c==c)).map(p=>{const l=p.l.find(l=>l.c==c);return tr(["PO-"+p.id,esc(p.v),`${l.q} / ${l.r||0}`,p.due,p.st])}));
   if(pt=="inv")return h+`<div class="fm"><div>${row("Track Inventory",`<input type="checkbox" ${tk?"checked":""} onchange="setP('tk',this.checked)">`)}${row("Minimum qty",inp("mn"))}${row("Reorder qty",inp("rq"))}${row("Incoming inspection",`<input type="checkbox" ${x.qc?"checked":""} onchange="setP('qc',this.checked)">`)}</div><div>${row("Routes",[x.pu?"Buy":"",x.t!="RM"?"Manufacture":""].filter(Boolean).join(" · ")||"–")}${x.t!="RM"?row("Operation",inpO("op"))+row("Job worker",inpO("v")):""}</div></div>`+
     tbl(["Location","Quantity",""],[tr(["Stores (own warehouse)",x.s+" "+x.u,""]),...Object.entries(x.vs).filter(([,q])=>q>0).map(([v,q])=>tr([esc(v)+" (at vendor)",q+" "+x.u,`<button class="a" onclick="retV('${c}','${esc(v)}')">Bring back</button>`]))]);
@@ -892,7 +898,7 @@ V.dp=()=>`<p class="mu">Quality release → commercial release → verify → pa
 [["prAdd","po"],["prSel","po"],["prPO","po"],["fuPO","po"],["grnQC","qc"],["grnInv","acct"],["grnRes","acct"],["jwInv","acct"],["jwClose","acct"],["ncrClose","qc"],["dpNew","dp"]].forEach(([n,p])=>{const f=window[n];window[n]=(...a)=>{if(!chkP(p))return;return f(...a)}});
 // ===== v9: stuck-point planning, BoM map, document detail pages =====
 S.lg=S.lg||[];let dt=null,fx=false;
-let LA=null;const lg=m=>{LA={m,t:Date.now()};aud(m)};
+let LA=null;const lg=m=>{LA={m};if(!m.startsWith("Adjust stock · "))aud(m)};
 const dl=(k,id,t)=>`<span class="l" onclick="openD('${k}','${id}')">${t}</span>`;
 function openD(k,id){
   tab=k==="so"?"sales":k;
@@ -1030,25 +1036,50 @@ if(!S.mig6){if(!I["FG-103"]){
 // ===== v16: Activity / audit trail (who, when, what) =====
 let AUD=[],UN="",af="",au="",aq="";try{AUD=JSON.parse(localStorage.getItem("merp4a")||"[]");UN=crmContext.name||""}catch(e){}
 const KRE=/\b(?:SO|PR|PO|GRN|MO|WO|JW|DO|NCR|CH)-\d+|\b(?:FG|SFG|IM|RM)-\d+/g,actor=()=>(UN?UN+" · ":"")+(crmContext.role||USER),pa=()=>{try{localStorage.setItem("merp4a",JSON.stringify(AUD.slice(-1500)))}catch(e){}};
-function aud(m,ks){AUD.push({t:new Date().toISOString(),u:actor(),m,ks:ks||(m.match(KRE)||[])});if(AUD.length>3000)AUD.shift()}
+function aud(m,ks,change){AUD.push({t:new Date().toISOString(),u:actor(),m,change,ks:ks||(m.match(KRE)||[])});if(AUD.length>3000)AUD.shift()}
 if((S.lg||[]).length&&!AUD.length){S.lg.forEach(e=>AUD.push({t:e.t,u:e.u,m:e.m,ks:e.m.match(KRE)||[]}));S.lg=[];pa()}
 const FL={n:"Name",t:"Type",u:"Unit",s:"On hand (stores)",fc:"Forecast",sl:"Can be sold",pu:"Can be purchased",tk:"Track inventory",mn:"Minimum qty",rq:"Reorder qty",sp:"Sales price",cs:"Cost",lt:"Lead time (days)",bt:"BoM type",hsn:"HSN code",gst:"GST %",qc:"Incoming inspection",nt:"Notes"},YN={sl:1,pu:1,tk:1,qc:1};
 const DK={so:"SO-",pr:"PR-",po:"PO-",grn:"GRN-",mo:"MO-",wo:"WO-",jw:"JW-",dp:"DO-",ncr:"NCR-"},SKP={by:1,at:1,qby:1,dt:1};
 const DF={st:"Status",q:"Quantity",v:"Vendor",due:"Due date",rcv:"Received",cu:"Customer",ref:"Reference",c:"Product",inv:"Invoice",cost:"Service cost",pod:"POD",lr:"LR / AWB",tr:"Transporter",ew:"E-way bill",pk:"Packages",dc:"Challan",bt:"Batch",dest:"Destination",sh:"Tracking shared",fu:"Follow-up",quotes:"Quotations",sel:"Selected vendor",l:"Lines",iss:"Material issued",rc:"Receipts",note:"Notes",is:"Delivery issue",sn:"Serial numbers",ty:"Type",ps:"Packing slip"};
 const sv=v=>v!==null&&typeof v=="object"?JSON.stringify(v):String(v);
 const dsum=(k,d)=>k=="so"?`${d.cu} · ${d.c} × ${d.q}`:k=="pr"?`${d.c} × ${d.q} (${d.src})`:k=="po"?`${d.v} · ${(d.l||[]).map(l=>l.c+" × "+l.q).join(", ")}`:k=="grn"?`PO-${d.po} · ${d.v}`:k=="mo"?`${d.c} × ${d.q} (${d.ref})`:k=="wo"?`${d.c} × ${d.q} · MO-${d.mo}`:k=="jw"?`${d.v} · WO-${d.wo}`:k=="dp"?`SO-${d.so} · ${d.cu}`:`WO-${d.wo} · ${d.c} × ${d.q}`;
-function auditDiff(o,n,pre){const out=[],add=(m,ks)=>out.push([(pre||"")+m,ks]);
-  for(const c in n.I){const x=n.I[c],y=o.I[c];if(!y){add(`Product created: ${x.n} (${x.t}, ${x.u})`,[c]);continue}
-    if(x.photo!==y.photo)add(c+(x.photo?" · Product image updated":" · Product image removed"),[c]);
-    if(companyOf(x)!==companyOf(y))add(c+" · Company changed to "+companyLabel(companyOf(x)),[c]);
-    for(const f in FL)if(sv(x[f])!==sv(y[f]))add(`${c} · ${FL[f]}: ${YN[f]?(y[f]?"Yes":"No")+" → "+(x[f]?"Yes":"No"):sv(y[f]??"–")+" → "+sv(x[f]??"–")}${f=="s"?why():""}`,[c]);
-    new Set([...Object.keys(x.vs||{}),...Object.keys(y.vs||{})]).forEach(v=>{if(((x.vs||{})[v]||0)!==((y.vs||{})[v]||0))add(`${c} · Stock at ${v}: ${(y.vs||{})[v]||0} → ${(x.vs||{})[v]||0}${why()}`,[c])});
-    const a=n.O[c]||{},b=o.O[c]||{};if((a.v||"")!==(b.v||""))add(`${c} · Vendor / job worker: ${b.v||"–"} → ${a.v||"–"}`,[c]);if((a.op||"")!==(b.op||""))add(`${c} · Operation: ${b.op||"–"} → ${a.op||"–"}`,[c])}
-  new Set([...Object.keys(n.B),...Object.keys(o.B)]).forEach(p=>{const a=n.B[p]||[],b=o.B[p]||[];a.forEach(([k,q])=>{const e=b.find(z=>z[0]==k);if(!e)add(`BoM of ${p}: added ${k} × ${q}`,[p,k]);else if(e[1]!==q)add(`BoM of ${p}: ${k} quantity ${e[1]} → ${q}`,[p,k])});b.forEach(([k,q])=>{if(!a.find(z=>z[0]==k))add(`BoM of ${p}: removed ${k} × ${q}`,[p,k])})});
+function auditDiff(o,n,pre){const out=[],add=(m,ks,change)=>out.push([(pre||"")+m,ks,change]);
+  const record=(c,field,before,after,reason="")=>{
+   const detail={field,before:String(before??"—"),after:String(after??"—"),reason};
+   add(c+" · "+field+": "+detail.before+" → "+detail.after+(reason?" — via "+reason:""),[c],detail);
+  };
+  const moves=(n.S.mv||[]).slice(o.S.mv?.length||0);
+  const source=(c,loc)=>moves.find(m=>m.c===c&&m.loc===loc)?.ref||LA?.m||"";
+
+  for(const c in n.I){const x=n.I[c],y=o.I[c];if(!y){
+      record(c,"Product created",null,[x.n,x.t,x.u,companyLabel(companyOf(x))].join(" · "));continue
+    }
+    if(x.photo!==y.photo)record(c,"Product image",y.photo?"Uploaded":"None",x.photo?(y.photo?"Replaced":"Uploaded"):"Removed");
+    if(companyOf(x)!==companyOf(y))record(c,"Company",companyLabel(companyOf(y)),companyLabel(companyOf(x)));
+    for(const f in FL){
+      const value=item=>YN[f]?(item[f]?"Yes":"No"):item[f];
+      if(value(x)!==value(y))record(c,FL[f],value(y),value(x),f==="s"?source(c,"Stores"):"");
+    }
+    new Set([...Object.keys(x.vs||{}),...Object.keys(y.vs||{})]).forEach(v=>{
+      const before=y.vs?.[v]||0,after=x.vs?.[v]||0;
+      if(before!==after)record(c,"Stock at "+v,before,after,source(c,v));
+    });
+    const a=n.O[c]||{},b=o.O[c]||{};
+    if((a.v||"")!==(b.v||""))record(c,"Vendor / job worker",b.v,a.v);
+    if((a.op||"")!==(b.op||""))record(c,"Operation",b.op,a.op);
+  }
+  new Set([...Object.keys(n.B),...Object.keys(o.B)]).forEach(p=>{
+    const before=new Map(o.B[p]||[]),after=new Map(n.B[p]||[]);
+    for(const k of new Set([...before.keys(),...after.keys()])){
+      if(before.get(k)===after.get(k))continue;
+      const field="BoM of "+p+" · "+k+" quantity",old=before.get(k)??"—",next=after.get(k)??"—";
+      add(field+": "+old+" → "+next,[p,k],{field,before:old,after:next});
+    }
+  });
   for(const k in DK){const A=n.S[k]||[],Bo=o.S[k]||[];A.forEach(d=>{const e=Bo.find(z=>z.id==d.id),id=DK[k]+d.id;if(!e){add(`${id} created · ${dsum(k,d)}`,[id]);return}
     for(const f in d){if(SKP[f]||sv(d[f])===sv(e[f]))continue;const lb=DF[f]||f;add(typeof d[f]=="object"&&d[f]!==null?`${id} · ${lb} updated`:`${id} · ${lb}: ${sv(e[f]??"–")} → ${sv(d[f])}`,[id])}});
     Bo.forEach(e=>{if(!A.find(d=>d.id==e.id))add(`${DK[k]}${e.id} deleted`,[DK[k]+e.id])})}
-  if(sv(n.S.um)!==sv(o.S.um))add("Units list changed",[]);out.forEach(([m,ks])=>aud(m,ks));return out.map(x=>x[0])}
+  if(sv(n.S.um)!==sv(o.S.um))add("Units list changed",[]);out.forEach(([m,ks,detail])=>aud(m,ks,detail));return out.map(x=>x[0])}
 function hz(){const j=snapJ();if(HZ.a[HZ.i]===j){HZ.skipA=0;pa();return}
   if(HZ.i>=0){if(HZ.skipA)HZ.skipA=0;else auditDiff(JSON.parse(HZ.a[HZ.i]),JSON.parse(j))}
   HZ.a=HZ.a.slice(0,HZ.i+1);HZ.a.push(j);if(HZ.a.length>2)HZ.a.shift();HZ.i=HZ.a.length-1;pa()}
@@ -1059,7 +1090,7 @@ const actTable=l=>tbl(["Date & time","Done by","Module","Record","What happened"
 V.act=()=>{const q=aq.toLowerCase(),us=[...new Set(AUD.map(e=>e.u))],l=AUD.filter(e=>(!af||modOf(e.ks||[])==af)&&(!au||e.u==au)&&(!q||(e.m+" "+(e.ks||[]).join(" ")).toLowerCase().includes(q)));
   return `<div class="pb"><b style="font-size:18px">Activity</b><div class="sr">🔍<input placeholder="Search a record, product or person…" value="${esc(aq)}" onchange="aq=this.value;R()"><select onchange="au=this.value;R()"><option value="">All users</option>${us.map(u=>`<option ${u==au?"selected":""}>${esc(u)}</option>`).join("")}</select></div><span class="mu">${Math.min(l.length,300)} of ${l.length}</span></div><div class="f">${["","Inventory","Purchase","Manufacturing","Sales"].map(m=>`<button class="${m==af?"p":"a"}" onclick="af='${m}';R()">${m||"All"}</button>`).join("")}</div><p class="mu">Every creation, approval, status change and edit is recorded with who did it and when. Names and roles are self-declared in this test version.</p>`+actTable(l)};
 // ===== v17: Odoo-style activity side panel on every record =====
-const why=()=>LA&&Date.now()-LA.t<4000?" — via "+LA.m:"";
+
 const dayL=t=>{if(!/^\d{4}-/.test(t))return "Earlier";const d=new Date(t),f=x=>x.toDateString();return f(d)==f(new Date())?"Today":f(d)==f(new Date(Date.now()-864e5))?"Yesterday":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})};
 const ago=t=>{if(!/^\d{4}-/.test(t))return t;const s=(Date.now()-new Date(t))/1000,p=(n,u)=>n+" "+u+(n==1?"":"s")+" ago";return s<60?"just now":s<3600?p(Math.floor(s/60),"minute"):s<86400?p(Math.floor(s/3600),"hour"):p(Math.floor(s/86400),"day")};
 function cl(m,ks){let r="";const i=m.indexOf(" — via ");if(i>0){r=m.slice(i+7);m=m.slice(0,i)}
@@ -1072,17 +1103,30 @@ function chat(ks){ks=[].concat(ks);const g=[];AUD.filter(e=>(e.ks||[]).some(k=>k
     h+=`<div class="cm"><div class="av">${esc(((x.u.split(" · ")[0]||"?")[0]||"?").toUpperCase())}</div><div><b>${esc(x.u)}</b> <span class="tm" title="${esc(fmtT(x.t))}">· ${ago(x.t)}</span><ul>${x.ms.map(m=>`<li>${cl(m,ks)}</li>`).join("")}</ul></div></div>`});
   return `<div class="f" style="justify-content:space-between;margin-top:0"><b>Activity</b><button class="a" onclick="logNote('${ks[0]}')">Log note</button></div>${h||'<p class="mu">No activity yet.</p>'}`}
 const withChat=(h,ks)=>ks&&[].concat(ks).join("")?`<div class="cols"><div class="mainc">${h}</div><aside class="chat">${chat(ks)}</aside></div>`:h;
-function logNote(k){modal("Log note",[["Note for "+k,"text",""]],v=>{if(!v[0].trim())return "Write a note first";aud("📝 "+v[0].trim(),[k])},"Log note")}
-function productSummary(c){
- const f=flow(c),x=I[c],orders=productOrders(c);
- const values=[["On hand",N(x.s+vt(c))],["Incoming",N(f.po+f.wip)],["SO quantity",N(orders.reduce((n,o)=>n+o.q,0))],
-  ["Sold",N(orders.filter(o=>o.done).reduce((n,o)=>n+o.q,0))],["Outgoing",N(f.so+f.wod+(x.fc||0))],["Forecast",net(c)]];
- return (x.tk===false?"":`<div class="f" style="justify-content:space-between"><h2>Stock and sales · ${esc(x.u)}</h2><button class="a" onclick="pt='fc';R()">Forecasted Report</button></div>
- <div style="overflow-x:auto"><div class="chb" style="min-width:630px">${stockBars(values)}</div></div>`)+salesHistory(c);
+function logNote(k){if(Object.hasOwn(I,k))return;modal("Log note",[["Note for "+k,"text",""]],v=>{if(!v[0].trim())return "Write a note first";aud("📝 "+v[0].trim(),[k])},"Log note")}
+const productTime=new Intl.DateTimeFormat("en-GB",{
+ timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",
+ hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
+});
+function productActivity(c){
+ const history=AUD.filter(e=>e.ks?.includes(c)&&!String(e.m).startsWith("📝")).reverse();
+ const rows=history.map(e=>{
+  const date=new Date(e.t);
+  const time=Number.isFinite(+date)&&/^\d{4}-\d\d-\d\dT/.test(e.t)?productTime.format(date)+" IST":e.t||"—";
+  const text=String(e.m||""),msg=text.startsWith(c+" · ")?text.slice(c.length+3):text;
+  // Older entries only have a message. Keep their original detail when no values were recorded.
+  const prior=/^([^:]+): (.*?) → (.*?)(?: — via (.*))?$/s.exec(msg);
+  const change=e.change||(prior?{field:prior[1],before:prior[2],after:prior[3],reason:prior[4]}:null);
+  const field=change?.field||msg;
+  return tr([esc(time),esc(e.u||"—"),'<b>'+esc(field)+'</b>'+(change?.reason?'<div class="mu">'+esc(change.reason)+'</div>':""),
+   esc(change?.before??"—"),'<strong>'+esc(change?.after??"—")+'</strong>']);
+ });
+ return `<aside class="chat product-audit" aria-label="Product activity"><h2>Activity</h2>${rows.length?
+  tbl(["Date and time","Changed by","Change","Previous value","New value"],rows):'<p class="mu">No changes recorded yet.</p>'}</aside>`;
 }
 function itemPage(){
- const h=itemPageB()+(pt==="gen"?productSummary(cur):"");
- const activity=["fc","bomov","mv","bomlist"].includes(pt)?"":`<aside class="chat" aria-label="Product activity">${chat(cur)}</aside>`;
+ const h=itemPageB();
+ const activity=["fc","bomov","mv","bomlist"].includes(pt)?"":productActivity(cur);
  return `<div class="inventory-detail">${h}${activity}</div>`;
 }
 function moForm(id){return withChat(moFormB(id),"MO-"+id)}
@@ -1110,6 +1154,7 @@ function R(){ensure();if(dt&&(dt.app!=app||dt.tab!=tab))dt=null;
    if(typeof parent!=="undefined"&&parent!==window)parent.postMessage({type:"production-route",route:app},"*");
  }
  $("#top").innerHTML=`<div class="mn">${APPS[app][1].map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';cur=null;curMO=null;dt=null;R()">${l}</button>`).join("")}</div>`;
-  $("#v").innerHTML=dt?DTL():((tab==="inv"&&!cur||tab==="dp"||tab==="buy")?summaryCards(app):"")+V[tab]();save();hz()}
+  hz();LA=null;
+ $("#v").innerHTML=dt?DTL():((tab==="inv"&&!cur||tab==="dp"||tab==="buy")?summaryCards(app):"")+V[tab]();save()}
 enterModule("manufacturing");
 </script></body></html>

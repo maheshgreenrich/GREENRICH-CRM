@@ -10,7 +10,14 @@ vm.runInContext(`
 const code='FG-001',item=I[code],so=crmContext.demand[0];
 item.s=0;item.fc=0;item.sl=false;go(code);
 assert.equal(flow(code).so,1);assert.equal(net(code),-1);
-assert(itemPage().includes('GRE-ES-000001'));
+for(const section of ['gen','sales','inv','purch']){
+ item.sl=true;item.pu=true;pt=section;R();
+ assert(!/GRE-ES-000001|Stock and sales|Sales orders ·|Refresh orders|Forecasted Report|Log note|<svg/.test(itemPage()));
+ assert(itemPage().includes('Product activity'));
+}
+pt='fc';R();assert(itemPage().includes('GRE-ES-000001'));assert(itemPage().includes('<svg'));
+assert(!itemPage().includes('Product activity'));
+item.sl=false;
 const report=fcPage(code);
 for(const expected of ['Administrator','11:11','GRE-ES-000001','-1 nos','SO quantity','<svg'])assert(report.includes(expected),expected);
 assert.equal(item.s,0);
