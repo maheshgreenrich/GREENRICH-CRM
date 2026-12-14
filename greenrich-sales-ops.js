@@ -21,7 +21,10 @@
  const actionMessage=msg=>adapter?.toast?.(msg);
  const validCompany=id=>allowed.includes(id);
  const getRows=()=>adapter.getSales().filter(s=>validCompany(s._companyId||s.company_id)).map(s=>({...s,_companyId:s._companyId||s.company_id}));
- const customer=s=>adapter.getCustomers().find(c=>c.id===s.customer_id);
+ const customer=s=>{
+  const current=adapter.getCustomers().find(c=>c.id===s.customer_id);
+  return s.customer_snapshot?{...current,...s.customer_snapshot}:current;
+ };
  const customerName=s=>customer(s)?.name||s.customer_name||'Customer not linked';
  const productName=s=>s.product_name||adapter.productName(s);
  const channelName=s=>s.channel_name||adapter.channelName(s);
@@ -73,7 +76,7 @@
    if(product!=='all'&&s._companyId+'|'+(s.product_id||s.product_name||s.id)!==product)return false;
    if(!term)return true;
    const c=customer(s)||{},record=dispatchFor(s)||{};
-   return [s.internal_order_id,s.order_id,s.invoice_number,s.date,companyName(s),
+   return [s.internal_order_id,s.order_id,s.salesperson_name,s.customer_source,s.customer_gstin,...(s.customer_snapshot?.tag_names||[]),s.invoice_number,s.date,companyName(s),
     customerName(s),c.mobile,c.mobile2,c.email,c.gstin,c.address1,c.city,c.state,
     productName(s),s.sku,channelName(s),s.status,approvalStatus(s),
     record.courier_name,record.tracking_number,record.order_id,s.notes]
@@ -259,7 +262,7 @@
   const detail={company_id:companyId,source_sale_id:sale.id,order_id:orderId(sale),platform_order_id:sale.order_id||null,
    order_date:sale.date,channel:channelName(sale),customer_id:sale.customer_id||null,
    customer_name:customerName(sale),customer_mobile:c?.mobile||null,customer_email:c?.email||null,
-   shipping_address:[c?.address1,c?.address2,c?.city,c?.state,c?.pincode].filter(Boolean).join(', '),
+   shipping_address:sale.ship_to_address||[c?.address1,c?.address2,c?.city,c?.state,c?.pincode].filter(Boolean).join(', '),
    product_name:productName(sale),sku:sale.sku||null,quantity:Number(sale.qty)||0,
    order_total:Number(sale.total)||0,invoice_number:sale.invoice_number||null,
    source_snapshot:{sale:JSON.parse(JSON.stringify(sale)),customer:c?{name:c.name,email:c.email,mobile:c.mobile,address1:c.address1,city:c.city,state:c.state,pincode:c.pincode}:null}
@@ -496,19 +499,26 @@
  function inspectSalesOrder(id,company){
   const sale=getRows().find(s=>s.id===id&&s._companyId===company);
   if(!sale){actionMessage('Sales order is no longer available. Use manual Refresh to check current records.');return}
+  const bill=customer(sale)||{};
   const sourceId=sale.internal_order_id||orderKey(sale);
   const lines=getRows().filter(s=>s._companyId===company&&(s.internal_order_id||orderKey(s))===sourceId);
-  const totals=lines.reduce((sum,s)=>({taxable:sum.taxable+(Number(s.taxable)||0),tax:sum.tax+(Number(s.tax_amount)||0),
+  const totals=lines.reduce((sum,s)=>({taxable:sum.taxable+(Number(s.taxable)||0),tax:sum.tax+(Number(s.tax_amount)||0)+(Number(s.shipping_tax_amount)||0),
    shipping:sum.shipping+(Number(s.shipping_charge)||0),total:sum.total+(Number(s.total)||0)}),{taxable:0,tax:0,shipping:0,total:0});
   let dialog=root.querySelector('#gr-enterprise-order-dialog');
   if(!dialog){dialog=document.createElement('dialog');dialog.id='gr-enterprise-order-dialog';dialog.className='gr-enterprise-order-dialog';root.append(dialog)}
   dialog.innerHTML='<div class="gr-enterprise-order-detail"><header><div><small>SALES ORDERS / RECORD DETAILS</small><h2>'+esc(orderId(sale))+'</h2><p>'+esc(customerName(sale))+' · '+esc(companyName(sale))+'</p></div><button type="button" data-sales-close aria-label="Close order details">✕</button></header>'+
    '<div class="gr-enterprise-detail-grid">'+[
     ['Customer',customerName(sale)],['Order date',sale.date||'—'],['Order status',approvalStatus(sale)],
-    ['Channel',channelName(sale)],['Company',companyName(sale)],['Platform Order ID',sale.order_id||'—']
+    ['Channel',channelName(sale)],['Company',companyName(sale)],['Marketplace / Manual ID',sale.order_id||'—'],
+    ['Reference by',sale.salesperson_name||sale.salesperson_id||'—'],['Invoice',sale.invoice_number||'—'],['Customer type',bill.type||'—'],
+    ['GSTIN',bill.gstin||'—'],['Mobile',[bill.mobile,bill.mobile2].filter(Boolean).join(' / ')||'—'],['Email',bill.email||'—'],
+    ['Billing address',[bill.address1,bill.address2,bill.city,bill.state,bill.pincode].filter(Boolean).join(', ')||'—'],
+    ['Source',bill.source||'—'],['Customer tags',(bill.tag_names||adapter.getTags().filter(t=>bill.tag_ids?.includes(t.id)).map(t=>t.name)).join(', ')||'—'],
+    ['Payment terms',sale.payment_terms||'—'],['Ship to',[sale.ship_to_name,sale.ship_to_address,sale.ship_to_state,sale.ship_to_phone].filter(Boolean).join(', ')||'Billing address'],
+    ['Courier',sale.dispatched_through||'—'],['Shipping GST',money(sale.shipping_tax_amount||0)],['Order notes',sale.notes||'—']
    ].map(([name,value])=>'<div><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+
    '<h3>Order line items</h3><div class="gr-enterprise-detail-table"><table><thead><tr><th>Product / SKU</th><th>Qty</th><th>Taxable</th><th>GST</th><th>Total</th></tr></thead><tbody>'+
-   lines.map(s=>'<tr><td><strong>'+esc(productName(s))+'</strong><small>'+esc(s.sku||'')+'</small></td><td>'+num(s.qty)+'</td><td>'+money(s.taxable)+'</td><td>'+money(s.tax_amount)+'</td><td>'+money(s.total)+'</td></tr>').join('')+
+   lines.map(s=>'<tr><td><strong>'+esc(productName(s))+'</strong><small>'+esc([s.sku,'HSN '+(s.hsn||'—'),money(s.unit_price)+' per unit','GST '+num(s.tax_rate||0)+'%'].filter(Boolean).join(' · '))+'</small></td><td>'+num(s.qty)+'</td><td>'+money(s.taxable)+'</td><td>'+money(s.tax_amount)+'</td><td>'+money(s.total)+'</td></tr>').join('')+
    '</tbody></table></div><div class="gr-enterprise-detail-totals"><div>Taxable <strong>'+money(totals.taxable)+'</strong></div><div>GST <strong>'+money(totals.tax)+'</strong></div><div>Shipping <strong>'+money(totals.shipping)+'</strong></div><div class="total">Grand Total <strong>'+money(totals.total)+'</strong></div></div>'+
    '<footer><button type="button" class="btn soft" data-sales-close>Close</button></footer></div>';
   dialog.querySelectorAll('[data-sales-close]').forEach(b=>b.onclick=()=>dialog.close());

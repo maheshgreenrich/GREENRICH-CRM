@@ -646,9 +646,30 @@ function genPR(id){const so=S.so.find(s=>s.id==id),sh={};plan2(so.c,so.q,{},[],0
   Object.entries(sh).forEach(([c,q])=>{if(!S.pr.some(r=>r.c==c&&r.src=="SO-"+id&&r.st!="Ordered")){S.pr.push({id:S.pr.length+1,c,q:N(q),src:"SO-"+id,st:"Draft",quotes:[],d:today()});n++}});app="mfg";tab="pr";R();toast(n+" requisition(s) raised")}
 function genPO(){let n=0;mrp().filter(x=>x.short>0).forEach(x=>{if(!S.pr.some(r=>r.c==x.c&&r.src=="MRP"&&r.st!="Ordered")){S.pr.push({id:S.pr.length+1,c:x.c,q:N(x.short),src:"MRP",st:"Draft",quotes:[],d:today()});n++}});tab="pr";R();toast(n+" requisition(s) raised")}
 function newSO(){const c=$("#sc").value,q=parseFloat($("#sq").value),cu=$("#sn").value.trim();if(!cu||!(q>0))return toast("Enter customer and quantity");S.so.push({id:S.n.so++,cu,c,q,d:today(),st:"Open",ty:$("#sy").value});R()}
-V.sales=()=>{const fg=Object.keys(I).filter(c=>I[c].sl).map(c=>[c,c+" · "+I[c].n]),k=chk&&S.so.find(s=>s.id==chk);
-  return `<div class="f"><input id="sn" placeholder="Customer">${sel("sc",fg)}<input id="sq" type="number" min="1" value="1" style="width:70px">${sel("sy",[["Stocked","Stocked"],["MTO","Made-to-order / configured"]])}<button class="p" onclick="newSO()">Release sale order</button></div>`+
-  tbl(["SO","Date","Customer","Product","Qty","Type","Status",""],S.so.map(s=>tr([dl("so",s.id,"SO-"+s.id),s.d,esc(s.cu),nm(s.c),s.q,s.ty||"Stocked",s.st,s.st=="Dispatched"||S.dp.some(d=>d.so==s.id)?"":`<button class="a" onclick="chk=${s.id};R()">Plan</button><button class="a" onclick="dpNew(${s.id})">Dispatch order</button>`])))+
+function selectPlanningOrder(){
+ const order=crmContext.orders?.find(o=>o.id===$("#crmOrder").value);
+ const product=$("#sc");
+ product.value=order?.sku&&I[order.sku]?.sl?order.sku:"";
+ if(!product.value)product.value="";
+ product.disabled=Boolean(product.value);
+}
+function linkPlanningOrder(){
+ const o=crmContext.orders?.find(x=>x.id===$("#crmOrder").value);
+ if(!o)return toast("Choose a CRM sales order");
+ const prior=S.so.find(s=>s.crmId===o.id);
+ if(prior){chk=prior.id;R();return}
+ const c=$("#sc").value;
+ if(!I[c]?.sl||companyOf(I[c])!==crmContext.workspace)return toast("Choose the matching sales product");
+ chk=S.n.so++;
+ S.so.push({id:chk,crmId:o.id,crmNumber:o.number,cu:o.cu,c,q:o.q,d:o.d,st:"Open",ty:$("#sy").value});
+ R();
+}
+V.sales=()=>{const fg=Object.keys(I).filter(c=>I[c].sl&&companyOf(I[c])===crmContext.workspace).map(c=>[c,c+" · "+I[c].n]),k=chk&&S.so.find(s=>s.id==chk);
+ const available=(crmContext.orders||[]).filter(o=>!S.so.some(s=>s.crmId===o.id));
+ return `<div class="f"><button onclick="parent.postMessage({type:'production-orders'},'*')">← Sales Orders</button><strong>Production planning · ${esc(companyLabel(crmContext.workspace))}</strong></div>`+
+ (available.length?`<div class="f">${sel("crmOrder",[["","Select pending sales order"],...available.map(o=>[o.id,o.number+" · "+o.cu+" · "+o.product+" × "+o.q])],"",'onchange="selectPlanningOrder()"')}${sel("sc",[["","Match inventory product"],...fg])}${sel("sy",[["Stocked","Stocked"],["MTO","Made-to-order / configured"]])}<button class="p" onclick="linkPlanningOrder()">Plan order</button></div>`:
+ `<p>${crmContext.ordersUnavailable?"Could not load orders. Reopen Production planning.":"No additional pending orders. Open Sales Orders to create an order."}</p>`)+
+  tbl(["SO","Date","Customer","Product","Qty","Type","Status",""],S.so.map(s=>tr([dl("so",s.id,"SO-"+s.id)+(s.crmNumber?" · "+esc(s.crmNumber):""),s.d,esc(s.cu),nm(s.c),s.q,s.ty||"Stocked",s.st,s.st=="Dispatched"||S.dp.some(d=>d.so==s.id)?"":`<button class="a" onclick="chk=${s.id};R()">Plan</button><button class="a" onclick="dpNew(${s.id})">Dispatch order</button>`])))+
   (k?`<h2>Planning · SO-${k.id} · ${nm(k.c)} × ${k.q}</h2>`+soPanel(k):"")};
 // E. procurement
 const prAct=(id,s)=>{if(!chkP("approvePO"))return;S.pr.find(r=>r.id==id).st=s;R()};
@@ -757,7 +778,7 @@ V.map=()=>{const rows=[],walk=(c,p)=>{const ch=B[c]||[];if(!ch.length){rows.push
 // detail pages
 function poBtn(p){return `<div class="f">${p.st=="RFQ"?`<button class="p" onclick="poAct(${p.id},'To Approve')">Send for approval</button>`:p.st=="To Approve"?`<button class="p" onclick="poAct(${p.id},'Approved')">Approve</button>`:p.st=="Approved"?`<button class="p" onclick="poAct(${p.id},'Issued')">Issue to vendor</button>`:p.st=="Issued"||p.st=="Partial"?`<button class="p" onclick="grnNew(${p.id})">Create GRN</button>`:""}${p.st!="Received"&&p.due<today()?`<button class="a" onclick="fuPO(${p.id})">Follow up</button>`:""}</div>`}
 function dSO(id){const s=S.so.find(x=>x.id==id),dps=S.dp.filter(d=>d.so==id),mos=S.mo.filter(m=>m.ref=="SO-"+id),prs=S.pr.filter(r=>r.src=="SO-"+id);
-  return back("Sales Orders")+ttl("SO-"+id)+sbar(["Released","Material planned","In production","Dispatch order","Dispatched"],s.st=="Dispatched"?4:dps.length?3:mos.length?2:prs.length?1:0)+kv([["Customer",esc(s.cu)],["Product",nm(s.c)],["Quantity",s.q+" "+I[s.c].u],["Type",s.ty||"Stocked"],["Order date",s.d],["FG in stock",I[s.c].s]])+(s.st=="Dispatched"||dps.length?"":soPanel(s))+
+  return back("Sales Orders")+ttl("SO-"+id+(s.crmNumber?" · "+esc(s.crmNumber):""))+sbar(["Released","Material planned","In production","Dispatch order","Dispatched"],s.st=="Dispatched"?4:dps.length?3:mos.length?2:prs.length?1:0)+kv([["Customer",esc(s.cu)],["Product",nm(s.c)],["Quantity",s.q+" "+I[s.c].u],["Type",s.ty||"Stocked"],["Order date",s.d],["FG in stock",I[s.c].s]])+(s.st=="Dispatched"||dps.length?"":soPanel(s))+
   rel("Purchase requisitions",prs.map(r=>[dl("pr",r.id,"PR-"+r.id),r.st]))+rel("Manufacturing orders",mos.map(m=>[moL(m.id),stage(m)]))+rel("Dispatch orders",dps.map(d=>[dl("dp",d.id,"DO-"+d.id),d.st>=8?"Closed":DPS[d.st]]))+hist("SO-"+id)}
 function dPR(id){const r=S.pr.find(x=>x.id==id),ST=["Draft","Approved","Ordered"];
   return back("Requisitions")+ttl("PR-"+id)+sbar(ST,ST.indexOf(r.st))+kv([["Product",nm(r.c)],["Quantity",r.q+" "+I[r.c].u],["Source",/^SO-/.test(r.src)?dl("so",r.src.slice(3),r.src):esc(r.src)],["Raised",r.d],["Selected vendor",r.sel?esc(r.sel.v)+" · ₹"+r.sel.p:"–"],["Reason",r.sel?esc(r.sel.why):"–"]])+

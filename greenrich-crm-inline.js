@@ -34,7 +34,9 @@ function loadCompanyData(id){if(id===activeCompany)return attachSharedCustomers(
 const needsShipment=order=>Boolean(order)&&['pending','approved','confirmed','processing','ready to dispatch','partially dispatched','partly dispatched','packing','packed'].includes(String(order.status||'').trim().toLowerCase());
 function reconcileOrderStock(copy){
  if(!Array.isArray(copy.products)||!Array.isArray(copy.sales))return;
- for(const product of copy.products){
+ const products=new Map(copy.products.map(p=>[p.id,p]));
+ for(const sale of copy.sales)if(sale.inventory_product)products.set(sale.product_id,sale.inventory_product);
+ for(const product of products.values()){
   let remaining=Math.max(0,Number(product.stock)||0);
   for(const order of copy.sales){
    if(order.product_id!==product.id)continue;
@@ -65,7 +67,16 @@ function saveCompanyData(id,copy){
   return true;
  }catch(error){toast('Could not save CRM: '+error.message);return false}
 }
-const editorData=()=>loadCompanyData($('#f-company_id')?.value||activeCompany);
+const inventoryProducts=new Map();
+function saleProducts(db,id){
+ const rows=[...db.products];
+ for(const p of inventoryProducts.get(id)||[])if(!rows.some(x=>x.id===p.id))rows.push(p);
+ return rows;
+}
+const editorData=()=>{
+ const id=$('#f-company_id')?.value||activeCompany,db=loadCompanyData(id);
+ return {...db,products:saleProducts(db,id)};
+};
 const cleanPhone=v=>{const x=String(v||'').replace(/\D/g,'');return x.length>10?x.slice(-10):x};
 // Sales Order edits only change projected demand and order shortage metadata.
 function adjustStockForSale(copy,old,next){
@@ -579,7 +590,7 @@ const specs={
  customers:[['name','Full name / customer name','text',true],['mobile','Primary mobile number','tel',true],['mobile2','Second mobile number (optional)','tel'],['email','Email address','email',true],['tag_ids','Customer tags','tags'],['company','Company name','text'],['type','Customer type','select','',[['Individual','Individual'],['Retailer','Retailer'],['Distributor','Distributor'],['Wholesale','Wholesale'],['Business','Business']]],['address1','Address line 1','textarea',true],['address2','Address line 2','text'],['city','City','text'],['state','State','text'],['pincode','PIN code','text'],['country','Country','text'],['gstin','GSTIN (optional)','text'],['source','Customer source','text'],['owner','Account owner','text'],['notes','Customer notes / history','textarea']],
  leads:[['company_id','Company','companies',true],['title','Lead / enquiry title','text',true],['customer_id','Existing customer','customers'],['contact','Contact name / phone','text'],['source','Lead source','text'],['stage','Pipeline stage','select','',[['New','New'],['Contacted','Contacted'],['Qualified','Qualified'],['Quotation','Quotation'],['Won','Won'],['Lost','Lost']]],['value','Expected deal value (₹)','number'],['owner','Assigned to','text'],['followup','Next follow-up date','date'],['notes','Discussion notes','textarea']],
  tasks:[['company_id','Company','companies',true],['title','Follow-up / task','text',true],['due','Due date','date',true],['customer_id','Linked customer','customers'],['lead_id','Linked lead','leads'],['contact','Other contact','text'],['owner','Assigned to','text'],['status','Status','select','',[['Open','Open'],['Done','Done']]],['notes','Notes','textarea']],
- sales:[['date','Order date','date',true],['order_id','Platform order ID (optional)','text'],['internal_order_id','Internal Sales Order ID (automatic)','text',true],['company_id','Company','companies',true],['channel_id','Sales channel','channels',true],['customer_id','Existing customer','customers'],['product_id','Product','products',true],['qty','Quantity','number',true],['unit_price','Unit price (₹)','number',true],['tax_rate','Product GST / tax percentage (automatic)','number',true],['inclusive','Price includes tax?','select','',[['true','Yes, included'],['false','No, add tax']]],['shipping_charge','Shipping charge (optional)','number'],['shipping_gst_rate','Shipping GST % (optional; 0 if exempt)','number'],['payment_terms','Payment terms (optional)','text'],['dispatched_through','Dispatch / courier (optional)','text'],['delivery_note','Delivery note (optional)','text'],['invoice_reference','Invoice reference (optional)','text'],['terms_of_delivery','Terms of delivery (optional)','text'],['status','Order status','select','',[['Completed','Completed'],['Pending','Pending'],['Cancelled','Cancelled'],['Returned','Returned']]],['notes','Notes','textarea']]
+ sales:[['date','Order date','date',true],['order_id','Amazon / Flipkart / Manual Order ID (optional)','text'],['internal_order_id','Internal Sales Order ID (automatic)','text',true],['company_id','Company','companies',true],['channel_id','Sales channel','channels',true],['customer_id','Existing customer','customers'],['product_id','Product','products',true],['qty','Quantity','number',true],['unit_price','Unit price (₹)','number',true],['tax_rate','Product GST / tax percentage (automatic)','number',true],['inclusive','Price includes tax?','select','',[['true','Yes, included'],['false','No, add tax']]],['shipping_charge','Shipping charge (optional)','number'],['shipping_gst_rate','Shipping GST % (optional; 0 if exempt)','number'],['payment_terms','Payment terms (optional)','text'],['dispatched_through','Dispatch / courier (optional)','text'],['delivery_note','Delivery note (optional)','text'],['invoice_reference','Invoice reference (optional)','text'],['terms_of_delivery','Terms of delivery (optional)','text'],['status','Order status','select','',[['Completed','Completed'],['Pending','Pending'],['Cancelled','Cancelled'],['Returned','Returned']]],['notes','Notes','textarea']]
 };
 function field([id,label,type,required,options],value){
  const wrap=el(type==='tags'?'div':'label',{class:type==='tags'?'wide gr-tag-field':type==='textarea'?'wide':''}),title=el('span',{text:label});wrap.append(title);let input;
@@ -610,46 +621,48 @@ function pricePreview(){
 function openEditor(k,id=''){
  if(k==='channels'&&!adminMode)return toast('Only Admin can manage sales channels');
  editing=k;editId=id;const existing=id?find(k,id):null;
- $('#editor-title').textContent=(existing?'Edit ':'Add ')+({sales:'Sale',products:'Product',channels:'Channel',customers:'Customer',leads:'Lead',tasks:'Follow-up'}[k]);
- const defaults={date:date(),qty:1,stock:0,tax:0,price:0,inclusive:'true',active:'true',status:k==='tasks'?'Open':k==='sales'?'Pending':'Completed',stage:'New',type:k==='channels'?'Marketplace':'Individual',country:'India',company_id:companyScope==='all'?'':activeCompany};
+ $('#editor-title').textContent=(existing?'Edit ':'Add ')+({sales:'Sales Order',products:'Product',channels:'Channel',customers:'Customer',leads:'Lead',tasks:'Follow-up'}[k]);
+ const defaults={date:date(),qty:1,stock:0,tax:0,price:0,inclusive:'true',active:'true',status:k==='tasks'?'Open':k==='sales'?'Pending':'Completed',stage:'New',type:k==='channels'?'Marketplace':'Individual',country:'India',company_id:companyScope==='all'&&k!=='sales'?'':activeCompany};
  $('#editor-fields').replaceChildren(...specs[k].map(s=>field(s,s[0]==='company_id'&&existing?(existing._companyId||existing.company_id||activeCompany):(existing?.[s[0]]??defaults[s[0]]))));
  $('#price-summary').hidden=k!=='sales';
  if(k==='sales'){
   const fields=$('#editor-fields');
-  // Native Sales Person control: stores the selected active Sales-role user ID
-  // on the sales order, and participates in Settings > Sales Order Form Editor.
   const salesPersonLabel=el('label',{class:'gr-sales-person-field'});
-  salesPersonLabel.append(document.createTextNode('Sales Person'));
+  salesPersonLabel.append(document.createTextNode('Reference by · Sales Person (optional)'));
   const salesPersonSelect=el('select',{id:'f-salesperson_id',name:'salesperson_id'});
-  salesPersonSelect.append(new Option('Select sales person',''));
   salesPersonLabel.append(salesPersonSelect);
-  fields.insertBefore(salesPersonLabel,$('#f-channel_id')?.closest('label')?.nextSibling||null);
-  const salespersonOriginal=existing?.salesperson_id||'';
+  fields.append(salesPersonLabel);
+  const companyInput=$('#f-company_id');
+  const platform=$('#f-order_id');
+  platform.placeholder='Amazon, Flipkart or manual reference';
+  $('#f-internal_order_id').placeholder='Generated after choosing company';
+  const sourceData=[],staffData=[];
+  const client=pipelineConfig.client;
+  let pipeline=[],loadVersion=0;
+  function populateStaff(){
+   const co=companyInput.value;
+   const previous=salesPersonSelect.value||existing?.salesperson_id||'';
+   const list=staffData.filter(p=>co&&p.company_ids?.includes(co));
+   salesPersonSelect.replaceChildren(new Option('Not specified',''));
+   for(const p of list)salesPersonSelect.append(new Option(p.full_name||p.username||p.email||p.id,p.id));
+   if(existing?.salesperson_id&&!list.some(p=>p.id===existing.salesperson_id))
+    salesPersonSelect.append(new Option(existing.salesperson_name||'Previously assigned sales person',existing.salesperson_id));
+   salesPersonSelect.value=[...salesPersonSelect.options].some(o=>o.value===previous)?previous:'';
+  }
+  populateStaff();
   void (async()=>{
-   try{
-    const client=pipelineConfig.client;
-    const roles=await client.from('gr_roles').select('id,name').eq('name','Sales');
-    if(roles.error)throw roles.error;
-    const salesRoleIds=(roles.data||[]).map(role=>role.id);
-    if(!salesRoleIds.length)return;
-    const staff=await client.from('gr_profiles').select('id,full_name,username,email,company_ids,active').in('role_id',salesRoleIds).eq('active',true);
-    if(staff.error)throw staff.error;
-    if(!salesPersonSelect.isConnected)return;
-    const currentCompany=$('#f-company_id')?.value||activeCompany;
-    const available=(staff.data||[]).filter(p=>!Array.isArray(p.company_ids)||!p.company_ids.length||p.company_ids.includes(currentCompany));
-    available.sort((a,b)=>String(a.full_name||a.username||'').localeCompare(String(b.full_name||b.username||'')));
-    salesPersonSelect.replaceChildren(new Option('Select sales person',''));
-    for(const person of available)salesPersonSelect.append(new Option(person.full_name||person.username||person.email||person.id,person.id));
-    if(salespersonOriginal&&!available.some(p=>p.id===salespersonOriginal))
-      salesPersonSelect.append(new Option('Previously assigned sales person',salespersonOriginal));
-    salesPersonSelect.value=salespersonOriginal;
-   }catch(error){console.warn('Sales Person directory unavailable:',error);toast('Sales Person list could not load: '+error.message,'warning')}
-  })();
+   const roles=await client.from('gr_roles').select('id,name').eq('name','Sales');
+   if(roles.error)throw roles.error;
+   if(!roles.data?.length)return;
+   const staff=await client.from('gr_profiles').select('id,full_name,username,email,company_ids,active').in('role_id',roles.data.map(r=>r.id)).eq('active',true).order('full_name');
+   if(staff.error)throw staff.error;
+   staffData.push(...staff.data);populateStaff();
+  })().catch(e=>toast('Unable to load sales people. '+e.message,'warning'));
   const customerField=$('#f-customer_id').closest('label');
   customerField.classList.add('wide','gr-existing-customer-select');
   customerField.style.display='none';
   const picker=el('div',{class:'gr-customer-picker wide'});
-  picker.innerHTML='<span class="gr-field-title">Customer or Lead <b>*</b></span><div class="gr-customer-switch"><button type="button" data-customer-mode="new">+ New Customer</button><button type="button" data-customer-mode="existing">Find Lead / Customer</button></div><div id="gr-existing-customer" hidden><label>Search lead or customer by name, mobile number or email<input id="gr-customer-search" type="search" autocomplete="off" placeholder="Type at least 2 characters to search"></label><div id="gr-customer-results" class="gr-customer-results"></div><div id="gr-customer-selected"></div></div><div id="gr-new-customer" hidden><div class="gr-new-customer-grid"><label>Customer full name *<input name="new_name" id="f-new_name" required></label><label>Email address *<input name="new_email" id="f-new_email" type="email" required></label><label>Primary mobile number *<input name="new_mobile" id="f-new_mobile" inputmode="tel" type="tel" required></label><label>Second mobile number (optional)<input name="new_mobile2" id="f-new_mobile2" inputmode="tel" type="tel"></label><label class="wide">Customer address *<textarea name="new_address1" id="f-new_address1" required></textarea></label><label>Address line 2<input name="new_address2" id="f-new_address2"></label><label>City<input name="new_city" id="f-new_city"></label><label>State (for GST invoice) *<input name="new_state" id="f-new_state" required placeholder="Tamil Nadu / Goa / ..."></label><label>PIN code<input name="new_pincode" id="f-new_pincode"></label><label>Customer GSTIN (optional)<input name="new_gstin" id="f-new_gstin"></label><label>Customer type<select name="new_type" id="f-new_type"><option>Individual</option><option>Retailer</option><option>Distributor</option><option>Business</option></select></label><label>Customer source<input name="new_source" id="f-new_source"></label><label class="wide">Lead discussion / customer history<textarea name="new_notes" id="f-new_notes"></textarea></label></div><div id="gr-new-customer-tags"></div></div>';
+  picker.innerHTML='<span class="gr-field-title">Customer or Lead <b>*</b></span><div class="gr-customer-switch"><button type="button" data-customer-mode="new">+ New Customer</button><button type="button" data-customer-mode="existing">Find Lead / Customer</button></div><div id="gr-existing-customer" hidden><label>Search lead or customer by name, mobile number or email<input id="gr-customer-search" type="search" autocomplete="off" placeholder="Type at least 2 characters to search"></label><div id="gr-customer-results" class="gr-customer-results"></div><div id="gr-customer-selected"></div></div><div id="gr-new-customer" hidden><div class="gr-new-customer-grid"><label>Customer full name *<input name="new_name" id="f-new_name" required></label><label>Email address *<input name="new_email" id="f-new_email" type="email" required></label><label>Primary mobile number *<input name="new_mobile" id="f-new_mobile" inputmode="tel" type="tel" required></label><label>Second mobile number (optional)<input name="new_mobile2" id="f-new_mobile2" inputmode="tel" type="tel"></label><label class="wide">Customer address *<textarea name="new_address1" id="f-new_address1" required></textarea></label><label>Address line 2<input name="new_address2" id="f-new_address2"></label><label>City<input name="new_city" id="f-new_city"></label><label>State (for GST invoice) *<input name="new_state" id="f-new_state" required placeholder="Tamil Nadu / Goa / ..."></label><label>PIN code<input name="new_pincode" id="f-new_pincode"></label><label>GSTIN for invoice (optional)<input maxlength="15" name="new_gstin" id="f-new_gstin"></label><label>Customer type<select name="new_type" id="f-new_type"><option>Individual</option><option>Retailer</option><option>Distributor</option><option>Business</option></select></label><label>Customer source<select name="new_source" id="f-new_source"></select></label><label class="wide">Lead discussion / customer history<textarea name="new_notes" id="f-new_notes"></textarea></label></div><div id="gr-new-customer-tags"></div></div>';
   fields.insertBefore(picker,customerField);
   const existingInvoice=existing||{};
   const invoiceExtra=el('details',{class:'gr-invoice-extra-fields wide'});
@@ -660,12 +673,97 @@ function openEditor(k,id=''){
    ['destination','Destination'],['other_references','Other references'],['freight_hsn','Freight / shipping SAC']
   ].map(([key,title])=>'<label>'+esc(title)+'<input name="'+key+'" value="'+esc(existingInvoice[key]||'')+'" placeholder="'+esc(title)+'"></label>').join('')+'</div>';
   fields.append(invoiceExtra);
-  const refreshCustomerTags=()=>{const wrap=$('#gr-new-customer-tags');wrap.innerHTML='<span class="gr-field-title">Customer tags (optional)</span>'+tagChecks(editorData(),'new_tag_ids',[])};
+  const source=picker.querySelector('#f-new_source');
+  const billing=picker.querySelector('#gr-new-customer');
+  const sourceOptions=value=>{
+   source.replaceChildren(new Option('Select source',''));
+   const names=new Set(sourceData);
+   if(value)names.add(value);
+   for(const name of names)source.append(new Option(name,name));
+   source.value=value||'';
+  };
+  sourceOptions('');
+  void client.from('gr_crm_sources').select('name').eq('active',true).order('name').then(({data,error})=>{
+   if(error){toast('Customer sources unavailable. '+error.message,'warning');return}
+   sourceData.push(...(data||[]).map(x=>x.name));sourceOptions(source.value);
+  });
+  const refreshCustomerTags=(selected=[])=>{
+   picker.querySelector('#gr-new-customer-tags').innerHTML='<span class="gr-field-title">Customer tags (optional)</span>'+tagChecks(editorData(),'new_tag_ids',selected||[]);
+  };
+  function fillBilling(person={}){
+   for(const k of ['name','email','mobile','mobile2','address1','address2','city','state','pincode','gstin','notes','type']){
+    const input=picker.querySelector('#f-new_'+k);
+    const value=person[k]||(k==='type'?'Individual':'');
+    if(k==='type'&&![...input.options].some(o=>o.value===value))input.append(new Option(value,value));
+    input.value=value;
+   }
+   sourceOptions(person.source);refreshCustomerTags(person.tag_ids);
+  }
+  function showCustomer(c,record=c){
+   setCustomerMode('existing');
+   $('#f-customer_id').value=c.id;
+   $('#gr-customer-selected').textContent='Selected customer · '+c.name+' — Changes below apply to this order only.';
+   fillBilling(record);billing.hidden=false;
+   billing.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=false;el.required=false});
+   $('#gr-customer-results').innerHTML='';
+  }
+  function availableLeads(){
+   if(!allowedTabs.includes('leads'))return [];
+   const legacy=new Map((editorData().leads||[]).map(l=>[l.lead_id||l.id,l]));
+   const merged=new Map(legacy);
+   for(const l of pipeline){
+    const p=legacy.get(l.lead_id)||{};
+    merged.set(l.lead_id,{...p,...l,id:l.lead_id,name:p.name||l.contact||l.title,source:l.source||p.source,tag_ids:l.tag_ids||p.tag_ids});
+   }
+   return [...merged.values()];
+  }
+  async function loadCompanyChoices(){
+   const company=companyInput.value,version=++loadVersion;
+   pipeline=[];populateStaff();
+   if(!company)return;
+   if(allowedTabs.includes('leads')){
+    void (async()=>{
+     for(let start=0;;start+=500){
+      const {data,error}=await client.from('gr_lead_pipeline').select('company_id,lead_id,title,contact,mobile,email,source,product_id,tag_ids,customer_id,stage,notes').eq('company_id',company).order('lead_id').range(start,start+499);
+      if(error)throw error;
+      if(version!==loadVersion||!picker.isConnected)return;
+      pipeline.push(...(data||[]));
+      if((data||[]).length<500)break;
+     }
+     if($('#editor-form').dataset.customerMode==='existing')drawCustomerMatches();
+    })().catch(e=>toast('Lead search unavailable. '+e.message,'warning'));
+   }
+   const {data,error}=await client.from('gr_composter_workspace').select('snapshot').eq('company_id',company).maybeSingle();
+   if(error||version!==loadVersion||!picker.isConnected||!data?.snapshot?.merp4)return;
+   const items=JSON.parse(data.snapshot.merp4).I||{};
+   const choices=Object.entries(items).filter(([,x])=>x.sl&&(!x.companyId||x.companyId===company)).map(([code,x])=>({
+    id:'inventory:'+code,sku:code,name:x.n,hsn:x.hsn||'',stock:Number(x.s||0),price:Number(x.sp||0),tax:x.gst??'',inclusive:false,inventory:true
+   }));
+   inventoryProducts.set(company,choices);
+   const input=$('#f-product_id');
+   for(const p of choices)if(![...input.options].some(o=>o.value===p.id))input.append(new Option(p.name+' · '+p.sku,p.id));
+   if(existing?.product_id?.startsWith('inventory:')&&!input.value)input.value=existing.product_id;
+  }
+  function orderFields(){
+   const id=$('#f-internal_order_id');
+   id.readOnly=true;
+   $('#f-product_id').closest('label').after(stockNote);
+   id.closest('label').after(platform.closest('label'));
+   salesPersonSelect.required=false;platform.required=false;
+   const caption=salesPersonLabel.querySelector('span')||salesPersonLabel.firstChild;
+   if(caption&&caption!==salesPersonSelect)caption.textContent='Reference by · Sales Person (optional)';
+   if(![...$('#f-channel_id').options].some(o=>/^manual$/i.test(o.text)))$('#f-channel_id').append(new Option('Manual','manual'));
+   const extra=$('#editor-fields .gr-invoice-extra-fields');if(extra)fields.append(extra);
+  }
+  $('#editor-form').orderFields=orderFields;
   function setCustomerMode(mode){
    formCustomerMode(mode);
    picker.querySelector('#gr-existing-customer').hidden=mode!=='existing';
    picker.querySelector('#gr-new-customer').hidden=mode!=='new';
-   picker.querySelectorAll('[data-customer-mode]').forEach(b=>b.classList.toggle('active',b.dataset.customerMode===mode));
+   picker.querySelectorAll("[data-customer-mode]").forEach(b=>b.classList.toggle("active",b.dataset.customerMode===mode));billing.querySelectorAll('input,select,textarea').forEach(el=>{
+    el.disabled=mode!=='new';
+    el.required=mode==='new'&&['new_name','new_email','new_mobile','new_address1','new_state'].includes(el.name);
+   });
    picker.querySelectorAll('#gr-new-customer input,#gr-new-customer textarea').forEach(el=>{el.disabled=mode!=='new'});
    $('#f-customer_id').required=false;
    if(mode==='existing')drawCustomerMatches();
@@ -681,15 +779,18 @@ function openEditor(k,id=''){
   const selectLeadForOrder=lead=>{
    if(!lead)return;
    setLeadReference(lead.lead_id||lead.id);
+   if(lead.product_id&&[...$('#f-product_id').options].some(o=>o.value===lead.product_id)){
+    $('#f-product_id').value=lead.product_id;autoProductPricing();
+   }
    const db=editorData(),phone=cleanPhone(lead.mobile),email=String(lead.email||'').trim().toLowerCase();
    const known=db.customers.find(c=>c.id===lead.customer_id||
       (phone.length===10&&[c.mobile,c.mobile2].some(p=>cleanPhone(p)===phone))||
       (email&&String(c.email||'').trim().toLowerCase()===email));
    if(known){
-    setCustomerMode('existing');
-    const select=$('#f-customer_id');if(select)select.value=known.id;
+    showCustomer(known,{...known,source:lead.source||known.source,tag_ids:[...new Set([...(lead.tag_ids||[]),...(known.tag_ids||[])])]});
     const display=$('#gr-customer-selected');if(display)display.textContent='Lead '+(lead.contact||lead.title||'')+' · Existing customer: '+known.name;
    }else{
+    fillBilling({source:lead.source,tag_ids:lead.tag_ids});
     setCustomerMode('new');
     const fields={new_name:lead.name||lead.contact||lead.title||'',new_email:lead.email||'',new_mobile:lead.mobile||'',
       new_mobile2:lead.mobile2||'',new_address1:lead.address1||lead.address||'',
@@ -708,24 +809,28 @@ function openEditor(k,id=''){
    const digits=search.replace(/[^0-9]/g,'');
    const matches=r=>[r.name,r.title,r.contact,r.mobile,r.mobile2,r.email].some(v=>
     String(v||'').toLowerCase().includes(search)||(digits.length>=3&&String(v||'').replace(/[^0-9]/g,'').includes(digits)));
-   const db=editorData(),customers=db.customers.filter(matches).slice(0,15),leads=(db.leads||[]).filter(matches).slice(0,15);
+   const db=editorData(),customers=db.customers.filter(matches).slice(0,15),leads=availableLeads().filter(matches).slice(0,15);
    results.innerHTML=leads.map(l=>'<button type="button" data-choose-lead="'+esc(l.id||l.lead_id)+'"><strong>Lead · '+esc(l.name||l.contact||l.title||'Enquiry')+'</strong><span>'+esc(l.mobile||'')+' · '+esc(l.email||'')+' · '+esc(l.stage||'New')+'</span></button>').join('')+
     customers.map(c=>'<button type="button" data-choose-customer="'+esc(c.id)+'"><strong>Customer · '+esc(c.name)+'</strong><span>'+esc(c.mobile||'')+' · '+esc(c.email||'')+'</span></button>').join('');
    if(!leads.length&&!customers.length)results.innerHTML='<p class="gr-crm-help">No matching records. Choose New Customer to create one.</p>';
    results.querySelectorAll('[data-choose-customer]').forEach(button=>button.onclick=()=>{
     const c=db.customers.find(item=>item.id===button.dataset.chooseCustomer);if(!c)return;
-    setCustomerMode('existing');$('#f-customer_id').value=c.id;setLeadReference('');
-    $('#gr-customer-selected').textContent='Selected customer: '+c.name;results.innerHTML='';
+    setLeadReference('');showCustomer(c);
    });
    results.querySelectorAll('[data-choose-lead]').forEach(button=>button.onclick=()=>{
-    const lead=(db.leads||[]).find(l=>(l.id||l.lead_id)===button.dataset.chooseLead);
+    const lead=availableLeads().find(l=>(l.id||l.lead_id)===button.dataset.chooseLead);
     selectLeadForOrder(lead);results.innerHTML='';
    });
   }
-  picker.querySelectorAll('[data-customer-mode]').forEach(b=>b.onclick=()=>setCustomerMode(b.dataset.customerMode));
+  picker.querySelectorAll('[data-customer-mode]').forEach(b=>b.onclick=()=>{
+   setLeadReference('');$('#f-customer_id').value='';$('#gr-customer-selected').textContent='';
+   fillBilling();setCustomerMode(b.dataset.customerMode);
+  });
   $('#gr-customer-search').oninput=drawCustomerMatches;
   const switchCompany=()=>{
    const db=editorData();
+   fillBilling();setCustomerMode($('#editor-form').dataset.customerMode||'existing');
+   void loadCompanyChoices().catch(()=>toast('Inventory choices could not load.','warning'));
    fillSelect($('#f-channel_id'),db.channels.filter(x=>x.active!==false),'Select channel');
    fillSelect($('#f-product_id'),db.products.filter(x=>x.active!==false),'Select product');
    fillSelect($('#f-customer_id'),db.customers,'Select customer');
@@ -733,7 +838,7 @@ function openEditor(k,id=''){
    $('#gr-customer-search').value='';
    $('#gr-customer-selected').textContent='';
    setLeadReference('');
-   $('#f-internal_order_id').value=existing?.internal_order_id||peekOrderId(db,$('#f-company_id').value);
+   $('#f-internal_order_id').value=existing?.internal_order_id||(companyInput.value?peekOrderId(db,companyInput.value):'');
    refreshCustomerTags();
    drawCustomerMatches();autoProductPricing();
    const targetCompany=$('#f-company_id')?.value||activeCompany;
@@ -741,11 +846,14 @@ function openEditor(k,id=''){
     $('#editor-form').dataset.formCompany=targetCompany;
     window.GreenRichFormBuilder.decorate($('#editor-form'),targetCompany,'sales_order');
    }
+   orderFields();
   };
   const autoProductPricing=()=>{
    const db=editorData(),p=db.products.find(x=>x.id===$('#f-product_id').value);
    $('#f-unit_price').value=p?p.price:'';
    $('#f-tax_rate').value=p?p.tax:'';
+   $('#f-tax_rate').readOnly=!(p?.inventory&&p.tax==='');
+   if(p?.inventory&&p.tax==='')$('#f-tax_rate').placeholder='Enter GST %';
    $('#f-inclusive').value=p?String(p.inclusive):'true';
    $('#gr-stock-preview').textContent=p?('Available stock: '+Number(p.stock||0)+' units'+(Number($('#f-qty').value||0)>Number(p.stock||0)?' · Low Stock — shortage '+(Number($('#f-qty').value||0)-Number(p.stock||0))+' units. Sales order can still be saved.':'')):'Select a product to check stock';
    pricePreview();
@@ -754,20 +862,25 @@ function openEditor(k,id=''){
   $('#f-product_id').closest('label').after(stockNote);
   $('#f-company_id').addEventListener('change',switchCompany);
   $('#f-product_id').addEventListener('change',autoProductPricing);
-  ['qty','unit_price','shipping_charge','shipping_gst_rate'].forEach(x=>$('#f-'+x).addEventListener('input',()=>{pricePreview();if(x==='qty'){const p=editorData().products.find(v=>v.id===$('#f-product_id').value);$('#gr-stock-preview').textContent=p?('Available stock: '+Number(p.stock||0)+' units'+(Number($('#f-qty').value||0)>Number(p.stock||0)?' · Low Stock — shortage '+(Number($('#f-qty').value||0)-Number(p.stock||0))+' units. Sales order can still be saved.':'')):'Select a product to check stock';}}));
+  ['qty','unit_price','tax_rate','shipping_charge','shipping_gst_rate'].forEach(x=>$('#f-'+x).addEventListener('input',()=>{pricePreview();if(x==='qty'){const p=editorData().products.find(v=>v.id===$('#f-product_id').value);$('#gr-stock-preview').textContent=p?('Available stock: '+Number(p.stock||0)+' units'+(Number($('#f-qty').value||0)>Number(p.stock||0)?' · Low Stock — shortage '+(Number($('#f-qty').value||0)-Number(p.stock||0))+' units. Sales order can still be saved.':'')):'Select a product to check stock';}}));
   if(existing){
    const selectedDb=editorData();
+   void loadCompanyChoices().catch(()=>toast('Inventory choices could not load.','warning'));
+   if(existing.inventory_product&&!selectedDb.products.some(x=>x.id===existing.product_id))selectedDb.products.push(existing.inventory_product);
    fillSelect($('#f-channel_id'),selectedDb.channels,'Select channel');
    fillSelect($('#f-product_id'),selectedDb.products,'Select product');
-   fillSelect($('#f-customer_id'),selectedDb.customers,'Select customer');
+   fillSelect($("#f-customer_id"),selectedDb.customers,"Select customer");orderFields();$('#f-channel_id').value=existing.channel_id||'';
    $('#f-channel_id').value=existing.channel_id||'';
    $('#f-product_id').value=existing.product_id||'';
    if(!existing.internal_order_id)$('#f-internal_order_id').value=peekOrderId(selectedDb,$('#f-company_id').value||activeCompany);
    $('#f-customer_id').value=existing.customer_id||'';
    setLeadReference(existing.lead_id||'');
-   setCustomerMode('existing');$('#gr-customer-selected').textContent=existing.customer_name?'Selected: '+existing.customer_name:'';}
+   setCustomerMode('existing');
+   const buyer=selectedDb.customers.find(x=>x.id===existing.customer_id);
+   if(buyer)showCustomer(buyer,existing.customer_snapshot||buyer);
+  }
   else setCustomerMode(editorData().customers.length?'existing':'new');
-  $('#f-tax_rate').readOnly=true;$('#f-inclusive').disabled=true;
+  $('#f-tax_rate').readOnly=true;$('#f-inclusive').disabled=true;$('#f-inclusive').dataset.grfbReadOnly='1';
   if(!existing)switchCompany();else{const p=editorData().products.find(x=>x.id===existing.product_id);$('#gr-stock-preview').textContent=p?'Available stock: '+Number(p.stock||0)+' units':'';pricePreview()}
  }
  if(k==='products')window.GreenRichProductBOM.mount($('#editor-form'),{client:pipelineConfig.client,product:existing||{},products:co=>loadCompanyData(co).products||[]});
@@ -779,9 +892,10 @@ function openEditor(k,id=''){
   window.GreenRichFormBuilder.decorate($('#editor-form'),co,formKey);
   if(id)void window.GreenRichFormBuilder.recentAnswers(co,formKey,id).then(values=>{
    if($('#editor')?.open&&editing===k&&editId===id)
-    window.GreenRichFormBuilder.decorate($('#editor-form'),co,formKey,values);
+    {window.GreenRichFormBuilder.decorate($('#editor-form'),co,formKey,values);if(k==='sales')$('#editor-form').orderFields()}
   }).catch(()=>{});
  }
+ if(k==='sales')$('#editor-form').orderFields();
  $('#editor').showModal();
 }
 function createOrderForLead(lead){
@@ -812,17 +926,26 @@ async function saveEditor(event){
  let old=editId?copy[editing].find(r=>r.id===editId):null;
  if(editId&&!old)return toast('Record could not be found in the selected company');
  if(editing==='sales'){
-  const product=copy.products.find(p=>p.id===row.product_id),channel=copy.channels.find(c=>c.id===row.channel_id);
+  const product=saleProducts(copy,targetId).find(p=>p.id===row.product_id)||(old?.product_id===row.product_id?old?.inventory_product:null);
+  const channel=copy.channels.find(c=>c.id===row.channel_id)||(row.channel_id==='manual'?{id:'manual',name:'Manual'}:null);
+  if(product?.inventory&&product.tax===''&&!row.tax_rate)return toast('Enter product GST %.');
+  if(!old&&row.internal_order_id!==peekOrderId(copy,targetId)){
+   $('#f-internal_order_id').value=peekOrderId(copy,targetId);
+   return toast('Order sequence changed. Review the new sales order number before saving.','warning');
+  }
   // A previously recorded order must remain cancellable even if its
   // product or sales channel has since been made inactive.
   const allowRelease=Boolean(old)&&['Cancelled','Returned'].includes(row.status);
   if(!row.date||!product||!channel||((product.active===false||channel.active===false)&&!allowRelease))
    return toast('Enter a date, valid sales channel and product (inactive items are allowed only when cancelling an existing order)');
   row.qty=Number(row.qty);row.unit_price=Number(row.unit_price);row.shipping_charge=Number(row.shipping_charge||0);row.shipping_gst_rate=Number(row.shipping_gst_rate||0);
-  row.tax_rate=Number(product.tax);row.inclusive=Boolean(product.inclusive);
+  row.tax_rate=Number(product.inventory&&product.tax===''?row.tax_rate:product.tax);row.inclusive=Boolean(product.inclusive);
+  if(!Number.isFinite(row.tax_rate)||row.tax_rate<0||row.tax_rate>100)return toast('Enter a valid product GST rate.');
   if(!Number.isInteger(row.qty)||row.qty<1||!Number.isFinite(row.unit_price)||row.unit_price<0||!Number.isFinite(row.shipping_charge)||row.shipping_charge<0||!Number.isFinite(row.shipping_gst_rate)||row.shipping_gst_rate<0||row.shipping_gst_rate>100)return toast('Quantity, unit price, shipping charge and shipping GST rate must be valid');
   if(row.order_id&&copy.sales.some(s=>s.id!==editId&&s.order_id&&s.order_id.toLowerCase()===row.order_id.toLowerCase()&&s.channel_id===row.channel_id&&s.product_id===row.product_id))return toast('This platform order, product and channel are already recorded');
   const mode=form.dataset.customerMode||'existing';
+  if(mode==='existing'&&!row.customer_id)return toast('Find a customer or choose New Customer.');
+  if(row.new_gstin)row.new_gstin=row.new_gstin.toUpperCase();
   let fresh=mode==='new'?{name:row.new_name||'',email:row.new_email||'',mobile:row.new_mobile||'',mobile2:row.new_mobile2||'',
    address1:row.new_address1||'',address2:row.new_address2||'',city:row.new_city||'',state:row.new_state||'',
    pincode:row.new_pincode||'',gstin:row.new_gstin||'',tag_ids:inputs.getAll('new_tag_ids'),
@@ -842,7 +965,7 @@ async function saveEditor(event){
   if(old&&window.GreenRichSalesOps?.isApproved?.(targetId,old.id))return toast('Approved orders are locked; contact the dispatch team for delivery updates.');
   const status=row.status||old?.status||'Pending';
   if(!['Completed','Pending','Cancelled','Returned'].includes(status))return toast('Select a valid order status');
-  try{adjustStockForSale(copy,old,Object.assign(row,{status}))}
+  try{adjustStockForSale({...copy,products:[...copy.products,...(product.inventory?[product]:[])]},old,Object.assign(row,{status}))}
   catch(error){return toast(error.message,'error')}
   const calc=getCalc(row.qty,row.unit_price,row.tax_rate,row.inclusive);
   if(fresh){
@@ -860,6 +983,15 @@ async function saveEditor(event){
   const customer=copy.customers.find(c=>c.id===row.customer_id);
   if(!customer)return toast('Shared customer not found. Refresh and try again.');
   const shippingTax=round(row.shipping_charge*row.shipping_gst_rate/100);
+  const buyer={id:customer.id};
+  for(const key of ['name','mobile','mobile2','email','address1','address2','city','state','pincode','gstin','type','source','notes'])
+   buyer[key]=row['new_'+key]??customer[key]??'';
+  buyer.tag_ids=inputs.getAll('new_tag_ids');
+  buyer.tag_names=copy.tags.filter(t=>buyer.tag_ids.includes(t.id)).map(t=>t.name);
+  row.customer_snapshot=buyer;row.customer_source=buyer.source;row.customer_type=buyer.type;
+  row.customer_gstin=buyer.gstin;row.customer_tag_ids=buyer.tag_ids;
+  row.salesperson_name=row.salesperson_id?$('#f-salesperson_id').selectedOptions[0]?.textContent||'':'';
+  row.inventory_product=product.inventory?{...product,tax:row.tax_rate}:null;
    Object.assign(row,{
     id:editId||uid(),internal_order_id:old?.internal_order_id||nextOrderId(copy,targetId),
     invoice_number:old?.invoice_number||window.GreenRichInvoices.nextInvoiceId(copy,targetId,date()),
@@ -867,9 +999,10 @@ async function saveEditor(event){
     invoice_snapshot:old?.invoice_snapshot||null,company_id:targetId,
     taxable:calc.base,tax_amount:calc.gst,shipping_tax_amount:shippingTax,
     total:round(calc.total+row.shipping_charge+shippingTax),product_name:product.name,
-    sku:product.sku,hsn:product.hsn||'',channel_name:channel.name,customer_name:customer.name,status
+    sku:product.sku,hsn:product.hsn||'',channel_name:channel.name,customer_name:buyer.name||customer.name,status
    });
   ['new_name','new_email','new_mobile','new_mobile2','new_address1','new_address2','new_city','new_state','new_pincode','new_gstin','new_type','new_source','new_notes','new_tag_ids'].forEach(k=>delete row[k]);
+  delete row.salesperson_label;
   // Only forecast demand is updated here; actual On Hand remains unchanged.
  }else if(editing==='products'){
   try{Object.assign(row,window.GreenRichProductBOM.collect(form))}catch(error){return toast(error.message,'error')}
@@ -901,6 +1034,10 @@ async function saveEditor(event){
  if(editing!=='sales')row.id=editId||uid();
  if(old)Object.assign(old,row);else copy[editing].push(row);
  if(!saveCompanyData(targetId,copy))return;
+ if(editing==='sales'){
+  try{await window.GreenRichCRMCloud.whenSynced(targetId)}
+  catch(error){$('#editor').close();render();return toast('Order only saved in this browser. Cloud sync failed. '+error.message,'error')}
+ }
  if(editing==='sales'&&Object.keys(fbExtra).length){
   try{
    await window.GreenRichCRMCloud.whenSynced(targetId);
@@ -961,7 +1098,8 @@ async function openSaleInvoice(id,ownerOverride=''){
   sale.invoice_date=date();sale.invoice_status='Draft';
   if(!saveCompanyData(owner,copy))return;render();
  }
- const product=copy.products.find(p=>p.id===sale.product_id),customer=data.customers.find(c=>c.id===sale.customer_id);
+ const product=copy.products.find(p=>p.id===sale.product_id)||sale.inventory_product,
+ customer={...copy.customers.find(c=>c.id===sale.customer_id),...sale.customer_snapshot};
  try{
   await window.GreenRichInvoices.open({
    root,companyId:owner,sale,product,customer,
@@ -1055,7 +1193,12 @@ async function importSales(file){
  }catch(error){toast('Import error: '+error.message)}
  finally{$('#upload-sales').value=''}
 }
-function bind(){ all('#navigation button[data-page]').forEach(b=>b.onclick=()=>navigate(b.dataset.page));$('#mobile-menu').onclick=()=>{};$('#primary-action').onclick=()=>{if(page==='leads'){navigate('customers');window.GreenRichShell?.setPageWithoutRemount?.('customers');window.GreenRichContacts?.setMode('lead');window.GreenRichContacts?.openForm('lead');return}openEditor(titles[page][3])};$('#close-editor').onclick=$('#cancel-editor').onclick=()=>$('#editor').close();$('#editor-form').onsubmit=saveEditor;root.addEventListener('click',e=>{const customer=e.target.closest('[data-customer-profile]');if(customer){openCustomerProfile(customer.dataset.customerProfile);return}let b=e.target.closest('[data-edit],[data-delete],[data-cancel-sale],[data-export],[data-stock-update],[data-sale-invoice]');if(!b||!root.contains(b))return;if(b.dataset.cancelSale){void cancelSaleOrder(b.dataset.cancelSale);return}if(b.dataset.saleInvoice){void openSaleInvoice(b.dataset.saleInvoice);return}if(b.dataset.stockUpdate){const current=find('products',b.dataset.stockUpdate);if(!current)return;const entered=prompt('Enter new stock quantity for '+current.name,Number(current.stock||0));if(entered===null)return;const quantity=Number(entered);if(!Number.isInteger(quantity)||quantity<0)return toast('Stock quantity must be a whole number of 0 or more');const owner=ownerOf('products',current.id),copy=JSON.parse(JSON.stringify(loadCompanyData(owner)));copy.products.find(p=>p.id===current.id).stock=quantity;if(saveCompanyData(owner,copy)){render();toast('Stock updated for '+current.name)}return}if(b.dataset.edit){let[k,id]=b.dataset.edit.split(':');if(k==='leads'){navigate('customers');window.GreenRichShell?.setPageWithoutRemount?.('customers');window.GreenRichContacts?.setMode('lead');window.GreenRichContacts?.openForm('lead',id,ownerOf('leads',id));return}if(k==='customers'){window.GreenRichContacts?.openForm('customer',id);return}openEditor(k,id)}if(b.dataset.delete){let[k,id]=b.dataset.delete.split(':');removeRecord(k,id)}if(b.dataset.export){if(!adminMode)return toast('Only Admin can export data');doExport(b.dataset.export)}});['sales-search','customers-search','tasks-search','products-search'].forEach(id=>{const input=$('#'+id);if(input)input.oninput=renderTables});['sales-channel-filter','task-filter'].forEach(id=>{const input=$('#'+id);if(input)input.onchange=renderTables});['period','filter-channel','filter-company','filter-customer','filter-product'].forEach(id=>$('#'+id).onchange=renderDashboard);
+function bind(){ all('#navigation button[data-page]').forEach(b=>b.onclick=()=>navigate(b.dataset.page));$('#mobile-menu').onclick=()=>{};$('#primary-action').onclick=()=>{if(page==='leads'){navigate('customers');window.GreenRichShell?.setPageWithoutRemount?.('customers');window.GreenRichContacts?.setMode('lead');window.GreenRichContacts?.openForm('lead');return}openEditor(titles[page][3])};$('#close-editor').onclick=$('#cancel-editor').onclick=()=>$('#editor').close();$('#editor-form').onsubmit=async event=>{
+ event.preventDefault();const form=event.currentTarget;
+ if(form.dataset.busy==='yes')return;
+ form.dataset.busy='yes';
+ try{await saveEditor(event)}finally{delete form.dataset.busy}
+};root.addEventListener('click',e=>{const customer=e.target.closest('[data-customer-profile]');if(customer){openCustomerProfile(customer.dataset.customerProfile);return}let b=e.target.closest('[data-edit],[data-delete],[data-cancel-sale],[data-export],[data-stock-update],[data-sale-invoice]');if(!b||!root.contains(b))return;if(b.dataset.cancelSale){void cancelSaleOrder(b.dataset.cancelSale);return}if(b.dataset.saleInvoice){void openSaleInvoice(b.dataset.saleInvoice);return}if(b.dataset.stockUpdate){const current=find('products',b.dataset.stockUpdate);if(!current)return;const entered=prompt('Enter new stock quantity for '+current.name,Number(current.stock||0));if(entered===null)return;const quantity=Number(entered);if(!Number.isInteger(quantity)||quantity<0)return toast('Stock quantity must be a whole number of 0 or more');const owner=ownerOf('products',current.id),copy=JSON.parse(JSON.stringify(loadCompanyData(owner)));copy.products.find(p=>p.id===current.id).stock=quantity;if(saveCompanyData(owner,copy)){render();toast('Stock updated for '+current.name)}return}if(b.dataset.edit){let[k,id]=b.dataset.edit.split(':');if(k==='leads'){navigate('customers');window.GreenRichShell?.setPageWithoutRemount?.('customers');window.GreenRichContacts?.setMode('lead');window.GreenRichContacts?.openForm('lead',id,ownerOf('leads',id));return}if(k==='customers'){window.GreenRichContacts?.openForm('customer',id);return}openEditor(k,id)}if(b.dataset.delete){let[k,id]=b.dataset.delete.split(':');removeRecord(k,id)}if(b.dataset.export){if(!adminMode)return toast('Only Admin can export data');doExport(b.dataset.export)}});['sales-search','customers-search','tasks-search','products-search'].forEach(id=>{const input=$('#'+id);if(input)input.oninput=renderTables});['sales-channel-filter','task-filter'].forEach(id=>{const input=$('#'+id);if(input)input.onchange=renderTables});['period','filter-channel','filter-company','filter-customer','filter-product'].forEach(id=>$('#'+id).onchange=renderDashboard);
  ['filter-from','filter-to'].forEach(id=>$('#'+id).onchange=()=>{if($('#filter-from').value||$('#filter-to').value)$('#period').value='custom';renderDashboard()});
  $('#clear-filters').onclick=()=>{
   $('#period').value='month';['filter-channel','filter-company','filter-customer','filter-product'].forEach(id=>$('#'+id).value='all');

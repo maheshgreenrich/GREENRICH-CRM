@@ -103,6 +103,10 @@
     }
     function receive(e){
       if(!frame.isConnected||e.source!==frame.contentWindow||failed)return;
+      if(e.data?.type==='production-orders'&&current==='orders'){
+        if(!pending){dispose();legacy()}
+        return;
+      }
       if(e.data?.type==='production-route'){
         const target=e.data.route;
         if(routes.includes(target)&&target!==current&&ctx.navigate?.(target))current=target;
@@ -118,10 +122,26 @@
     try{
       status.textContent='Loading Composter Production…';
       const [response,{data,error}]=await Promise.all([
-        fetch('./composter-production.txt?v=20261214-layout-1'),
+        fetch('./composter-production.txt?v=20261214-so-1'),
         ctx.db.from(table).select('revision,snapshot').eq('company_id',id).maybeSingle()
       ]);
       if(error)throw error;
+      if(current==='orders'){
+        context.orders=[];
+        try{
+          for(let offset=0;;offset+=500){
+            const rows=await ctx.db.from('gr_crm_records').select('record_id,payload').eq('company_id',id)
+              .eq('kind','sales').order('record_id').range(offset,offset+499);
+            if(rows.error)throw rows.error;
+            for(const {record_id,payload:s} of rows.data||[]){
+              if(!s||s.status!=='Pending'||!s.internal_order_id||!(Number(s.qty)>0))continue;
+              context.orders.push({id:record_id,number:s.internal_order_id,cu:s.customer_name||'',
+                sku:s.sku||'',product:s.product_name||'',d:s.date,q:Number(s.qty)});
+            }
+            if((rows.data||[]).length<500)break;
+          }
+        }catch{context.orders=[];context.ordersUnavailable=true}
+      }
       const source=await response.text();
       if(!response.ok||!source.includes('const APPS='))throw Error('Production file unavailable');
       if(!frame.isConnected)return;

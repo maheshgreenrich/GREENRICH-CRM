@@ -264,7 +264,7 @@ async function render(){
   const nativeTarget=productionAccess&&(
     (page==='manufacturing'&&sessionStorage.getItem('gr-one-inventory-mfg-target'))||
     (page==='purchase'&&sessionStorage.getItem('gr-one-manufacturing-purchase-target')));
-  if(productionAccess&&!classicMode&&!nativeTarget)return await showProduction();
+  if(productionAccess&&!classicMode&&!nativeTarget&&!['orders','dispatch'].includes(requestedPage))return await showProduction();
  if(crmMap[requestedPage]&&crmCache&&crmCache.company===window.GreenRichCompanies?.selected(user?.id)){
   content.replaceChildren(crmCache.host);
   window.GreenRichCRM.switchPage(crmMap[requestedPage]);
@@ -273,7 +273,7 @@ async function render(){
  }
   function addProductionSwitch(){
    const switcher=document.createElement('button');
-   switcher.type='button';switcher.textContent=labels[requestedPage]+' · Production';
+   switcher.type='button';switcher.textContent=requestedPage==='orders'?'Production planning':labels[requestedPage]+' · Production';
    switcher.style.cssText='background:#214edc;color:white;border:0;border-radius:7px;padding:8px 14px;font-weight:600;cursor:pointer';
    switcher.onclick=showProduction;
    content.prepend(switcher);
