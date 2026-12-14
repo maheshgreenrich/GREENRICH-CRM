@@ -518,7 +518,7 @@ const poAct=(id,s)=>{if(!chkP(s=="Approved"?"approvePO":"po"))return;const p=S.p
 function moAct(id,s){if(!chkP("approveMO"))return;const m=S.mo.find(x=>x.id==id);m.st=s;m.by=actor();m.at=today();R()}
 function blk(w){const out=[],rm=[];(B[w.c]||[]).forEach(([k,q])=>{const need=N(q*w.q),have=I[k].s+(isJW(w)?(I[k].vs[w.v]||0):0);if(have>=need-1e-9||I[k].tk===false)return;
   const mk=S.wo.find(x=>x.mo==w.mo&&x.c==k&&x.st!="Done");
-  if(mk)out.push(`waiting for WO-${mk.id} (${I[k].n})`);else{out.push(`${I[k].n} short by ${N(need-have)} ${I[k].u}`);if(I[k].t=="RM")rm.push([k,N(need-have)])}});return{out,rm}}
+  if(mk)out.push(`waiting for WO-${mk.id} (${k} · ${I[k].n})`);else{out.push(`${k} · ${I[k].n} short by ${N(need-have)} ${I[k].u}`);if(I[k].t=="RM")rm.push([k,N(need-have)])}});return{out,rm}}
 function wst(w){const m=S.mo.find(x=>x.id==w.mo);if(m.st=="Rejected")return "Cancelled";if(w.st!="Pending")return w.st;if(m.st=="Draft")return "Draft";return blk(w).out.length?"Waiting for material":"Ready"}
 
 // Purchase tracking is separate from physical material availability. Explicit WO links
@@ -548,16 +548,16 @@ function woPORemaining(w,k){
 }
 function woPODescription(x){
  const {p,l,pending,qc}=x,u=esc(I[l.c].u);
- return (x.linked?"":"<b>Existing unlinked PO · verify source</b> · ")+dl("po",p.id,"PO-"+p.id)+" · "+esc(woPOLabels[p.st])+
+ return (x.linked?"":"<b>Existing unlinked PO · verify source</b> · ")+dl("po",p.id,"PO-"+p.id)+" · "+esc(woPOLabels[p.st])+'<br><b>'+esc(l.c)+'</b> · '+esc(I[l.c].n)+
   '<br><span class="mu">'+esc(p.v||"Vendor not set")+" · ordered "+l.q+" "+u+" · pending "+pending+" "+u+(qc?" (QC pending "+qc+" "+u+")":"")+(p.due?" · expected "+esc(p.due):"")+"</span>";
 }
 function woPurchaseCell(w,k,actions=true){
  const {short,covered,remaining,items}=woPORemaining(w,k),u=esc(I[k].u),candidate=items.some(x=>!x.linked);
  const active=w.st==="Pending"&&S.mo.find(m=>m.id==w.mo)?.st==="Approved";
  let h=items.map(x=>'<div style="margin-top:5px">'+woPODescription(x)+
-  (actions&&active&&remaining>0&&!x.linked?' <button class="a" onclick="linkWOPO('+w.id+','+esc(JSON.stringify(k))+','+x.p.id+','+x.i+')">Link existing PO</button>':'')+'</div>').join("");
+  (actions&&active&&remaining>0&&!x.linked?' <button class="a" onclick="linkWOPO('+w.id+','+esc(JSON.stringify(k))+','+x.p.id+','+x.i+')">Link existing PO · '+esc(k)+'</button>':'')+'</div>').join("");
  if(short>0&&covered>0)h+='<div class="mu">Covered by linked purchase: '+Math.min(short,covered)+' '+u+' · still to order: '+remaining+' '+u+'</div>';
- if(actions&&active&&remaining>0)h+='<button class="a" style="margin-top:6px" onclick="newWOPO('+w.id+','+esc(JSON.stringify(k))+')">'+(candidate?'Create separate PO':covered>0?'Create PO for balance':'Create PO')+' · '+esc(I[k].n)+' · '+remaining+' '+u+'</button>';
+ if(actions&&active&&remaining>0)h+='<button class="a" style="margin-top:6px" onclick="newWOPO('+w.id+','+esc(JSON.stringify(k))+')">'+(candidate?'Create separate PO':covered>0?'Create PO for balance':'Create PO')+' · '+esc(k)+' · '+esc(I[k].n)+' · '+remaining+' '+u+'</button>';
  return h;
 }
 function woStageText(w,s){
@@ -580,7 +580,7 @@ function newWOPO(id,k){
  const state=woPORemaining(w,k);
  if(state.remaining<=0)return toast("Purchase already raised or material available");
  const candidates=state.items.filter(x=>!x.linked);
- modal("New purchase order · WO-"+id+" · "+esc(I[k].n),[
+ modal("New purchase order · WO-"+id+" · "+esc(k)+" · "+esc(I[k].n),[
   ["Quantity ("+esc(I[k].u)+")","number",state.remaining],
   ["Vendor","select",O[k].v,vl().filter(x=>x!=="In-house").map(x=>[x,x])],
   ["Expected delivery","date",dIn(7)],["Unit price (₹)","number",0]
@@ -592,7 +592,7 @@ function newWOPO(id,k){
   if(!v[2])return "Select expected delivery";
   const p={id:S.n.po++,v:v[1],l:[{c:k,q,r:0,pr:+v[3]||0,ref:"WO-"+id,wo:w.id,mo:w.mo}],d:today(),due:v[2],st:"RFQ",fu:[]};
   S.po.push(p);
-  toast("PO-"+p.id+" raised · awaiting purchase approval");
+  toast("PO-"+p.id+" raised for "+k+" · awaiting purchase approval");
  },"Create RFQ",candidates.length?"Existing unlinked purchase found: "+candidates.map(x=>"PO-"+x.p.id).join(", ")+". Create a separate PO only if those orders are not for this requirement.":"This purchase will be linked to WO-"+id+" / MO-"+w.mo+". You will stay on this page.");
 }
 function linkWOPO(id,k,pid,index){
@@ -601,13 +601,13 @@ function linkWOPO(id,k,pid,index){
  if(!canBuyForWO(w,k))return toast("Work order is no longer awaiting purchase");
  const get=()=>woPORemaining(w,k).items.find(x=>!x.linked&&x.p.id==pid&&x.i===index);
  if(!get()||woPORemaining(w,k).remaining<=0)return toast("Existing PO is no longer available to link");
- modal("Link existing PO-"+pid+" to WO-"+id,[],()=>{
+ modal("Link existing PO-"+pid+" · "+esc(k)+" · "+esc(I[k].n)+" to WO-"+id,[],()=>{
   const x=get();
   if(!canBuyForWO(w,k)||!x||woPORemaining(w,k).remaining<=0)return "Existing PO is no longer available to link";
   x.l.wo=w.id;x.l.mo=w.mo;x.l.ref="WO-"+id;
   // Preserve QC tracking for receipts that predate the WO link.
   for(const g of S.grn||[])if(g.po==pid)for(const l of g.l||[])if(l[0]===k&&!l[4])l[4]=x.l.ref;
-  toast("PO-"+pid+" linked to WO-"+id);
+  toast("PO-"+pid+" · "+k+" linked to WO-"+id);
  },"Confirm link","Confirm this existing order was raised for this work order. No new PO will be created.");
 }
 function moPurchaseCell(ws,k){
@@ -939,7 +939,7 @@ V.pr=()=>`<p class="mu">Requisition → approve → vendor quotations → select
 function fuPO(id){modal("Follow-up · PO-"+id,[["Note","text","Called vendor – confirmed delivery date"]],v=>{const p=S.po.find(x=>x.id==id);(p.fu=p.fu||[]).push({d:today(),n:v[0]});toast("Follow-up logged")},"Save")}
 V.po=()=>{
   return `<div class="f"><button class="p" onclick="newPO()">+ New PO</button></div><p class="mu">RFQ → To Approve → Approved → Issued → GRN (Partial / Received). Overdue POs are flagged for follow-up.</p>`+
-  tbl(["PO","Vendor","Lines (received / ordered @ price)","Reference","Expected","Status","Follow-ups",""],S.po.slice().reverse().map(p=>{const od=p.st!="Received"&&p.due<today();return tr([dl("po",p.id,"PO-"+p.id),esc(p.v),p.l.map(l=>`${esc(I[l.c].n)} ${l.r||0}/${l.q} ${I[l.c].u} @ ₹${l.pr||0}`).join("<br>"),esc(p.l[0].ref||""),p.st=="Received"?p.due:`<input type="date" value="${p.due}" onchange="setDue(${p.id},this.value)" class="${od?"no":""}">`,pill(p.st)+(p.by?`<br><span class="mu">by ${p.by}</span>`:""),(p.fu||[]).map(f=>`<span class="mu">${f.d}: ${esc(f.n)}</span>`).join("<br>"),
+  tbl(["PO","Vendor","Lines (received / ordered @ price)","Reference","Expected","Status","Follow-ups",""],S.po.slice().reverse().map(p=>{const od=p.st!="Received"&&p.due<today();return tr([dl("po",p.id,"PO-"+p.id),esc(p.v),p.l.map(l=>`${esc(l.c)} · ${esc(I[l.c].n)} ${l.r||0}/${l.q} ${I[l.c].u} @ ₹${l.pr||0}`).join("<br>"),esc(p.l[0].ref||""),p.st=="Received"?p.due:`<input type="date" value="${p.due}" onchange="setDue(${p.id},this.value)" class="${od?"no":""}">`,pill(p.st)+(p.by?`<br><span class="mu">by ${p.by}</span>`:""),(p.fu||[]).map(f=>`<span class="mu">${f.d}: ${esc(f.n)}</span>`).join("<br>"),
     (p.st=="RFQ"?`<button class="a" onclick="poAct(${p.id},'To Approve')">Send for approval</button>`:p.st=="To Approve"?`<button class="a" onclick="poAct(${p.id},'Approved')">Approve</button>`:p.st=="Approved"?`<button class="a" onclick="poAct(${p.id},'Issued')">Issue to vendor</button>`:p.st=="Issued"||p.st=="Partial"?`<button class="a" onclick="grnNew(${p.id})">Create GRN</button>`:"")+(od?`<button class="a" onclick="fuPO(${p.id})">Follow up</button>`:"")])}))};
 function grnNew(id){const p=S.po.find(x=>x.id==id),ls=p.l.filter(l=>l.q-(l.r||0)>1e-9);
   modal(`GRN · PO-${id} · ${esc(p.v)}`,[["Supplier DC no","text",""],...ls.flatMap(l=>[[`${I[l.c].n} — received now (pending ${N(l.q-(l.r||0))} ${I[l.c].u})`,"number",N(l.q-(l.r||0))],[`${I[l.c].n} — damaged qty`,"number",0]])],v=>{
