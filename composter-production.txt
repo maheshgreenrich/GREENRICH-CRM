@@ -206,6 +206,28 @@ body #v .inventory-detail .stock-reorder-note small{flex-basis:100%;color:#64748
 body #v .inventory-detail .w{max-width:100%;min-width:0}
 @container (max-width:900px){body #v .inventory-detail .product-heading{grid-template-columns:1fr}body #v .inventory-detail .product-identity{grid-template-columns:minmax(0,1fr) 100px}body #v .inventory-detail .fm{grid-template-columns:1fr}}
 @container (max-width:480px){body #v .inventory-detail .fr{grid-template-columns:1fr}body #v .inventory-detail .product-identity{grid-template-columns:1fr}body #v .inventory-detail .sbr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* BoM record: independent compact header, no inherited stock-summary grid. */
+body #v .inventory-detail .bom-record-head{display:flex;align-items:center;justify-content:space-between;gap:14px 20px;flex-wrap:wrap;padding:10px 0 16px;margin:0;min-width:0}
+body #v .inventory-detail .bom-record-title{flex:1 1 260px;min-width:0}
+body #v .inventory-detail .bom-record-title small{color:#64748b;font-size:12px;font-weight:650}
+body #v .inventory-detail .bom-record-title h2{font-size:clamp(19px,1.9vw,26px);line-height:1.3;margin:5px 0 0;overflow-wrap:anywhere}
+body #v .inventory-detail .bom-record-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;min-width:0;max-width:100%}
+body #v .inventory-detail .bom-metric{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:9px 14px;min-width:110px;min-height:65px;background:#fff;border:1px solid #e1e7f0;border-radius:9px;text-align:left;color:#53657b;font-size:12px;white-space:normal}
+body #v .inventory-detail .bom-metric strong{font-size:22px;line-height:1.2;color:var(--pr);font-variant-numeric:tabular-nums}
+body #v .inventory-detail .bom-metric:hover{background:#f4f7ff;border-color:#9ab0f4}
+body #v .inventory-detail .bom-overview-action{align-self:center;white-space:normal;padding:10px 13px;border-radius:8px;min-height:38px;color:var(--pr)}
+body #v .inventory-detail .bom-record-fields{margin:0 0 12px;align-items:start}
+body #v .inventory-detail .bom-record-fields .fr>span:last-child label{display:inline-flex!important;align-items:center;gap:5px;white-space:normal;margin:3px 8px 3px 0;font-size:13px}
+body #v .inventory-detail .bom-record-fields input[type=radio]{width:16px!important;height:16px;margin:0;flex:none;accent-color:var(--pr)}
+body #v .inventory-detail .bom-record-tabs{border-bottom:1px solid #e3e7ee;gap:6px;padding:0 0 8px}
+body #v .inventory-detail:has(.bom-record-head) .w table{min-width:0;table-layout:auto;width:100%}
+body #v .inventory-detail:has(.bom-record-head) .w :is(th,td){white-space:normal;overflow-wrap:anywhere}
+body #v .inventory-detail:has(.bom-record-head) .w td:first-child{width:55%}
+body #v .inventory-detail:has(.bom-record-head) .w input{max-width:100%;min-width:0}
+body #v .inventory-detail:has(.bom-record-head) .w + .f{flex-wrap:wrap;gap:8px}
+body #v .inventory-detail:has(.bom-record-head) .w + .f select{flex:1 1 220px;min-width:0;max-width:100%}
+@container(max-width:560px){body #v .inventory-detail .bom-record-actions{width:100%}body #v .inventory-detail .bom-metric{flex:1 1 105px}body #v .inventory-detail .bom-overview-action{flex:1 1 100%}}
 </style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
@@ -798,9 +820,9 @@ function bomForm(c){const x=I[c],L=B[c]||[],subs=L.filter(([k])=>I[k].t!="RM").l
   else if(bti=="op")body=`<div class="fm" style="border-top:1px solid var(--bd)"><div>${row("Operation",inpO("op"))}</div><div>${row("Work center / Vendor",inpO("v"))}</div></div>`;
   else if(bti=="by")body=`<p class="mu" style="padding:12px">No by-products. Scrap is recorded when goods are received from job work.</p>`;
   else body=`<div style="padding:12px">${row("Used in",used.length?used.map(p=>`<span class="l" onclick="cur='${p}';pt='bomform';R()">${esc(I[p].n)}</span>`).join(", "):"–")}${row("Cost from BoM","₹ "+bomCost(c))}</div>`;
-  return `<div class="f" style="justify-content:flex-end"><div class="sbr" style="margin:0"><button onclick="bti='co';R()"><i>${L.length}</i>Components<br><i>${subs}</i>Sub Assemblies</button><button onclick="pt='bomov';R()" style="display:flex;align-items:center">☰&nbsp; BoM Overview</button></div></div>
-  <div class="fm" style="border-top:1px solid var(--bd);border-radius:8px 8px 0 0"><div>${row("Product",esc(x.n))}${row("Quantity","1.00 "+x.u)}</div><div>${row("Reference",c)}${row("BoM Type",["mfg","kit","sub"].map(k=>`<label style="display:block"><input type="radio" name="bty" ${(x.bt||"mfg")==k?"checked":""} onchange="setP('bt','${k}')"> ${BT[k]}</label>`).join(""))}</div></div>
-  <div class="tb" style="margin-bottom:0">${tabs.map(([k,l])=>`<button class="${k==bti?"on":""}" onclick="bti='${k}';R()">${l}</button>`).join("")}</div>`+body}
+  return `<div class="bom-record-head"><div class="bom-record-title"><small>Bill of Materials · ${esc(c)}</small><h2>${esc(x.n)}</h2></div><div class="bom-record-actions"><button type="button" class="bom-metric" onclick="bti='co';R()"><span>Components</span><strong>${L.length}</strong></button><button type="button" class="bom-metric" onclick="bti='co';R()"><span>Sub Assemblies</span><strong>${subs}</strong></button><button type="button" class="a bom-overview-action" onclick="pt='bomov';R()">☰ BoM Overview</button></div></div>
+  <div class="fm bom-record-fields" style="border-top:1px solid var(--bd);border-radius:10px"><div>${row("Product",esc(x.n))}${row("Quantity","1.00 "+x.u)}</div><div>${row("Reference",c)}${row("BoM Type",["mfg","kit","sub"].map(k=>`<label style="display:block"><input type="radio" name="bty" ${(x.bt||"mfg")==k?"checked":""} onchange="setP('bt','${k}')"> ${BT[k]}</label>`).join(""))}</div></div>
+  <div class="tb bom-record-tabs" style="margin-bottom:0">${tabs.map(([k,l])=>`<button class="${k==bti?"on":""}" onclick="bti='${k}';R()">${l}</button>`).join("")}</div>`+body}
 function bomOv(c){const x=I[c];return `<h2 style="font-size:18px;margin:4px 0">BoM Overview · ${esc(x.n)}</h2>`+tbl(["Product","Type","Qty","UoM","On hand","Availability","Operation","Vendor"],tree(c,1,0,[]).map(r=>{const y=I[r.c],ok=y.tk===false||y.s+vt(r.c)>=r.q;
   return tr([`<span style="padding-left:${r.l*16}px">${nm(r.c)}</span>`,y.t,N(r.q),y.u,y.tk===false?"–":y.s,`<b class="${ok?"ok":"no"}">${ok?"Available":"Not available"}</b>`,y.t=="RM"?"Purchase":esc(O[r.c].op||""),esc(O[r.c].v||"")])}))}
 function fcEv(c){const e=[],x=I[c];
