@@ -797,9 +797,18 @@ function openEditor(k,id=''){
    section('Customer & billing','Choose an existing lead or customer, or enter a new customer.',[picker,customerField]);
    section('Product & pricing','Select the product, review availability and enter order quantities.',[
     control('product_id'),stockNote,control('qty'),control('unit_price'),control('tax_rate'),control('inclusive'),control('shipping_charge'),control('shipping_gst_rate')]);
-   section('Order fulfilment','Payment, delivery and order status.',[
-    control('payment_terms'),control('dispatched_through'),control('delivery_note'),control('invoice_reference'),control('terms_of_delivery'),control('status'),control('notes')]);
-   const extra=$('#editor-fields .gr-invoice-extra-fields');if(extra)fields.append(extra);
+   let fulfilment=fields.querySelector(':scope > .gr-so-fulfilment');
+   if(!fulfilment){
+    fulfilment=el('details',{class:'gr-invoice-extra-fields gr-so-fulfilment wide'});
+    const summary=el('summary');summary.textContent='Order fulfilment';
+    const content=el('div',{class:'gr-invoice-extra-grid gr-so-fulfilment-grid'});
+    fulfilment.append(summary,content);
+    fulfilment.addEventListener('invalid',()=>{fulfilment.open=true},true);
+   }
+   const fulfilmentGrid=fulfilment.querySelector('.gr-so-fulfilment-grid');
+   [control('payment_terms'),control('dispatched_through'),control('delivery_note'),control('invoice_reference'),control('terms_of_delivery'),control('status'),control('notes')].filter(Boolean).forEach(node=>fulfilmentGrid.append(node));
+   fields.append(fulfilment);
+   const extra=$('#editor-fields .gr-invoice-extra-fields:not(.gr-so-fulfilment)');if(extra)fields.append(extra);
   }
   $('#editor-form').orderFields=orderFields;
   function setCustomerMode(mode){
