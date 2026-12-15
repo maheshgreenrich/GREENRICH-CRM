@@ -228,7 +228,7 @@ body #v .inventory-detail:has(.bom-record-head) .w input{max-width:100%;min-widt
 body #v .inventory-detail:has(.bom-record-head) .w + .f{flex-wrap:wrap;gap:8px}
 body #v .inventory-detail:has(.bom-record-head) .w + .f select{flex:1 1 220px;min-width:0;max-width:100%}
 @container(max-width:560px){body #v .inventory-detail .bom-record-actions{width:100%}body #v .inventory-detail .bom-metric{flex:1 1 105px}body #v .inventory-detail .bom-overview-action{flex:1 1 100%}}
-</style></head><body>
+.bulk-delete-inventory{color:#b42318!important;border-color:#efc5c0!important;background:#fff!important;white-space:nowrap}.bulk-delete-inventory:hover{background:#fff1f0!important}</style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
 const I={},B={},O={};
@@ -414,7 +414,7 @@ function itemPage0(){
   if(so.length)h+=tbl(["Open sale orders","Customer","Qty"],so.map(s=>tr(["SO-"+s.id,esc(s.cu),s.q])));
   if(rm)return h;
   h+=`<h2>BOM (multi-level)</h2>`+tbl(["Component","Type","Qty per","UoM",""],(B[c]||[]).map(([k,q],i)=>tr([`<span class="l" onclick="go('${k}')">${nm(k)}</span>`,I[k].t,q,I[k].u,`<button class="a" onclick="rmB('${c}',${i})">Remove</button>`])))+
-  `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add to BOM</button></div>`;
+  `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c&&activeInventory(k)).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add to BOM</button></div>`;
   const t=tree(c,1,0,[]);
   h+=`<h2>Explosion for 1 ${x.u}</h2>`+tbl(["Item","Qty","UoM","Operation / purchase","Vendor"],t.map(r=>tr([`<span style="padding-left:${r.l*16}px">${nm(r.c)}</span>`,N(r.q),I[r.c].u,I[r.c].t=="RM"?"Direct purchase":esc(O[r.c].op||""),esc(O[r.c].v||"")])));
   h+=`<h2>Create manufacturing order</h2><div class="f"><label class="mu">Qty <input type="number" min="1" value="${mq}" style="width:80px" onchange="mq=+this.value||1;R()"></label>${sel("mr",[["Buffer stock","Work against stock (buffer)"],...so.map(s=>["SO-"+s.id,"Against SO-"+s.id+" ("+s.cu+")"])])}<button class="p" onclick="itemMO()">Create MO (needs approval)</button></div><p class="mu">Feasibility for ${mq}:</p>`+rdyHTML(c,mq);
@@ -491,7 +491,7 @@ V.ven=()=>tbl(["Vendor","Role","Open work orders","Stock lying at vendor","Next 
   const ws=S.wo.filter(w=>w.v==v&&w.st=="At vendor"),js=ws.map(w=>S.jw.find(j=>j.wo==w.id).due).sort(),st=Object.keys(I).filter(c=>I[c].vs[v]>0).map(c=>`${I[c].vs[v]} ${I[c].u} ${I[c].n}`),
     ps=S.po.filter(p=>p.v==v&&p.st!="Received"),role=[Object.keys(I).some(c=>I[c].t!="RM"&&O[c].v==v)?"Job worker":"",Object.keys(I).some(c=>I[c].t=="RM"&&O[c].v==v)?"Supplier":""].filter(Boolean).join(" / ");
   return tr([dl("ven",v,esc(v)),role,ws.length||"",st.map(esc).join("<br>"),`<span class="${js[0]<today()?"no":""}">${js[0]||""}</span>`,ps.length||"",ps.map(p=>p.due).sort()[0]||""])}));
-V.scrap=()=>`<div class="f">${sel("xc",Object.keys(I).map(c=>[c,c+" · "+I[c].n]))}<input id="xq" type="number" step="any" placeholder="Qty" style="width:80px"><input id="xr" placeholder="Reason"><button class="p" onclick="scrapNew()">Scrap from stock</button></div>`+
+V.scrap=()=>`<div class="f">${sel("xc",Object.keys(I).filter(activeInventory).map(c=>[c,c+" · "+I[c].n]))}<input id="xq" type="number" step="any" placeholder="Qty" style="width:80px"><input id="xr" placeholder="Reason"><button class="p" onclick="scrapNew()">Scrap from stock</button></div>`+
   tbl(["Date","Source","Product","Scrap qty","Location / vendor","Reason"],S.sc.map(s=>tr([s.d,s.wo>0?"WO-"+s.wo:"Manual",nm(s.c),s.q+" "+s.u,esc(s.v),esc(s.why)])));
 // ===== v4: modals, GRN, job-work wizard, dashboard, simpler product page =====
 S.grn=S.grn||[];let MD=null,pt="ov";
@@ -542,7 +542,7 @@ function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),net=N(x.s+tv+f.po+f.w
   <div class="g"><div class="k">On hand<b>${x.s}</b></div><div class="k">At vendors<b>${tv}</b></div><div class="k">Incoming<b>${N(f.po+f.wip)}</b></div><div class="k">Forecasted<b class="${net<0?"no":"ok"}">${net}</b></div></div>
   <div class="tb">${tabs.map(([k,l])=>`<button class="${k==pt?"on":""}" onclick="pt='${k}';R()">${l}</button>`).join("")}</div>`;
   if(pt=="bom")return h+tbl(["Component","Type","Qty per","UoM",""],(B[c]||[]).map(([k,q],i)=>tr([`<span class="l" onclick="go('${k}')">${nm(k)}</span>`,I[k].t,q,I[k].u,`<button class="a" onclick="rmB('${c}',${i})">Remove</button>`])))+
-    `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add component</button></div><h2>Multi-level explosion (1 ${x.u})</h2>`+
+    `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c&&activeInventory(k)).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add component</button></div><h2>Multi-level explosion (1 ${x.u})</h2>`+
     tbl(["Item","Qty","Operation / purchase","Vendor"],tree(c,1,0,[]).map(r=>tr([`<span style="padding-left:${r.l*16}px">${nm(r.c)}</span>`,N(r.q)+" "+I[r.c].u,I[r.c].t=="RM"?"Direct purchase":esc(O[r.c].op||""),esc(O[r.c].v||"")])));
   if(pt=="mv")return h+mvTbl(S.mv.filter(m=>m.c==c));
   if(pt=="loc")return h+tbl(["Location","Quantity",""],[tr(["Stores (own warehouse)",x.s+" "+x.u,""]),...Object.entries(x.vs).filter(([,q])=>q>0).map(([v,q])=>tr([esc(v)+" (at vendor)",q+" "+x.u,`<button class="a" onclick="retV('${c}','${esc(v)}')">Bring back</button>`]))]);
@@ -705,7 +705,7 @@ function fcPage(c){const x=I[c],f=flow(c),ev=fcEvents(c);let b=x.s;const pts=[[t
   tbl(["Date","Document","Event","Qty","State"],ev.map(e=>tr([e[0],esc(e[1]),e[2],`<b class="${e[3]>0?"ok":"no"}">${e[3]>0?"+":""}${e[3]}</b>`,e[4]=="done"?"Done":"Open"])))}
 function bomPage(c){const x=I[c];if(x.t=="RM")return `<p class="mu">Raw materials have no Bill of Materials.</p>`;
   return `<h2>Bill of Materials · ${esc(x.n)}</h2>`+tbl(["Component","Type","Qty per","UoM",""],(B[c]||[]).map(([k,q],i)=>tr([`<span class="l" onclick="go('${k}')">${nm(k)}</span>`,I[k].t,q,I[k].u,`<button class="a" onclick="rmB('${c}',${i})">Remove</button>`])))+
-  `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add component</button></div><h2>Multi-level explosion (1 ${x.u})</h2>`+
+  `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c&&activeInventory(k)).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add component</button></div><h2>Multi-level explosion (1 ${x.u})</h2>`+
   tbl(["Item","Qty","Operation / purchase","Vendor"],tree(c,1,0,[]).map(r=>tr([`<span style="padding-left:${r.l*16}px">${nm(r.c)}</span>`,N(r.q)+" "+I[r.c].u,I[r.c].t=="RM"?"Direct purchase":esc(O[r.c].op||""),esc(O[r.c].v||"")])))}
 function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),tk=x.tk!==false,nt=net(c),nB=(B[c]||[]).length,rq=Math.max(x.rq||0,N((x.mn||0)-nt)),i=n=>`<i>${n}</i>`;
   const sold=productOrders(c).filter(s=>s.done).reduce((a,s)=>a+s.q,0),got=S.grn.reduce((a,g)=>a+g.l.filter(l=>l[0]==c).reduce((b,l)=>b+l[1],0),0),
@@ -728,7 +728,7 @@ function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),tk=x.tk!==false,nt=ne
    <div>${row("Sales Price","₹ "+inp("sp"))}${row("Cost","₹ "+inp("cs")+(nB?` <button class="a" onclick="I[cur].cs=bomCost(cur);R()">Compute from BoM</button>`:""))}${row("Category",x.t)}${row("Reference",c)}${row("HSN code",inp("hsn","text",120))}${row("GST %",inp("gst"))}</div></div>
    <p class="mu">${tk?"Track Inventory is ON: stock quantity, stock moves, forecast and low-stock alerts are kept.":"Track Inventory is OFF: purchases are received (GRN recorded) but no stock quantity is kept, and availability checks ignore this product."}</p>
    <span class="mu">INTERNAL NOTES</span><textarea style="width:100%;box-sizing:border-box;display:block" rows="3" placeholder="This note is only for internal purposes." onchange="setP('nt',this.value)">${esc(x.nt||"")}</textarea>`}
-V.low=()=>`<p class="mu">Products whose forecasted stock is below the minimum (set in Product → Inventory).</p>`+tbl(["Product","On hand","Forecasted","Minimum","Suggested qty",""],Object.keys(I).filter(low).map(c=>{const x=I[c],q=Math.max(x.rq||0,N(x.mn-net(c)));
+V.low=()=>`<p class="mu">Products whose forecasted stock is below the minimum (set in Product → Inventory).</p>`+tbl(["Product","On hand","Forecasted","Minimum","Suggested qty",""],Object.keys(I).filter(c=>activeInventory(c)&&low(c)).map(c=>{const x=I[c],q=Math.max(x.rq||0,N(x.mn-net(c)));
   return tr([`<span class="l" onclick="go('${c}')">${nm(c)}</span>`,x.s,`<b class="no">${net(c)}</b>`,x.mn,q+" "+x.u,(x.pu?`<button class="a" onclick="newPO('${c}',${q})">Create PO</button>`:"")+(x.t!="RM"?`<button class="a" onclick="newMO('${c}',${q})">Create MO</button>`:"")])}));
 // ===== v7: Odoo-style Products kanban, Forecasted report, BoM list/form/overview =====
 let vw="kb",fm="area",cum=false,bti="co";
@@ -801,9 +801,42 @@ async function uploadPhoto(input,draft){
 }
 function newProd(){modal("New product",[["Product name","text",""],["Type","select","FG",[["FG","Finished goods"],["SFG","Semi-finished"],["IM","Intermediate"],["RM","Raw material"]]],["Unit of measure","select","nos",uoms().map(u=>[u,u])],["Sales price (₹)","number",0],["New unit (only if it is not in the list)","text",""],["Company","select",companyFilter||crmContext.workspace,companyChoices()]],v=>{
   if(!v[0].trim())return "Enter product name";if(!productCompanies.some(co=>co.id===v[5]))return "Select a company";companyFilter="";const c=v[1]+"-"+(200+S.n.it++);I[c]={companyId:v[5],photo:MD.photo||"",n:v[0].trim(),t:v[1],u:addU(v[4])||v[2],s:0,fc:0,vs:{},sp:+v[3]||0};O[c]={v:"",op:""};if(v[1]!="RM")B[c]=[];ensure();go(c)},"Create")}
+// Recoverable bulk removal: keep historical SKU references and physical balances intact.
+const inventoryAdmin=()=>/^(admin|administrator)$/i.test(String(crmContext.role||"").trim());
+const activeInventory=c=>!I[c].archived;
+function deleteAllInventory(){
+ if(!inventoryAdmin())return toast("Only an administrator can remove inventory.");
+ const scope=companyFilter,allowed=new Set(productCompanies.map(co=>co.id));
+ const keys=()=>Object.keys(I).filter(c=>activeInventory(c)&&allowed.has(companyOf(I[c]))&&(!scope||companyOf(I[c])===scope));
+ const selected=keys();if(!selected.length)return toast("No active products in this scope.");
+ const label=scope?companyLabel(scope):"All accessible companies in this inventory workspace";
+ const ids=new Set(selected);
+ const blockers=()=>{
+  if(crmContext.demandError||!Array.isArray(crmContext.demand))return "Sales order sync unavailable. Refresh the orders before removing products.";
+  if((crmContext.demand||[]).some(o=>!o.done&&ids.has(o.sku)&&(o.workspace||o.company)===crmContext.workspace))return "Open sales orders exist. Complete or cancel them first.";
+  if((S.so||[]).some(o=>ids.has(o.c)&&!["Dispatched","Cancelled","Returned","Rejected"].includes(o.st)))return "Open ERP sales orders exist.";
+  if((S.mo||[]).some(m=>!["Completed","Rejected","Cancelled"].includes(m.st)&&(ids.has(m.c)||(S.wo||[]).some(w=>w.mo===m.id&&(ids.has(w.c)||(B[w.c]||[]).some(([k])=>ids.has(k)))))))return "Open manufacturing orders exist.";
+  if((S.po||[]).some(p=>!["Received","Cancelled","Rejected"].includes(p.st)&&(p.l||[]).some(l=>ids.has(l.c))))return "Open purchase orders exist.";
+  if((S.grn||[]).some(g=>g.st==="QC pending"&&(g.l||[]).some(l=>ids.has(l[0]))))return "Goods receipt inspection is pending.";
+  if((S.dp||[]).some(d=>ids.has(d.c)&&d.st!==5&&!["Cancelled","Delivered","Shipped"].includes(d.st)))return "Open dispatch records exist.";
+  if(Object.keys(B).some(c=>!ids.has(c)&&I[c]&&activeInventory(c)&&(B[c]||[]).some(([k])=>ids.has(k))))return "An active product outside the selected scope uses these components.";
+  return "";
+ };
+ modal("Delete All Inventory (recoverable)",[["Type DELETE ALL to confirm","text",""]],v=>{
+  if(!inventoryAdmin())return "Administrator access required.";
+  if(v[0]!=="DELETE ALL")return "Type DELETE ALL exactly.";
+  if(JSON.stringify(keys())!==JSON.stringify(selected))return "Inventory changed. Close and reopen the confirmation.";
+  const issue=blockers();if(issue)return issue;
+  const backup={exportedAt:new Date().toISOString(),scope:label,workspace:crmContext.workspace,I,B,O,S,AUD};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}));
+  const link=document.createElement("a");link.href=url;link.download="greenrich-inventory-backup-"+today()+".json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  for(const c of selected){const x=I[c];x.archivePrevious={sl:x.sl,pu:x.pu};x.archived=true;x.sl=false;x.pu=false;aud(c+" · Removed from active inventory",[c]);}
+  pa();pf="";pq="";toast(selected.length+" products removed from active inventory; history retained.");
+ },"Delete all inventory",esc(label)+" · "+selected.length+" products. A backup will download. Products are archived, not permanently erased; old transactions and balances are retained. Open linked orders block removal.");
+}
 let deskProducts=[];
-V.inv=()=>{if(cur)return itemPage();const q=pq.toLowerCase(),cs=Object.keys(I).filter(c=>{const x=I[c],f=!pf||(pf=="sl"?x.sl:pf=="pu"?x.pu:pf=="low"?low(c):x.t==pf);return f&&(!companyFilter||companyOf(x)===companyFilter)&&(c+x.n+companyLabel(companyOf(x))).toLowerCase().includes(q)});
-  deskProducts=cs;return `<div class="pb"><button class="p" onclick="newProd()">+ New product</button><b style="font-size:18px">Products</b><div class="sr">🔍${pf?`<span class="ch">${esc(FIL.find(f=>f[0]==pf)[1])} <span onclick="pf='';R()">✕</span></span>`:""}<input placeholder="Search…" value="${esc(pq)}" onchange="pq=this.value;R()"><select aria-label="Filter by company" onchange="companyFilter=this.value;R()"><option value="">All companies</option>${productCompanies.map(co=>`<option value="${esc(co.id)}" ${companyFilter===co.id?"selected":""}>${esc(co.name)}</option>`).join("")}</select><select onchange="pf=this.value;R()">${FIL.map(f=>`<option value="${f[0]}" ${f[0]==pf?"selected":""}>${f[1]}</option>`).join("")}</select></div><span class="mu">1-${cs.length} / ${cs.length}</span><span class="vt"><button class="${vw=="kb"?"on":""}" onclick="vw='kb';R()">▦</button><button class="${vw=="ls"?"on":""}" onclick="vw='ls';R()">☰</button></span></div>`+
+V.inv=()=>{if(cur)return itemPage();const q=pq.toLowerCase(),cs=Object.keys(I).filter(c=>{const x=I[c];if(!activeInventory(c))return false;const f=!pf||(pf=="sl"?x.sl:pf=="pu"?x.pu:pf=="low"?low(c):x.t==pf);return f&&(!companyFilter||companyOf(x)===companyFilter)&&(c+x.n+companyLabel(companyOf(x))).toLowerCase().includes(q)});
+  deskProducts=cs;return `<div class="pb"><button class="p" onclick="newProd()">+ New product</button>${inventoryAdmin()?`<button class="a bulk-delete-inventory" onclick="deleteAllInventory()">Delete All Inventory</button>`:""}<b style="font-size:18px">Products</b><div class="sr">🔍${pf?`<span class="ch">${esc(FIL.find(f=>f[0]==pf)[1])} <span onclick="pf='';R()">✕</span></span>`:""}<input placeholder="Search…" value="${esc(pq)}" onchange="pq=this.value;R()"><select aria-label="Filter by company" onchange="companyFilter=this.value;R()"><option value="">All companies</option>${productCompanies.map(co=>`<option value="${esc(co.id)}" ${companyFilter===co.id?"selected":""}>${esc(co.name)}</option>`).join("")}</select><select onchange="pf=this.value;R()">${FIL.map(f=>`<option value="${f[0]}" ${f[0]==pf?"selected":""}>${f[1]}</option>`).join("")}</select></div><span class="mu">1-${cs.length} / ${cs.length}</span><span class="vt"><button class="${vw=="kb"?"on":""}" onclick="vw='kb';R()">▦</button><button class="${vw=="ls"?"on":""}" onclick="vw='ls';R()">☰</button></span></div>`+
   (vw=="kb"?`<div class="kb">${cs.map(c=>{const x=I[c];return `<div class="kc" onclick="go('${c}')">${productThumb(x)}<b>${esc(x.n)}</b><div class="product-company">${esc(companyLabel(companyOf(x)))}</div><b>₹ ${(x.sp||0).toFixed(2)}</b><div class="mu"><b style="display:inline" class="${low(c)?"no":""}">${x.tk===false?"–":x.s}</b> On Hand${low(c)?" ⚠":""} · ${c}</div></div>`}).join("")||"<p class='mu'>No products found.</p>"}</div>`:
   tbl(["Image","Product","Company","Reference","Type","Sales price","Cost","On hand","Forecasted","UoM"],cs.map(c=>{const x=I[c];return tr([productThumb(x),`<span class="l" onclick="go('${c}')">${esc(x.n)}</span>`,esc(companyLabel(companyOf(x))),c,x.t,"₹ "+(x.sp||0),"₹ "+(x.cs||0),`<b class="${low(c)?"no":""}">${x.tk===false?"–":x.s}</b>`,x.tk===false?"–":net(c),x.u])})))};
 const crumb=c=>{const x=I[c],n=`<span class="l" onclick="pt='gen';R()">${esc(x.n)}</span>`,b=`<span class="l" onclick="pt='bomlist';R()">Bill of Materials</span>`;
@@ -816,7 +849,7 @@ function bomForm(c){const x=I[c],L=B[c]||[],subs=L.filter(([k])=>I[k].t!="RM").l
   if(x.t=="RM")return `<p class="mu">Raw materials have no Bill of Materials.</p>`;
   const tabs=[["co","Components"],["op","Operations"],["by","By-products"],["ms","Miscellaneous"]];let body="";
   if(bti=="co")body=tbl(["Component","Type","Quantity",""],L.map(([k,q],i)=>tr([I[k].t!="RM"?`<span class="l" onclick="cur='${k}';pt='bomform';R()">${nm(k)}</span>`:nm(k),I[k].t,`<input type="number" step="any" value="${q}" style="width:90px" onchange="B['${c}'][${i}][1]=+this.value||0;R()"> ${I[k].u}`,`<button class="a" onclick="rmB('${c}',${i})">🗑</button>`])))+
-    `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add a line</button></div>`;
+    `<div class="f">${sel("bk",Object.keys(I).filter(k=>k!=c&&activeInventory(k)).map(k=>[k,k+" · "+I[k].n]))}<input id="bq" type="number" step="any" placeholder="Qty" style="width:80px"><button class="a" onclick="addB('${c}')">Add a line</button></div>`;
   else if(bti=="op")body=`<div class="fm" style="border-top:1px solid var(--bd)"><div>${row("Operation",inpO("op"))}</div><div>${row("Work center / Vendor",inpO("v"))}</div></div>`;
   else if(bti=="by")body=`<p class="mu" style="padding:12px">No by-products. Scrap is recorded when goods are received from job work.</p>`;
   else body=`<div style="padding:12px">${row("Used in",used.length?used.map(p=>`<span class="l" onclick="cur='${p}';pt='bomform';R()">${esc(I[p].n)}</span>`).join(", "):"–")}${row("Cost from BoM","₹ "+bomCost(c))}</div>`;
@@ -1080,7 +1113,7 @@ function newSO(){const c=$("#sc").value,q=parseFloat($("#sq").value),cu=$("#sn")
   const id=S.n.so++;S.so.push({id,cu,c,q,d:today(),st:"Open",ty:$("#sy").value});chk=id;if(fgOK(c,q)){toast("Stock available – dispatch order created");return dpNew(id)}R()}
 // BoM map (same layout as the Excel mapping)
 V.map=()=>{const rows=[],walk=(c,p)=>{const ch=B[c]||[];if(!ch.length){rows.push(p);return}ch.forEach(([k,q])=>walk(k,[...p,[k,q]]))};
-  Object.keys(I).filter(c=>I[c].t=="FG").forEach(f=>walk(f,[[f,1]]));const T=["FG","SFG","IM","RM"];let prev=[];
+  Object.keys(I).filter(c=>activeInventory(c)&&I[c].t=="FG").forEach(f=>walk(f,[[f,1]]));const T=["FG","SFG","IM","RM"];let prev=[];
   const cell=([k,q])=>`${I[k].t=="RM"?esc(I[k].n):`<span class="l" onclick="app='inv';tab='inv';cur='${k}';pt='bomform';R()">${esc(I[k].n)}</span>`} <span class="mu">(${k})</span><br><span class="mu">Qty ${q} ${I[k].u} · ${I[k].t=="RM"?"Direct purchase":esc(O[k].op||"")} · ${esc(O[k].v||"")}</span>`;
   const body=rows.map(p=>{const cs=T.map(t=>{const i=p.findIndex(e=>I[e[0]].t==t);return i<0?["",""]:[p.slice(0,i+1).map(e=>e[0]).join(">"),cell(p[i])]});const r=tr(cs.map((x,i)=>x[0]&&x[0]!=(prev[i]||{})[0]?x[1]:""));prev=cs;return r});
   return `<p class="mu">Mapping exactly as the planning sheet: Final product → Component (SFG) → Intermediate product → Raw material, with quantity, operation and vendor.</p>`+tbl(["Final product","Component (SFG)","Intermediate product","Raw material"],body)};
@@ -1150,7 +1183,7 @@ function jwMore(id){const j=S.jw.find(x=>x.id==id);modal("Send more material · 
 [["jwMore","store"]].forEach(([n,p])=>{const f=window[n];window[n]=(...a)=>{if(!chkP(p))return;return f(...a)}});
 // ===== v12: BoM list (like a real ERP) and professional sale-order plan =====
 let bf="",bs="";
-V.bom=()=>{const q=bs.toLowerCase(),cs=Object.keys(I).filter(c=>I[c].t!="RM"&&(!bf||I[c].t==bf)&&(c+I[c].n).toLowerCase().includes(q));
+V.bom=()=>{const q=bs.toLowerCase(),cs=Object.keys(I).filter(c=>activeInventory(c)&&I[c].t!="RM"&&(!bf||I[c].t==bf)&&(c+I[c].n).toLowerCase().includes(q));
   return `<div class="pb"><b style="font-size:18px">Bills of Materials</b><div class="sr">🔍${bf?`<span class="ch">${bf} <span onclick="bf='';R()">✕</span></span>`:""}<input placeholder="Search…" value="${esc(bs)}" onchange="bs=this.value;R()"><select onchange="bf=this.value;R()">${[["","All products"],["FG","Finished goods"],["SFG","Semi-finished"],["IM","Intermediate"]].map(f=>`<option value="${f[0]}" ${f[0]==bf?"selected":""}>${f[1]}</option>`).join("")}</select></div><span class="mu">1-${cs.length} / ${cs.length}</span></div>`+
   tbl(["Product","Reference","Type","BoM Type","Components","Operation","Vendor / job worker","Cost"],cs.map(c=>{const x=I[c],L=B[c]||[];return tr([`<span class="l" onclick="app='inv';tab='inv';cur='${c}';pt='bomform';R()">${esc(x.n)}</span>`,c,x.t,BT[x.bt]||BT.mfg,`${L.length}${L.some(l=>I[l[0]].t!="RM")?` · ${L.filter(l=>I[l[0]].t!="RM").length} sub-assemblies`:""}`,esc(O[c].op||""),x.bt=="sub"?esc(O[c].v||""):"In-house","₹ "+bomCost(c)])}))};
 function prOne(id,c,q){if(S.pr.some(r=>r.c==c&&r.src=="SO-"+id&&r.st!="Ordered"))return toast("Requisition already raised");S.pr.push({id:S.pr.length+1,c,q:N(q),src:"SO-"+id,st:"Draft",quotes:[],d:today()});R();toast("Purchase requisition raised")}
@@ -1349,7 +1382,7 @@ function R(){ensure();if(dt&&(dt.app!=app||dt.tab!=tab))dt=null;
   const catalog=tab==="inv"&&!cur&&!dt;
   const name=({mo:"Manufacturing orders",wo:"Work orders",jw:"Job work",pr:"Requisitions",po:"Purchase orders",grn:"Goods receipts",mvl:"Stock moves",ven:"Vendors",bom:"Bills of materials",ncr:"Quality checks",scr:"Scrap"})[SUB[tab]||tab]||APPS[app][0];
   window.renderDesk({name,catalog,isList:!dt&&!cur&&!curMO&&tab!=="dash",I,keys:deskProducts,company:c=>companyLabel(companyOf(I[c])),low,net,filter:pf,
-   scope:catalog?Object.keys(I).filter(c=>!companyFilter||companyOf(I[c])===companyFilter):[],
+   scope:catalog?Object.keys(I).filter(c=>activeInventory(c)&&(!companyFilter||companyOf(I[c])===companyFilter)):[],
    set:(id,reset)=>{pf=id;pq="";if(reset)companyFilter="";R()},
    open:(c,t)=>{cur=c;pt=t;tab="inv";R();scrollTo(0,0)},
    history:key=>AUD.filter(a=>a.ks?.includes(key)).slice(-8).reverse().map(a=>[a.m,a.u+" · "+new Date(a.t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST"])})
