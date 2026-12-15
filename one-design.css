@@ -129,3 +129,34 @@ html body #app.app #content .gr-enterprise-order-detail .gr-enterprise-detail-gr
 html body #app.app #content .gr-enterprise-order-detail .gr-enterprise-detail-grid strong{overflow-wrap:anywhere}
 html body #app.app #content .gr-enterprise-order-detail .gr-enterprise-detail-table table{min-width:510px}
 #app.app #content .gr-enterprise-order-detail footer{position:sticky;bottom:0;background:white;gap:8px}
+html body #app.app #content .gl-head .gl-card-actions button,html body #app.app #content .gl-row button,html body #app.app #content .gr-contact-top button,html body #app.app #content .gr-dispatch-heading button{font-weight:600!important;font-size:12.5px!important;background:white!important;color:#29384d!important;border:1px solid #dce2ea!important;border-radius:9px!important;box-shadow:none!important;padding:8px 12px!important;min-height:36px;cursor:pointer}
+html body #app.app #content .gl-head .gl-card-actions button[data-gl-action=new],html body #app.app #content .gr-contact-top button:first-child{background:var(--one-blue)!important;color:white!important;border-color:var(--one-blue)!important}
+html body #app.app #content :is(.gl-row,.gl-stat,.gr-contact-metrics>div,.gr-contact-toolbar){background:white!important;border-radius:14px!important;border:1px solid var(--one-line)!important;padding:14px!important;box-shadow:none!important}
+html body #app.app #content .gl-card{cursor:pointer}
+html body #app.app #content .gl-column{background:#eef1f6;border-color:#e4e8f0}
+html body #app.app #content .gl-column.one-lane{flex-basis:100%;max-width:100%}
+html body #app.app #content .gl-column.one-lane .gl-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px}
+html body #app.app #content .one-lead-tabs button[aria-pressed=true],html body #app.app #content .one-pills button.one-chip{background:#ebf1ff!important;border:1px solid #cad9ff!important;border-radius:20px!important;color:#2046af!important;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+html body #app.app #content .one-pills{margin:0;padding:8px 16px}
+html body #app.app #content .one-lead-tabs{margin-top:14px;gap:7px}
+html body #app.app #content .one-lead-tabs button{font-size:12px!important;border-radius:20px;min-height:32px}
+html body #app.app #content .gr-order-filters:has(+.one-pills){padding-bottom:4px!important}
+html body #app.app #content .gr-order-stat[role=button]:hover{outline:1px solid #98b1f4}
+body.one-floor #v .pb>.sr{align-items:center}
+body.one-floor #v .pb>.sr input,body.one-floor #v .pb>.sr select{min-width:0!important;flex:1 1 110px!important;width:0!important}
+body.one-floor #v .pb>.sr input{flex-grow:1.4!important}
+body.one-floor #v .pb>.sr select{padding-inline:8px}
+body.one-floor #v .pb>.sr .ch{white-space:nowrap;max-width:100%}
+body.one-floor #v .pb>b{display:none}
+@media(max-width:850px){body.one-floor #v .pb>.sr{order:5;flex-basis:100%}body.one-floor #v .pb>.sr input{flex-basis:100%!important}body.one-floor #v .pb>.vt{margin-left:auto}}
+html body:has(.ft-shell){background:var(--one-canvas);color:var(--one-ink);font-variant-numeric:tabular-nums}
+html body .ft-shell :is(.ft-panel,.ft-card,.ft-visit,.ft-heading,.ft-stat,.ft-visit-card,.ft-main section){border:1px solid var(--one-line);border-radius:14px;box-shadow:none;background:white}
+html body .ft-shell .ft-heading{padding:16px 18px;margin-bottom:16px}
+html body .ft-shell .ft-aside{background:#1e2933;color:white;border:0;box-shadow:none;border-radius:14px}
+html body .ft-shell .ft-aside :is(p,small,.ft-aside-foot){color:#c8d5e3}
+html body .ft-shell #ft-nav button{color:#eff4fc;background:transparent;border:0;border-radius:9px}
+html body .ft-shell #ft-nav button.active{color:white;background:var(--one-blue)}
+html body .ft-shell .ft-btn{border-radius:9px;box-shadow:none}
+html body .ft-shell .ft-main :is(h1,h2,h3){letter-spacing:-.025em;color:var(--one-ink)}
+html body .ft-shell .ft-main :is(input,select,textarea){border-radius:9px;border-color:#dce2ea}
+html body .ft-shell .ft-main th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--one-dim);background:#f8f9fb}

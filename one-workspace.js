@@ -46,6 +46,7 @@ window.OneDesk=function OneDesk(floor){
    strip.append(stage(s,scope.filter(test).length,note,id===filter,()=>set(id),color))
   }
   bar.before(strip);
+  const searchBox=q('.sr',bar);if(searchBox)for(const node of [...searchBox.childNodes])if(node.nodeType===3&&node.textContent.includes('🔍'))node.remove();
   const money=x=>Number(x||0).toLocaleString('en-IN',{style:'currency',currency:'INR'});
   const exportList=()=>csv('Products',[['Reference','Product','Company','Type','On hand','Forecast','Unit','Sales price INR','Cost INR'],...keys.map(c=>{let x=I[c];return [c,x.n,company(c),x.t,x.tk===false?'':x.s,x.tk===false?'':net(c),x.u,x.sp||0,x.cs||0]})]);
   bar.insertBefore(btn('↓ Export CSV',exportList),q('.vt',bar));
@@ -126,9 +127,54 @@ window.OneDesk=function OneDesk(floor){
   for(const key of order){const item=q('button[data-page="'+key+'"]',nav);if(item)nav.append(item)}
   let prev='';for(const b of all('button[data-page]',nav)){let g=groups[b.dataset.page];if(g&&g!==prev)b.before(el('div','one-group',g));prev=g;b.append(el('small','one-count'))}
  }
+ function leads(content){
+  const board=q('.gl-board',content);
+  if(!board||board.dataset.one)return;
+  board.dataset.one='1';
+  const cols=all('.gl-column',board),tabs=el('div','one-controls one-lead-tabs');
+  if(!cols.length)return;
+  const total=all('.gl-card',board).length;
+  const activate=index=>{
+   cols.forEach((col,i)=>{col.toggleAttribute('data-one-hide',index!==-1&&index!==i);col.classList.toggle('one-lane',i===index)});
+   all('button',tabs).forEach((b,i)=>b.setAttribute('aria-pressed',String(index===i-1)))
+  };
+  tabs.append(btn('All leads · '+total,()=>activate(-1)));
+  cols.forEach((col,i)=>{
+   let count=all('.gl-card',col).length;
+   const tab=btn(col.dataset.stage+' · '+count,()=>activate(i));tabs.append(tab);
+   if(!count)q('.gl-list',col)?.append(el('div','one-empty','No leads at this stage'));
+   for(const card of all('.gl-card',col)){
+    card.addEventListener('click',e=>{
+     if(e.target.closest('button,a,input,select,summary,[onclick]')||window.getSelection()?.toString())return;
+     const name=words(q('.gl-name-link',card)),data=all('.gl-card-line',card).map(r=>[words(r.firstElementChild),words(r.lastElementChild)]);
+     const actions=all('button[data-gl-action]',card).filter(b=>!b.disabled&&b.getClientRects().length).map(b=>[b.classList.contains('gl-name-link')?'Open profile':b.title||b.getAttribute('aria-label')||words(b),()=>b.click()]).filter(a=>a[0]);
+     sheet('Leads  /  '+col.dataset.stage,name,data,actions)
+    })
+   }
+  });
+  board.before(tabs);activate(-1)
+ }
+ function filterPills(content){
+  const form=q('.page.active .gr-order-filters,.page.active .gr-dispatch-filters',content);
+  if(!form)return;
+  const fields=all('input,select',form).filter(n=>!n.disabled&&n.value&&n.value!=='all'&&n.type!=='hidden'&&(!n.id.endsWith('-period')||n.value!=='month'));
+  const key=JSON.stringify(fields.map(n=>[n.id,n.value]));
+  if(form.dataset.onePills===key)return;
+  form.dataset.onePills=key;
+  const box=el('div','one-controls one-pills');
+  for(const f of fields){
+   const caption=f.selectedOptions?.[0]?.text||f.value;
+   box.append(btn(caption+' ×',()=>{
+    f.value=f.tagName==='SELECT'?(f.id.endsWith('-period')?'month':'all'):'';
+    f.dispatchEvent(new Event(f.oninput?'input':'change',{bubbles:true}))
+   },'one-button one-chip'))
+  }
+  if(form.nextElementSibling?.classList.contains('one-pills'))form.nextElementSibling.remove();
+  if(fields.length)form.after(box)
+ }
  function sync(){
   navigation();const content=q('#content');if(!content)return;
-  paint(content);
+  paint(content);leads(content);filterPills(content);
   const active=q('#nav button.active .one-count');
   const total=q('.page.active #sales-table,.page.active #dispatch-table',content);
   if(active&&total){const value=String(all('tr',total).filter(r=>r.cells.length>1).length);if(active.textContent!==value)active.textContent=value}

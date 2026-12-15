@@ -1,9 +1,9 @@
 <!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GreenRich ONE · Example workspace</title>
-<link rel="stylesheet" href="one-design.css">
+<link rel="stylesheet" href="one-design.css?v=20261215-desk-2">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f7fa;font:14px system-ui}button,select,input{font:inherit;cursor:pointer}button{border:0;background:transparent;color:inherit}
 aside{width:230px;position:fixed;inset:0 auto 0 0;background:#1e2933;color:white;padding:24px 15px;overflow:auto;z-index:5}
-.brand{display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.6px;margin:0 6px 24px}.brand b{width:33px;height:33px;display:grid;place-items:center;border-radius:10px;background:#3864ee;color:white}
+.brand{display:flex;align-items:center;gap:9px;font-size:15px;white-space:nowrap;letter-spacing:-.5px;margin:0 6px 24px}.brand b{width:33px;height:33px;display:grid;place-items:center;border-radius:10px;background:#3864ee;color:white}
 aside select{padding:12px;background:#303e4b;border:1px solid #405265;color:white;width:100%;border-radius:10px;font-size:13px}
 aside p{margin:25px 12px 9px;font-size:10px;letter-spacing:.14em;color:#a5b5c3;text-transform:uppercase}
 nav button{width:100%;display:flex;gap:12px;align-items:center;padding:12px 10px;font-size:13px;border-radius:9px;color:#e3e9f0}nav button:hover{background:#314252}nav button[aria-current=page]{background:#2856da;color:white}nav b{margin-left:auto;font-size:11px;background:#ffffff20;border-radius:20px;padding:2px 8px}
@@ -24,7 +24,7 @@ progress{width:74px;height:6px;display:block;accent-color:#345fde;margin-top:6px
 <article><section class="one-strip"></section><div class="one-paper"><div id="tabs"></div>
 <div class="one-controls"><input type="search" id="query" aria-label="Search records"><select id="scope" aria-label="City"></select><select id="priority" aria-label="Priority"><option value="">Any priority</option><option>High</option><option>Normal</option></select><button id="view" class="one-button">Grid</button><button id="export" class="one-button">↓ Export CSV</button></div><div class="one-controls" id="filters"></div>
 <div class="scroll"><table><thead></thead><tbody></tbody></table></div><div id="cards"></div><div id="foot"></div></div></article></main>
-<script src="one-workspace.js"></script>
+<script src="one-workspace.js?v=20261215-desk-2"></script>
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
 const {btn,el,stage,sheet,csv,tone}=window.OneUI,$=s=>document.querySelector(s);
