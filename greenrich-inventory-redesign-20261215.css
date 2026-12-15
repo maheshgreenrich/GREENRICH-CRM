@@ -1,0 +1,83 @@
+/* GreenRich ONE Inventory workspace refinement — 2026-12-15.
+   Scoped, visual-only overrides: no change to stock, BoM, PO, MO or forecast calculations. */
+#app.app .gr-inventory{--inv-blue:#194bdf;--inv-ink:#15253e;--inv-line:#e3e9f2;--inv-soft:#f7f9fc;gap:14px!important;width:100%;min-width:0;color:var(--inv-ink)}
+#app.app .gr-inventory :is(.gr-inv-head,.gr-inv-detail-panel,.gr-inv-new-panel,.gr-ir-page){box-shadow:0 1px 3px rgba(15,23,42,.035);border-color:var(--inv-line);background:#fff}
+#app.app .gr-inventory :is(.gr-inv-head,.gr-inv-catalog-head,.gr-inv-detail-toolbar){gap:14px;flex-wrap:wrap}
+#app.app .gr-inventory .gr-inv-head{padding:18px 22px;border-radius:12px}
+#app.app .gr-inventory .gr-inv-head h2{font-size:24px;font-weight:750;letter-spacing:-.035em;color:var(--inv-ink)}
+#app.app .gr-inventory .gr-inv-tabs{gap:5px;border-bottom:1px solid var(--inv-line);flex-wrap:nowrap;overflow-x:auto;padding:0 4px 8px}
+#app.app .gr-inventory .gr-inv-tabs button{white-space:nowrap;padding:10px 15px;border:0!important;border-radius:8px;background:transparent;color:#53657b}
+#app.app .gr-inventory .gr-inv-tabs button.active{background:var(--inv-blue)!important;color:#fff!important}
+#app.app .gr-inventory [data-inventory-content]{padding:20px 22px;min-width:0}
+#app.app .gr-inventory .gr-inv-controls{display:flex;gap:10px;align-items:center;margin:8px 0 16px}
+#app.app .gr-inventory .gr-inv-controls input{flex:1 1 260px;max-width:420px}
+#app.app .gr-inventory .gr-inv-stats{grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+#app.app .gr-inventory .gr-inv-stats article{background:#fff;border:1px solid var(--inv-line);border-radius:10px;padding:16px}
+#app.app .gr-inventory .gr-inv-stats strong{font-size:23px;color:var(--inv-blue);font-variant-numeric:tabular-nums}
+#app.app .gr-inventory .gr-inv-product-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+#app.app .gr-inventory .gr-inv-product-card{min-height:122px!important;background:#fff!important;border:1px solid var(--inv-line)!important;border-radius:11px!important;padding:17px!important;box-shadow:none!important}
+#app.app .gr-inventory .gr-inv-product-card:hover{background:#f8faff!important;border-color:#adbcf8!important;box-shadow:0 4px 14px rgba(30,65,150,.07)!important}
+#app.app .gr-inventory .gr-inv-product-copy>b{font-size:14px;font-weight:700;line-height:1.4}
+#app.app .gr-inventory .gr-inv-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--inv-line);border-radius:10px}
+#app.app .gr-inventory .gr-inv-scroll th{background:var(--inv-soft)!important;color:#65758c!important;font-size:11px;padding:12px 14px}
+#app.app .gr-inventory .gr-inv-scroll td{padding:12px 14px;border-color:#edf1f6}
+#app.app .gr-inventory .gr-inv-scroll tr:hover td{background:#f7f9ff}
+#app.app .gr-inventory .gr-inv-detail-panel{border-radius:13px;overflow:hidden}
+#app.app .gr-inventory .gr-inv-detail-toolbar{margin-bottom:12px}
+#app.app .gr-inventory .gr-inv-summary{gap:10px!important;margin:0 0 16px!important;padding:0!important;max-width:100%}
+#app.app .gr-inventory .gr-inv-metric{border:1px solid var(--inv-line)!important;background:#fff!important;border-radius:10px!important;box-shadow:none!important;min-width:0!important}
+#app.app .gr-inventory .gr-inv-metric :is(strong,b){color:var(--inv-blue)}
+#app.app .gr-inventory .gr-inv-product-hero{min-height:unset!important;padding:22px 24px 18px!important;align-items:flex-start!important;gap:22px!important}
+#app.app .gr-inventory .gr-inv-hero-main h2{font-size:clamp(21px,2.3vw,30px)!important;line-height:1.25!important;letter-spacing:-.035em;font-weight:750!important;margin:0 0 14px!important;color:var(--inv-ink)}
+#app.app .gr-inventory .gr-inv-flags{gap:14px!important;flex-wrap:wrap!important}
+#app.app .gr-inventory .gr-inv-flags .gr-inv-flag{font-size:13px!important;gap:6px!important}
+#app.app .gr-inventory .gr-inv-flags input[type=checkbox]{accent-color:var(--inv-blue)!important}
+#app.app .gr-inventory .gr-inv-hero-photo{width:132px!important;flex:0 0 132px!important}
+#app.app .gr-inventory .gr-inv-hero-photo img,#app.app .gr-inventory .gr-inv-hero-photo .gr-inv-product-placeholder{height:108px!important;width:108px!important;border:1px solid var(--inv-line);background:#fff;border-radius:10px}
+#app.app .gr-inventory .gr-inv-detail-tabs{gap:5px;padding:8px 20px 0;background:#fafbfe;border-color:var(--inv-line)}
+#app.app .gr-inventory .gr-inv-detail-tabs button{padding:10px 14px;border-radius:7px 7px 0 0!important;color:#52647b!important;background:transparent!important;border:0!important;border-bottom:2px solid transparent!important}
+#app.app .gr-inventory .gr-inv-detail-tabs button.active{color:var(--inv-blue)!important;background:#fff!important;border-bottom-color:var(--inv-blue)!important}
+#app.app .gr-inventory .gr-inv-detail-body{padding:20px 24px!important;min-height:0!important}
+#app.app .gr-inventory .gr-inv-detail-columns{gap:24px!important}
+#app.app .gr-inventory .gr-inv-field{grid-template-columns:minmax(125px,34%) minmax(0,1fr);gap:12px!important;padding:10px 0!important;align-items:center;border-bottom:1px solid #f0f3f8}
+#app.app .gr-inventory .gr-inv-field b{font-size:12.5px;color:#41536a}
+#app.app .gr-inventory :is(input,select){max-width:100%;border:1px solid #d8e0eb;border-radius:8px}
+#app.app .gr-inventory :is(input,select,button):focus-visible{outline:2px solid var(--inv-blue);outline-offset:2px}
+#app.app .gr-inventory .gr-inv-pill,#app.app .gr-inventory .gr-inv-identifier{background:#edf2ff;color:#2351bf;border-color:#d7e1ff}
+#app.app .gr-inventory .gr-inv-new-page{max-width:100%;min-width:0}
+#app.app .gr-inventory .gr-inv-new-panel{border-radius:12px}
+#app.app .gr-inventory .gr-inv-new-cols{gap:22px}
+#app.app .gr-inventory .gr-ir-page{min-width:0;max-width:100%;padding:20px 22px!important;border-radius:12px}
+#app.app .gr-inventory .gr-ir-crumb{color:#64748b;font-size:12px;overflow-wrap:anywhere}
+#app.app .gr-inventory .gr-ir-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#app.app .gr-inventory .gr-ir-btn{border-radius:8px!important;min-height:36px;padding:8px 13px!important;font-weight:650!important}
+#app.app .gr-inventory .gr-ir-primary{background:var(--inv-blue)!important;border-color:var(--inv-blue)!important;color:#fff!important}
+#app.app .gr-inventory .gr-ir-forecast-header{gap:16px!important;align-items:center!important}
+#app.app .gr-inventory .gr-ir-forecast-header h2{font-size:clamp(19px,2vw,26px);letter-spacing:-.025em;overflow-wrap:anywhere}
+#app.app .gr-inventory .gr-ir-eq{gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#app.app .gr-inventory .gr-ir-chart-tools{gap:8px;flex-wrap:wrap;min-width:0}
+#app.app .gr-inventory .gr-ir-chart{max-width:100%;min-width:0;overflow:hidden;border-radius:10px}
+#app.app .gr-inventory .gr-ir-chart-svg{display:block;max-width:100%;height:auto}
+#app.app .gr-inventory .gr-ir-table-scroll{max-width:100%;overflow-x:auto;border:1px solid var(--inv-line);border-radius:9px}
+#app.app .gr-inventory .gr-ir-forecast-v4{padding:0!important}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-head h2{font-size:clamp(19px,2.1vw,26px)!important;color:var(--inv-ink)!important}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-equation{margin:0!important;gap:8px!important;flex-wrap:wrap!important}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-equation>div{min-width:68px!important}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-toolbar{border-radius:9px 9px 0 0!important;padding:10px!important;gap:8px!important}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-graph{min-height:290px!important;border-color:var(--inv-line)}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-visual{max-width:100%;overflow:hidden;padding:12px!important}
+#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-svg{width:100%!important;max-width:100%;height:auto}
+#app.app .gr-inventory .gr-ir-forecast-v4 :is(.gr-ir-forecast-orders,.gr-ir-forecast-history){margin-top:16px;border-top:1px solid var(--inv-line);padding-top:15px}
+#app.app .gr-inventory .gr-ir-bom-identification{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 22px;margin:12px 0!important;padding:18px!important;border:1px solid var(--inv-line);border-radius:11px;background:#fff}
+#app.app .gr-inventory .gr-ir-bom-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--inv-line);padding-bottom:8px}
+#app.app .gr-inventory .gr-ir-bom-tabs button{border-radius:7px!important;padding:9px 13px!important}
+#app.app .gr-inventory .gr-ir-bom-content{padding:10px 0!important;min-width:0}
+#app.app .gr-inventory .gr-inv-bom-overview-bar{gap:12px!important;align-items:stretch!important;min-height:0!important;margin-bottom:12px!important}
+#app.app .gr-inventory .gr-inv-bom-summary{padding:14px!important;border:1px solid var(--inv-line)!important;border-radius:10px!important}
+#app.app .gr-inventory .gr-ir-bom-content :is(table,input,select){max-width:100%}
+#app.app .gr-inventory .gr-ir-bom-content table{border-collapse:collapse;width:100%}
+#app.app .gr-inventory .gr-ir-bom-content :is(th,td){padding:11px 12px!important;border-bottom:1px solid #e8edf5}
+#app.app .gr-inventory .gr-ir-bom-content th{background:#f7f9fc;color:#65758b;font-size:11px}
+@media(max-width:900px){#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-head{grid-template-columns:1fr}#app.app .gr-inventory .gr-ir-forecast-v4 .gr-ir-odoo-equation{justify-content:flex-start}#app.app .gr-inventory .gr-inv-detail-columns{grid-template-columns:1fr!important}}
+@media(max-width:640px){#app.app #content{padding:12px!important}#app.app .gr-inventory [data-inventory-content]{padding:12px!important}#app.app .gr-inventory .gr-inv-product-hero{padding:16px!important;flex-wrap:wrap!important}#app.app .gr-inventory .gr-inv-hero-photo{width:100%!important;flex:0 0 auto!important;align-items:flex-start!important}#app.app .gr-inventory .gr-inv-detail-body{padding:14px!important}#app.app .gr-inventory .gr-ir-page{padding:13px!important}#app.app .gr-inventory .gr-ir-bom-identification{grid-template-columns:1fr}#app.app .gr-inventory .gr-inv-field{grid-template-columns:1fr;gap:4px!important}#app.app .gr-inventory .gr-ir-odoo-equation{justify-content:flex-start!important;white-space:normal!important}}
