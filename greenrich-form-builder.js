@@ -243,6 +243,8 @@ window.GreenRichFormBuilder=(()=>{
   const nodes=[...wrap.querySelectorAll('input,select,textarea')].filter(e=>e.name===field.id);
   if(nodes.length!==1||field.id==='customer_picker'||field.id==='tag_ids')return;
   const original=nodes[0];
+  // Tax mode and rate are order-level controls: preserve native values and event bindings.
+  if(keyForForm.get(form)==='sales_order'&&['inclusive','tax_rate'].includes(field.id))return;
   // Buttons/headings are visual-only until attached to an approved workflow.
   const simple=['text','email','tel','number','date','datetime-local','time','url'];
   if(original.tagName==='INPUT'&&simple.includes(field.type)){
@@ -338,7 +340,7 @@ window.GreenRichFormBuilder=(()=>{
   const previous={};
   form.querySelectorAll('[data-grfb-custom=yes]').forEach(w=>{const nodes=[...w.querySelectorAll('[name]')];previous[w.dataset.grfbField]=nodes.some(n=>['checkbox','radio'].includes(n.type))?nodes.filter(n=>n.checked).map(n=>n.value):nodes[0]?.value||''});
   values={...previous,...values};
-  const fields=schema(company,key).map(resolved),target=key==='customer'||key==='sales_order'?form.querySelector('#editor-fields,.gr-contact-fields')||form:form;
+  const fields=schema(company,key).map(resolved).map(f=>key==='sales_order'&&['inclusive','tax_rate'].includes(f.id)?{...f,type:f.id==='inclusive'?'select':'number',options:[],visible:true,required:true,when:null,label:f.id==='inclusive'?'Includes GST':'Product GST %'}:f),target=key==='customer'||key==='sales_order'?form.querySelector('#editor-fields,.gr-contact-fields')||form:form;
   keyForForm.set(form,key);
   if(!target)return;
   // Keep existing native application handlers. Only add layout & custom field nodes.
