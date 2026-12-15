@@ -39,7 +39,7 @@ window.OneDesk=function OneDesk(floor){
   })
  }
  function inventory(ctx){
-  const {I,keys,company,low,net,filter,set,open,history,scope}=ctx;const onHand=ctx.stockOnHand|| (c=>I[c].s);
+  const {I,keys,company,low,net,filter,set,open,history,scope}=ctx;
   const view=q('#v'),bar=q('.pb',view);if(!bar)return;
   const strip=el('section','one-strip');
   for(const [id,s,test,note,color] of [['','All products',()=>true,'Inventory catalogue','info'],['low','Low stock',low,'Below minimum','bad'],['sl','Saleable',c=>I[c].sl,'Sales enabled','ok'],['pu','Purchasable',c=>I[c].pu,'Purchase enabled','warn']]){
@@ -48,7 +48,7 @@ window.OneDesk=function OneDesk(floor){
   bar.before(strip);
   const searchBox=q('.sr',bar);if(searchBox)for(const node of [...searchBox.childNodes])if(node.nodeType===3&&node.textContent.includes('🔍'))node.remove();
   const money=x=>Number(x||0).toLocaleString('en-IN',{style:'currency',currency:'INR'});
-  const exportList=()=>csv('Products',[['Reference','Product','Company','Type','On hand','Forecast','Unit','Sales price INR','Cost INR'],...keys.map(c=>{let x=I[c];return [c,x.n,company(c),x.t,x.tk===false?'':onHand(c),x.tk===false?'':net(c),x.u,x.sp||0,x.cs||0]})]);
+  const exportList=()=>csv('Products',[['Reference','Product','Company','Type','On hand','Forecast','Unit','Sales price INR','Cost INR'],...keys.map(c=>{let x=I[c];return [c,x.n,company(c),x.t,x.tk===false?'':x.s,x.tk===false?'':net(c),x.u,x.sp||0,x.cs||0]})]);
   bar.insertBefore(btn('↓ Export CSV',exportList),q('.vt',bar));
   const input=q('input',bar);input.placeholder='Search product or code';input.setAttribute('aria-label','Search products');
   let timer;input.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!input.isConnected||input!==document.activeElement)return;
@@ -56,10 +56,10 @@ window.OneDesk=function OneDesk(floor){
   all('.vt button',bar).forEach((n,i)=>{n.title=i?'List view':'Grid view';n.setAttribute('aria-label',n.title)});
   const count=q(':scope > .mu',bar);if(count)count.textContent=keys.length+' items';
   all('.kc',view).forEach((n,i)=>{
-   const c=keys[i],x=I[c],head=el('div','one-line'),flag=el('span','one-flag',x.tk===false?'Untracked':low(c)?'Low stock':onHand(c)>0?'In stock':'Out of stock');
-   flag.dataset.tone=x.tk===false?'neutral':low(c)?'bad':onHand(c)>0?'ok':'warn';head.append(el('span','one-dim',c),flag);
+   const c=keys[i],x=I[c],head=el('div','one-line'),flag=el('span','one-flag',x.tk===false?'Untracked':low(c)?'Low stock':x.s>0?'In stock':'Out of stock');
+   flag.dataset.tone=x.tk===false?'neutral':low(c)?'bad':x.s>0?'ok':'warn';head.append(el('span','one-dim',c),flag);
    const name=el('div','one-product');name.append(q('img',n)||el('span','one-code',x.t),el('span','',x.n));
-   const foot=el('div','one-line one-foot');foot.append(el('b','',money(x.sp)),el('span','one-dim',x.tk===false?'Untracked':onHand(c)+' '+x.u+(x.bt==='kit'?' available kits':' on hand')));
+   const foot=el('div','one-line one-foot');foot.append(el('b','',money(x.sp)),el('span','one-dim',x.tk===false?'Untracked':x.s+' '+x.u+' on hand'));
    n.replaceChildren(head,name,el('div','one-dim',company(c)),foot);n.setAttribute('role','button');n.onclick=()=>open(c,'gen');keyboard(n,()=>open(c,'gen'))
   });
   all('.w tr:has(td)',view).forEach((n,i)=>{if(!keys[i])return;const fn=()=>open(keys[i],'gen');n.onclick=e=>{if(!e.target.closest('[onclick].l,button'))fn()};keyboard(n,fn);n.style.cursor='pointer'});
