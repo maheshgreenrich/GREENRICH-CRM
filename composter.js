@@ -141,7 +141,7 @@
     try{
       status.textContent='Loading Composter Production…';
       const [response,{data,error}]=await Promise.all([
-        fetch('./composter-production.txt?v=20261215-desk-1'),
+        fetch('./composter-production.txt?v=20261215-inventory-fit-2'),
         ctx.db.from(table).select('revision,snapshot').eq('company_id',id).maybeSingle()
       ]);
       if(error)throw error;
