@@ -619,6 +619,7 @@ function pricePreview(){
 function openEditor(k,id=''){
  if(k==='channels'&&!adminMode)return toast('Only Admin can manage sales channels');
  editing=k;editId=id;const existing=id?find(k,id):null;
+ $('#editor').classList.toggle('gr-sales-editor-modern',k==='sales');
  $('#editor-title').textContent=(existing?'Edit ':'Add ')+({sales:'Sales Order',products:'Product',channels:'Channel',customers:'Customer',leads:'Lead',tasks:'Follow-up'}[k]);
  const defaults={date:date(),qty:1,stock:0,tax:0,price:0,inclusive:'true',active:'true',status:k==='tasks'?'Open':k==='sales'?'Pending':'Completed',stage:'New',type:k==='channels'?'Marketplace':'Individual',country:'India',company_id:companyScope==='all'&&k!=='sales'?'':activeCompany};
  $('#editor-fields').replaceChildren(...specs[k].map(s=>field(s,s[0]==='company_id'&&existing?(existing._companyId||existing.company_id||activeCompany):(existing?.[s[0]]??defaults[s[0]]))));
@@ -765,6 +766,23 @@ function openEditor(k,id=''){
    const caption=salesPersonLabel.querySelector('span')||salesPersonLabel.firstChild;
    if(caption&&caption!==salesPersonSelect)caption.textContent='Reference by · Sales Person (optional)';
    if(![...$('#f-channel_id').options].some(o=>/^manual$/i.test(o.text)))$('#f-channel_id').append(new Option('Manual','manual'));
+   // Reorder existing controls without recreating them: preserve listeners, values and FormData.
+   fields.querySelectorAll(':scope > .gr-so-section').forEach(n=>n.remove());
+   const section=(title,description,controls)=>{
+    const header=el('div',{class:'gr-so-section wide'});
+    const heading=el('h3');heading.textContent=title;
+    const hint=el('p');hint.textContent=description;
+    header.append(heading,hint);fields.append(header);
+    controls.filter(Boolean).forEach(node=>fields.append(node));
+   };
+   const control=key=>$('#f-'+key)?.closest('label');
+   section('Order information','Company, order reference and sales channel.',[
+    control('date'),control('internal_order_id'),control('company_id'),control('order_id'),control('channel_id'),salesPersonLabel]);
+   section('Customer & billing','Choose an existing lead or customer, or enter a new customer.',[picker,customerField]);
+   section('Product & pricing','Select the product, review availability and enter order quantities.',[
+    control('product_id'),stockNote,control('qty'),control('unit_price'),control('tax_rate'),control('inclusive'),control('shipping_charge'),control('shipping_gst_rate')]);
+   section('Order fulfilment','Payment, delivery and order status.',[
+    control('payment_terms'),control('dispatched_through'),control('delivery_note'),control('invoice_reference'),control('terms_of_delivery'),control('status'),control('notes')]);
    const extra=$('#editor-fields .gr-invoice-extra-fields');if(extra)fields.append(extra);
   }
   $('#editor-form').orderFields=orderFields;
