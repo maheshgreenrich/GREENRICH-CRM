@@ -687,7 +687,18 @@ function openEditor(k,id=''){
    sourceData.push(...(data||[]).map(x=>x.name));sourceOptions(source.value);
   });
   const refreshCustomerTags=(selected=[])=>{
-   picker.querySelector('#gr-new-customer-tags').innerHTML='<span class="gr-field-title">Customer tags (optional)</span>'+tagChecks(editorData(),'new_tag_ids',selected||[]);
+   const host=picker.querySelector('#gr-new-customer-tags');
+   host.innerHTML='<span class="gr-field-title">Customer tags (optional)</span><details class="gr-so-tag-dropdown"><summary><span class="gr-so-tag-caption"></span><span class="gr-so-tag-chevron" aria-hidden="true">⌄</span></summary>'+tagChecks(editorData(),'new_tag_ids',selected||[])+'</details>';
+   const dropdown=host.querySelector('details'),caption=host.querySelector('.gr-so-tag-caption');
+   const updateCaption=()=>{
+    const checked=Array.from(dropdown.querySelectorAll('input[type="checkbox"]:checked'));
+    const names=checked.map(input=>input.closest('label').querySelector('span').textContent);
+    caption.textContent=names.length?names.slice(0,2).join(', ')+(names.length>2?' +'+(names.length-2)+' more':''):'Select customer tags';
+    dropdown.querySelector('summary').title=names.join(', ');
+   };
+   dropdown.addEventListener('change',updateCaption);
+   dropdown.addEventListener('keydown',event=>{if(event.key==='Escape'&&dropdown.open){event.preventDefault();event.stopPropagation();dropdown.open=false;dropdown.querySelector('summary').focus()}});
+   updateCaption();
   };
   function fillBilling(person={}){
    for(const k of ['name','email','mobile','mobile2','address1','address2','city','state','pincode','gstin','notes','type']){
