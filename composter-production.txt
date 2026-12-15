@@ -273,7 +273,7 @@ B["SFG-006"]=[["RM-012",2]];
 B["SFG-007"]=[["IM-004",2],["IM-005",2]];B["IM-004"]=[["RM-013",2]];B["IM-005"]=[["RM-014",.01]];
 
 let S={so:[],mo:[],wo:[],po:[],jw:[],sc:[],n:{so:1,mo:1,po:1,wo:1,jw:1,it:1}};
-try{const x=localStorage.getItem("merp4");if(x){const d=JSON.parse(x);S=d.S;Object.assign(I,d.I);Object.assign(B,d.B);Object.assign(O,d.O)}}catch(e){}
+try{const x=localStorage.getItem("merp4");if(x){const d=JSON.parse(x);S=d.S;Object.assign(I,d.I);Object.assign(B,d.B);Object.assign(O,d.O);for(const c of S.retiredMaterialCodes||[]){delete I[c];delete B[c];delete O[c]}}}catch(e){}
 const save=()=>{try{localStorage.setItem("merp4",JSON.stringify({S,I,B,O}))}catch(e){}};
 S.po.forEach(p=>{if(p.st=="Open"){p.st="Approved";p.due=p.due||p.d}});
 const $=s=>document.querySelector(s),N=x=>+(+x).toFixed(3);
@@ -498,7 +498,9 @@ S.grn=S.grn||[];let MD=null,pt="ov";
 const toast=t=>{const e=$("#ts");e.textContent=t;e.className="on";setTimeout(()=>e.className="",4500)};
 const dIn=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
 function modal(title,fields,ok,label,note){MD={title,fields,ok,label:label||"Confirm",note:note||"",err:""};drawM()}
-function drawM(){$("#md").innerHTML=!MD?"":`<div class="ov"><div class="dlg"><h3>${MD.title}</h3>${MD.title==="New product"?'<div id="draft-photo">'+photoControl(MD,true)+'</div>':""}${MD.note?`<p class="mu">${MD.note}</p>`:""}${MD.fields.map((f,i)=>`<label>${f[0]}${f[1]=="select"?`<select id="m${i}">${f[3].map(o=>`<option ${o[0]==f[2]?"selected":""} value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`:`<input id="m${i}" type="${f[1]}" step="any" value="${esc(f[2]??"")}">`}</label>`).join("")}<p class="no">${MD.err}</p><div class="f"><button class="p" onclick="mOk()">${MD.label}</button><button class="a" onclick="MD=null;drawM()">Cancel</button></div></div></div>`}
+function drawM(){$("#md").innerHTML=!MD?"":`<div class="ov"><div class="dlg"><h3>${MD.title}</h3>${MD.title==="New product"?'<div id="draft-photo">'+photoControl(MD,true)+'</div>':""}${MD.note?`<p class="mu">${MD.note}</p>`:""}${MD.fields.map((f,i)=>`<label>${f[0]}${f[1]=="select"?`<select id="m${i}">${f[3].map(o=>`<option ${o[0]==f[2]?"selected":""} value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`:`<input id="m${i}" type="${f[1]}" step="any" value="${esc(f[2]??"")}">`}</label>`).join("")}${["New product","Edit material code"].includes(MD.title)?'<p class="mu" id="material-code-preview" aria-live="polite"></p>':""}<p class="no">${MD.err}</p><div class="f"><button class="p" onclick="mOk()">${MD.label}</button><button class="a" onclick="MD=null;drawM()">Cancel</button></div></div></div>`}
+function updateMaterialCodePreview(){const p=$("#material-code-preview");if(!p||!MD)return;const edit=MD.title==="Edit material code";const type=$("#m"+(edit?0:1)),num=$("#m"+(edit?1:6));p.textContent="Material code: "+(makeMaterialCode(type?.value,num?.value)||"—")}
+document.addEventListener("input",updateMaterialCodePreview);document.addEventListener("change",updateMaterialCodePreview);
 function mOk(){const v=MD.fields.map((f,i)=>$("#m"+i).value),e=MD.ok(v);if(e){MD.err=e;drawM();v.forEach((x,i)=>$("#m"+i).value=x);return}lg(MD.title.replace(/<[^>]*>/g,""));MD=null;drawM();R()}
 function adj(c){modal("Adjust stock · "+c,[["Quantity in "+I[c].u+" (+ add / − remove)","number",0]],v=>{const q=parseFloat(v[0]);if(!q)return "Enter a non-zero quantity";if(I[c].s+q<0)return "Stock cannot go negative";I[c].s=N(I[c].s+q);if(I[c].t=="FG"){if(q>0)for(let i=0;i<q;i++)S.sn.push({s:nextSn(c),c,wo:0,st:"In stock"});else{let n=-q;S.sn.slice().reverse().forEach(x=>{if(n>0&&x.c==c&&x.st=="In stock"){S.sn.splice(S.sn.indexOf(x),1);n--}})}}toast("Stock updated")},"Apply")}
 function newMO(c,q0){const so=S.so.filter(s=>s.c==c&&s.st!="Dispatched");
@@ -718,7 +720,7 @@ function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),tk=x.tk!==false,nt=ne
   const tabs=[["gen","General Information"],...(x.sl?[["sales","Sales"]]:[]),...(x.pu?[["purch","Purchase"]]:[]),["inv","Inventory"]];if(!tabs.some(t=>t[0]==pt))pt="gen";
   h+=low(c)?`<div class="alert stock-reorder-note" role="status"><b>${x.s<=0?"Out of stock":"Below minimum stock"}</b><span>Forecast: ${nt} ${esc(x.u)} · Minimum: ${x.mn} ${esc(x.u)} · Suggested replenishment: ${rq} ${esc(x.u)}</span><small>Suggestion only — no stock or order has been created. Use the product action below if required, or change the minimum in Inventory settings.</small></div>`:"";
   h+=`<section class="product-heading"><div class="product-intro"><h2>${esc(x.n)}</h2>
-   <div class="f"><label><input type="checkbox" ${x.sl?"checked":""} onchange="setP('sl',this.checked)"> <b>Sales</b></label><label><input type="checkbox" ${x.pu?"checked":""} onchange="setP('pu',this.checked)"> <b>Purchase</b></label><span class="mu">${c} · ${x.t}</span></div><div class="f product-actions">${x.t!="RM"?`<button class="p" onclick="newMO('${c}')">Create MO</button>`:""}${x.pu?`<button class="p" onclick="newPO('${c}')">Create PO</button>`:""}${inventoryAdmin()&&activeInventory(c)?`<button class="a delete-inventory-product" onclick="deleteInventoryProduct('${c}')">Delete Inventory</button>`:""}</div></div>${productIdentity(x)}</section>
+   <div class="f"><label><input type="checkbox" ${x.sl?"checked":""} onchange="setP('sl',this.checked)"> <b>Sales</b></label><label><input type="checkbox" ${x.pu?"checked":""} onchange="setP('pu',this.checked)"> <b>Purchase</b></label><span class="mu">${c} · ${x.t}</span>${inventoryAdmin()?`<button class="a" onclick="editMaterialCode('${c}')">Edit code</button>`:""}</div><div class="f product-actions">${x.t!="RM"?`<button class="p" onclick="newMO('${c}')">Create MO</button>`:""}${x.pu?`<button class="p" onclick="newPO('${c}')">Create PO</button>`:""}${inventoryAdmin()&&activeInventory(c)?`<button class="a delete-inventory-product" onclick="deleteInventoryProduct('${c}')">Delete Inventory</button>`:""}</div></div>${productIdentity(x)}</section>
    <div class="tb" style="margin-bottom:0">${tabs.map(([k,l])=>`<button class="${k==pt?"on":""}" onclick="pt='${k}';R()">${l}</button>`).join("")}</div>`;
   if(pt=="act")return h+`<h2>Activity</h2>`+actTable(AUD.filter(e=>(e.ks||[]).includes(c)));if(pt=="sales")return h+`<div class="fm"><div>${row("Sales Price","₹ "+inp("sp"))}</div></div>`;
   if(pt=="purch")return h+`<div class="fm"><div>${row("Vendor",inpO("v"))}${row("Lead time (days)",inp("lt"))}</div></div>`+tbl(["PO","Vendor","Ordered / received","Expected","Status"],S.po.filter(p=>p.l.some(l=>l.c==c)).map(p=>{const l=p.l.find(l=>l.c==c);return tr(["PO-"+p.id,esc(p.v),`${l.q} / ${l.r||0}`,p.due,p.st])}));
@@ -799,8 +801,33 @@ async function uploadPhoto(input,draft){
  }catch(error){toast(error.message||"Cannot read this image.")}
  finally{input.disabled=false;input.value="";if(submit)submit.disabled=false}
 }
-function newProd(){modal("New product",[["Product name","text",""],["Type","select","FG",[["FG","Finished goods"],["SFG","Semi-finished"],["IM","Intermediate"],["RM","Raw material"]]],["Unit of measure","select","nos",uoms().map(u=>[u,u])],["Sales price (₹)","number",0],["New unit (only if it is not in the list)","text",""],["Company","select",companyFilter||crmContext.workspace,companyChoices()]],v=>{
-  if(!v[0].trim())return "Enter product name";if(!productCompanies.some(co=>co.id===v[5]))return "Select a company";companyFilter="";const c=v[1]+"-"+(200+S.n.it++);I[c]={companyId:v[5],photo:MD.photo||"",n:v[0].trim(),t:v[1],u:addU(v[4])||v[2],s:0,fc:0,vs:{},sp:+v[3]||0};O[c]={v:"",op:""};if(v[1]!="RM")B[c]=[];ensure();go(c)},"Create")}
+const materialTypes=[["FG","Finished goods"],["SFG","Semi-finished goods"],["IM","Intermediate"],["RM","Raw material"]];
+function makeMaterialCode(type,number){
+ const n=String(number).trim();return materialTypes.some(([t])=>t===type)&&/^\d{1,12}$/.test(n)?type+"-"+n.replace(/^0+(?=\d)/,"").padStart(3,"0"):"";
+}
+function editMaterialCode(c){
+ if(!inventoryAdmin()||!I[c]||!activeInventory(c))return;
+ const x=I[c];
+ modal("Edit material code",[["Material type","select",x.t,materialTypes],["Code number","text",c.split("-").pop()]],v=>{
+  const next=makeMaterialCode(v[0],v[1]);if(!next)return "Enter a valid numeric code.";
+  if(next===c)return;
+  if(I[next]||(S.retiredMaterialCodes||[]).includes(next))return "This code already exists or is reserved by an old product.";
+  if(crmContext.demandError||!Array.isArray(crmContext.demand))return "Sales order sync unavailable. Reopen inventory.";
+  if(x.sl||x.archivePrevious?.sl||(crmContext.demand||[]).some(o=>o.sku===c))return "Sales-linked product code cannot be changed here; existing CRM references must be migrated first.";
+  const linked=Object.entries(S).some(([k,val])=>Array.isArray(val)&&k!=="retiredMaterialCodes"&&JSON.stringify(val).includes('"'+c+'"'));
+  if(linked)return "This product has transaction history. Code change requires migration of its linked records.";
+  if(v[0]==="RM"&&(B[c]||[]).length)return "Remove this product's BoM before changing it to raw material.";
+  I[next]=x;O[next]=O[c]||{v:"",op:""};
+  if(v[0]!=="RM")B[next]=B[c]||[];
+  for(const p of Object.keys(B))B[p]=(B[p]||[]).map(([k,q])=>[k===c?next:k,q]);
+  delete I[c];delete O[c];delete B[c];
+  x.t=v[0];if(v[0]==="RM")x.bt="-";else if(!x.bt||x.bt==="-")x.bt="mfg";
+  S.retiredMaterialCodes=[...(S.retiredMaterialCodes||[]),c];
+  aud(next+" · Material code changed from "+c,[c,next]);cur=next;toast("Material code updated");
+ },"Save code");
+}
+function newProd(){modal("New product",[["Product name","text",""],["Material type","select","FG",materialTypes],["Unit of measure","select","nos",uoms().map(u=>[u,u])],["Sales price (₹)","number",0],["New unit (only if it is not in the list)","text",""],["Company","select",companyFilter||crmContext.workspace,companyChoices()],["Code number","text",""]],v=>{
+  if(!v[0].trim())return "Enter product name";if(!productCompanies.some(co=>co.id===v[5]))return "Select a company";const c=makeMaterialCode(v[1],v[6]);if(!c)return "Enter a valid numeric code.";if(I[c]||(S.retiredMaterialCodes||[]).includes(c))return "This material code already exists or is reserved.";companyFilter="";I[c]={companyId:v[5],photo:MD.photo||"",n:v[0].trim(),t:v[1],u:addU(v[4])||v[2],s:0,fc:0,vs:{},sp:+v[3]||0};O[c]={v:"",op:""};if(v[1]!="RM")B[c]=[];ensure();go(c)},"Create")}
 // Recoverable bulk removal: keep historical SKU references and physical balances intact.
 const inventoryAdmin=()=>/^(admin|administrator)$/i.test(String(crmContext.role||"").trim());
 const activeInventory=c=>!I[c].archived;
