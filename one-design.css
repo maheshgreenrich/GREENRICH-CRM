@@ -1,0 +1,131 @@
+/* GreenRich ONE • shared application surfaces */
+:root{--one-canvas:#f6f7fa;--one-paper:#fff;--one-ink:#152033;--one-dim:#58677b;--one-line:#e3e7ee;--one-blue:#214fd7;--one-soft:#edf3ff;--one-radius:14px}
+html body :is(#app.app,#v,#top,.one-sheet,.one-demo){font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--one-ink);-webkit-font-smoothing:antialiased}
+html body #app.app :is(.main,#content,.gr-route-render-host,#grCrmWorkspace,.page.active),html body.one-floor,html body.one-floor main{background:var(--one-canvas)!important}
+html body #app.app #sidebar{background:#1e2933!important;color:white!important;border:0!important;padding-inline:13px}
+html body #app.app #sidebar .gr-sidebar-head{padding-block:15px}
+html body #app.app #sidebar :is(.gr-brand-name,.gr-brand-name em,#grSidebarToggle){color:white!important}
+html body #app.app #sidebar #nav{gap:3px!important}
+html body #app.app #sidebar #nav button,html body #app.app #sidebar #logout{background:transparent!important;border:0!important;box-shadow:none!important;min-height:38px!important;padding-block:9px!important;color:#d6dfe7!important;font-size:13px!important;font-weight:500!important;border-radius:9px!important;transition:background .15s}
+html body #app.app #sidebar #nav button:hover,html body #app.app #sidebar #logout:hover{background:#32414f!important}
+html body #app.app #sidebar #nav button.active{color:white!important;background:#2856da!important;font-weight:650!important}
+#app #sidebar .one-group{color:#9bafc0;font-size:10px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;margin:15px 10px 6px}
+#app #sidebar .one-org{background:#2a3744;border:1px solid #40505f;padding:10px 12px;border-radius:12px;margin:0 1px 6px;display:grid;gap:4px}
+#sidebar .one-org span{color:#b2c1ce;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+html body #app.app #sidebar #headerCompanySelect{display:block!important;background:#2a3744!important;color:white!important;padding:0!important;width:100%!important;min-width:0!important;max-width:100%;border:0!important;font-size:13px!important;height:26px!important;min-height:0!important;text-overflow:ellipsis;box-shadow:none!important}
+#app #sidebar .gr-sidebar-caption,#app.gr-sidebar-collapsed #sidebar :is(.one-org,.one-group),#app #sidebar .one-count:empty,#app.gr-sidebar-collapsed #sidebar .one-count{display:none!important}
+#sidebar .one-count{margin-left:auto;background:#ffffff25;border-radius:20px;padding:2px 7px;font-size:11px}
+html body #app.app .gr-app-header{background:white!important;box-shadow:none!important;border-bottom:1px solid var(--one-line)!important;min-height:72px!important;padding-block:12px!important}
+html body #app.app #title{font-size:clamp(20px,2vw,26px)!important;color:var(--one-ink)!important;letter-spacing:-.035em;line-height:1.25}
+#app .gr-header-page-overline{font-size:10px!important;letter-spacing:.13em!important;color:var(--one-dim)!important}
+html body #app.app #content :is(.panel,.card,.stat,.metric,.gr-order-stat,.gr-orders-panel,.gr-enterprise-panel,.gr-order-filters,.gr-dispatch-filters,.gr2-card,.gr-dash-card,.gr-enterprise-list-card,.gr-order-table-card,.gr-table-wrap,.table-wrap),body.one-floor #v :is(.k,.kc,.w,.sheet,.inventory-detail,.mo-detail,.chatter,.fm,.sbr),.one-paper{border:1px solid var(--one-line)!important;box-shadow:none!important;border-radius:var(--one-radius)!important;background:white!important;min-width:0}
+html body #app.app #content :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea),body.one-floor #v :is(select,input:not([type=checkbox],[type=radio],[type=file]),textarea),.one-controls :is(input,select),.one-sheet :is(input,select,textarea){font:inherit;font-size:13px!important;background:white!important;color:var(--one-ink)!important;border:1px solid #dce2ea!important;box-shadow:none!important;border-radius:9px!important;min-height:36px;padding:8px 11px;max-width:100%;box-sizing:border-box}
+html body :is(#app,#v,.one-sheet) :focus-visible{outline:2px solid #4673ef!important;outline-offset:2px}
+html body #app.app #content :is(.primary,.btn-primary),body.one-floor :is(button.p,.mn button.on,.tb button.on,.vt button.on),.one-action{background:var(--one-blue)!important;color:white!important;border-color:var(--one-blue)!important;box-shadow:none!important;border-radius:9px!important}
+html body #app.app #content :is(h2,h3),body.one-floor #v :is(h2,h3){letter-spacing:-.02em;color:var(--one-ink)}
+html body #app.app #content #grCrmWorkspace .page table :is(th,td),html body #app.app #content table :is(th,td),body.one-floor #v table :is(th,td),.one-demo table :is(th,td){border:none!important;border-bottom:1px solid #edf0f4!important;padding:13px 14px!important;text-align:left;line-height:1.45;vertical-align:middle;overflow-wrap:anywhere}
+html body #app.app #content #grCrmWorkspace .page table th,html body #app.app #content table th,body.one-floor #v table th,.one-demo table th{color:var(--one-dim)!important;background:#f8f9fb!important;font-size:11px!important;letter-spacing:.055em!important;font-weight:650!important;text-transform:uppercase}
+html body #app.app #content table td,body.one-floor #v table td,.one-demo td{font-size:13px!important;color:var(--one-ink);transition:background .14s}
+html body #app.app #content table tr:hover>td,body.one-floor #v tr:hover td,.one-demo tr:hover td{background:#f2f6ff!important}
+html body #app.app #content #grCrmWorkspace .page table .one-amount,html body #app.app #content table .one-amount,body.one-floor #v table .one-amount,.one-demo table .one-amount{text-align:right!important;white-space:nowrap;font-weight:600}
+html body #app.app #content td small,body.one-floor #v .mu,.one-demo small{font-size:12px;color:var(--one-dim)}
+.one-flag,body.one-floor #v .b[data-tone],#app #content .gr-order-approval-tag[data-tone]{display:inline-flex!important;align-items:center;gap:6px;border:0!important;border-radius:20px!important;padding:5px 9px!important;font:600 12px/1.25 system-ui!important;color:var(--fg,#475569)!important;background:var(--bg,#f0f2f5)!important}
+[data-tone=ok]{--fg:#166244;--bg:#dcfce7;--dot:#239765}
+[data-tone=warn]{--fg:#894609;--bg:#fef3c7;--dot:#d99317}
+[data-tone=bad]{--fg:#ac3030;--bg:#fee2e2;--dot:#db5757}
+[data-tone=info]{--fg:#17598b;--bg:#e0f2fe;--dot:#318bd1}
+.one-flag:before,.one-stage span:before,#v .b[data-tone]:before,#app .gr-order-approval-tag[data-tone]:before,.gr-order-stat[data-tone]>span:before{content:"";display:inline-block;width:7px;height:7px;flex:none;background:var(--dot,#8996a8);border-radius:50%}
+.one-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px;margin:0 0 16px}
+html body .one-strip button.one-stage{display:grid;gap:6px;text-align:left;justify-items:start;align-content:start;box-sizing:border-box;border-radius:14px!important;border:1px solid var(--one-line)!important;background:white!important;padding:16px 18px!important;color:var(--one-ink)!important;font:inherit;cursor:pointer;transition:background .15s,border-color .15s;white-space:normal;line-height:1.3;min-height:110px;box-shadow:none!important}
+.one-stage span,.gr-order-stat[data-tone]>span{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.one-stage strong{font-size:28px;letter-spacing:-.045em;font-weight:600}
+.one-stage small,.one-dim{color:var(--one-dim);font-size:12px}
+html body .one-strip button.one-stage:hover{border-color:#a5b9fa!important}
+html body .one-strip button.one-stage[aria-pressed=true]{background:#f3f7ff!important;border-color:var(--one-blue)!important;box-shadow:inset 0 0 0 1px var(--one-blue)!important}
+.one-controls,.one-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
+.one-controls input{flex:1 1 170px;min-width:0}
+.one-controls select{max-width:220px}
+button.one-button,.one-actions button,#v button.one-button,.one-demo button.one-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;cursor:pointer;font:600 12.5px system-ui;color:#29384d;background:white;border:1px solid #dce2ea;border-radius:9px;padding:7px 12px}
+.one-controls button[aria-pressed=true],.one-controls button.one-chip,#v .one-controls button.one-chip{background:#e8efff;color:var(--one-blue);border-color:#cddeff}
+.one-empty{padding:32px 16px;text-align:center;color:var(--one-dim);font-size:14px;background:white;border-radius:12px}
+.one-empty[hidden],[data-one-hide]{display:none!important}
+.one-rows tr:has(td){cursor:pointer}
+.one-avatar{width:32px;height:32px;display:inline-grid;place-items:center;float:left;border-radius:50%;background:var(--bg,#eaf0ff);color:var(--fg,#2548a9);font-size:11px;font-weight:700;margin:1px 10px 1px 0}
+html body dialog.one-sheet,html body #app.app dialog:has(.gr-enterprise-order-detail),html body dialog:has(.gr-enterprise-order-detail){position:fixed!important;inset:0 0 0 auto!important;transform:none!important;margin:0!important;width:min(540px,100vw)!important;height:100dvh!important;max-height:100dvh!important;max-width:100vw!important;box-sizing:border-box;overflow:auto;padding:0;border:none!important;border-left:1px solid var(--one-line)!important;border-radius:16px 0 0 16px!important;background:white;animation:one-in .2s ease-out}
+dialog.one-sheet::backdrop,dialog:has(.gr-enterprise-order-detail)::backdrop{background:#14213754}
+.one-sheet header{display:flex;align-items:center;justify-content:space-between;gap:14px;position:sticky;top:0;padding:20px 24px;background:white;border-bottom:1px solid var(--one-line);z-index:2}
+.one-sheet h2{font-size:21px;margin:4px 0;overflow-wrap:anywhere}
+.one-sheet .one-body{padding:5px 24px 28px}
+.one-sheet dl{margin:0 0 16px}
+.one-sheet dl div{display:grid;grid-template-columns:35% 1fr;gap:12px;border-bottom:1px solid #edf0f5;padding:14px 0;font-size:13px}
+.one-sheet dt{color:var(--one-dim)}
+.one-sheet dd{font-weight:550;overflow-wrap:anywhere;margin:0;white-space:pre-line}
+@keyframes one-in{from{translate:32px;opacity:.5}}
+body.one-floor{--tx:#152033;--bd:#e3e7ee;--pr:#214fd7;--mu:#58677b;margin:0;font-size:14px;line-height:1.5}
+body.one-floor #v{padding:20px clamp(12px,2vw,30px) 42px;max-width:none;box-sizing:border-box}
+body.one-floor #top .mn{background:white;border-bottom:1px solid var(--one-line);padding:9px 20px;gap:7px}
+body.one-floor #top .mn button,body.one-floor #v .tb button{font-size:13px;min-height:36px;padding-inline:14px;border-radius:9px}
+body.one-floor #top .mn button:not(.on){color:var(--one-dim)}
+body.one-floor #v .pb{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px;padding:12px;background:white;border:1px solid var(--one-line);border-radius:14px}
+body.one-floor #v .pb .sr{border:none;background:transparent;gap:8px;display:flex;min-width:0;flex:1 1 360px;padding:0}
+body.one-floor #v .sr input{min-width:110px;width:auto;flex:1 1 120px}
+body.one-floor #v .sr select{flex:1 1 138px;width:auto;max-width:240px}
+body.one-floor #v .kb{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr));gap:14px}
+body.one-floor #v .kc{display:flex;flex-direction:column;gap:12px;padding:17px;transition:border-color .16s;cursor:pointer}
+body.one-floor #v .kc:hover{border-color:#8faaf4!important}
+.one-line{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.one-product{display:flex;gap:12px;align-items:center;flex:1;font-weight:600;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.one-product .product-thumb,.one-code{display:grid;place-items:center;width:46px!important;height:46px!important;min-width:46px;margin:0!important;border-radius:11px;background:#eef3ff;color:#3156ac;font:650 13px system-ui}
+.one-foot{border-top:1px solid #edf0f4;padding-top:12px}
+body.one-floor #v .one-foot b{font-size:15px}
+body.one-floor #v .k{padding:17px}
+body.one-floor #v .k.cl b{font-size:26px;font-weight:600;color:var(--one-ink)}
+body.one-floor #v :is(.inventory-detail,.mo-detail){padding:clamp(12px,2vw,26px)}
+body.one-floor #v .alert{background:#fffbeb;border:1px solid #f6dfab;border-left:4px solid #dfa638;border-radius:12px;padding:12px 16px}
+body.one-floor #v :is(.inventory-detail,.mo-detail) .w{overflow-x:auto}
+body.one-floor #v .sbr button{padding:15px}
+body.one-floor #v .fm{padding:18px;gap:18px}
+body.one-floor #v .l{color:var(--one-blue);font-weight:550;text-decoration:none}
+body.one-floor #v .l:hover{text-decoration:underline}
+@media(max-width:760px){.one-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html body .one-strip button.one-stage{padding:12px!important;min-height:0}.one-stage strong{font-size:23px}.one-stage small{font-size:11px}.one-stage span{font-size:12px}body.one-floor #v{padding:12px}body.one-floor #v .pb .sr{flex-basis:100%}body.one-floor #v .w{overflow:auto}body.one-floor #v .w table{min-width:550px}html body #app.app .gr-app-header{min-height:58px!important}.one-sheet .one-body{padding:6px 16px}}
+@media(prefers-reduced-motion:reduce){html body dialog.one-sheet{animation:none!important}}
+html body #app.app #content #grCrmWorkspace #sales #orders-status-report{background:transparent!important;margin-bottom:16px!important}
+html body #app.app #content #grCrmWorkspace #sales #orders-status-report .gr-order-stat,html body #app.app #dispatch #dispatch-metrics .gr-order-stat{border-radius:14px!important;min-height:105px!important;border:1px solid var(--one-line)!important;background:white!important}
+html body #app.app #content #grCrmWorkspace #sales #orders-status-report .gr-order-stat[aria-pressed=true],html body #app.app #dispatch #dispatch-metrics .gr-order-stat[aria-pressed=true]{border-color:var(--one-blue)!important;box-shadow:inset 0 0 0 1px var(--one-blue)!important;background:#f5f8ff!important}
+html body #app.app #content #grCrmWorkspace #sales #orders-status-report .gr-order-stat strong{font-size:clamp(18px,1.6vw,26px)!important;color:var(--one-ink)!important;letter-spacing:-.025em}
+html body #app.app #content #grCrmWorkspace #sales #orders-status-report .gr-order-stat span{font-size:13px!important;color:#334155!important}
+.gr-order-stat[role=button]{cursor:pointer}
+#app.app #grCrmWorkspace #sales #gr-sales-status-tabs{overflow-x:auto!important;flex-wrap:nowrap!important}
+#app.app #grCrmWorkspace #sales #gr-sales-status-tabs button{white-space:nowrap!important;flex-shrink:0!important}
+#app.app .gr-enterprise-order-detail{max-height:none}
+#app.app .gr-enterprise-order-detail :is(.gr-enterprise-detail-grid,.gr-enterprise-detail-table){max-width:100%;overflow:auto}
+#app.app #content :is(.gr-contact-table,.gr-orders-scroll,.gr-dispatch-filters,.gr-enterprise-workspace,.gl-follow-table,.gr-contact-toolbar,.gr-enterprise-status-tabs){background:white;border-radius:12px}
+#app.app #content :is(.gr-contact-table,.gr-orders-scroll,.gr-dispatch-filters,.gr-enterprise-workspace){border:1px solid var(--one-line);box-shadow:none}
+#app.app #sidebar #nav button .one-count{margin-left:auto;color:white}
+html body #app.app #sidebar #nav button svg{color:inherit!important}
+html body #app.app #sidebar .gr-sidebar-head .gr-brand-name em{opacity:.8}
+#app.app .gr-route-render-host:has(>iframe[title="Greenrich ONE"]){padding:0!important}
+#app .gr-route-render-host>iframe[title="Greenrich ONE"]{border-radius:14px}
+#app.app .gr-order-status-metrics .gr-order-stat:hover{outline:1px solid #aac1f7}
+html body #app.app #content #grCrmWorkspace #sales #sales-table tr td[data-order-cell="total"]{white-space:nowrap!important;text-align:right!important}
+#app.app #content .one-rows td{cursor:pointer}
+#app.app #content .one-rows td:first-child{font-weight:600}
+#app.app .gr-enterprise-order-detail .one-actions{padding:0 20px 18px}
+body.one-floor #v .one-controls:empty,body.one-floor #v .one-strip:empty{display:none}
+body.one-floor #v .one-controls button{max-width:100%;overflow-wrap:anywhere}
+body.one-floor #v .one-controls select{max-width:min(260px,100%)}
+body.one-floor #v .kb .kc .one-product img{margin:0!important;background:#fff}
+body.one-floor #v .w table{width:100%;border-collapse:collapse}
+body.one-floor #v .one-rows tr td:first-child{font-weight:600}
+body.one-floor #v .one-rows tr td small{display:block}
+body.one-floor #v .one-rows tr td .b{white-space:normal}
+body.one-floor #v .w{max-width:100%;overflow:auto}
+@media(max-width:760px){html body #app.app #content #grCrmWorkspace #sales #orders-status-report .gr-order-stat{padding:10px!important;min-height:84px!important}html body #app.app #content #grCrmWorkspace #sales #orders-status-report .gr-order-stat strong{font-size:16px!important}html body #app.app #content #grCrmWorkspace #sales #orders-status-report .gr-order-stat span{font-size:12px!important}}
+html body #app.app #content :is(.gr6-card,.gr2-feature,.gr2-chart-card,.gr2-panel,.gr-contact-table,.gr-contact-kpi,.gr-contact-summary,.gl-card,.gr-att-card,.gr-settings-card,.gr-service-card,.gr-quote-card){border-radius:14px!important;background:white!important;border:1px solid var(--one-line)!important;box-shadow:none!important}
+html body #app.app #content :is(.gr6-card-number,.gr6-card-name){color:var(--one-ink)!important;letter-spacing:-.02em}
+html body #app.app #content :is(.gr6-card,.gr2-feature):hover{border-color:#acc0f9!important}
+html body #app.app #content table .one-avatar{display:inline-grid!important;width:30px!important;height:30px!important;min-width:30px!important;place-items:center;background:#eaf0ff!important;color:#3253a8!important}
+html body #app.app #content .gr-enterprise-order-detail .gr-enterprise-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body #app.app #content .gr-enterprise-order-detail .gr-enterprise-detail-grid strong{overflow-wrap:anywhere}
+html body #app.app #content .gr-enterprise-order-detail .gr-enterprise-detail-table table{min-width:510px}
+#app.app #content .gr-enterprise-order-detail footer{position:sticky;bottom:0;background:white;gap:8px}

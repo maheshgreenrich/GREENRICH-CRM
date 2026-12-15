@@ -749,8 +749,9 @@ async function uploadPhoto(input,draft){
 }
 function newProd(){modal("New product",[["Product name","text",""],["Type","select","FG",[["FG","Finished goods"],["SFG","Semi-finished"],["IM","Intermediate"],["RM","Raw material"]]],["Unit of measure","select","nos",uoms().map(u=>[u,u])],["Sales price (₹)","number",0],["New unit (only if it is not in the list)","text",""],["Company","select",companyFilter||crmContext.workspace,companyChoices()]],v=>{
   if(!v[0].trim())return "Enter product name";if(!productCompanies.some(co=>co.id===v[5]))return "Select a company";companyFilter="";const c=v[1]+"-"+(200+S.n.it++);I[c]={companyId:v[5],photo:MD.photo||"",n:v[0].trim(),t:v[1],u:addU(v[4])||v[2],s:0,fc:0,vs:{},sp:+v[3]||0};O[c]={v:"",op:""};if(v[1]!="RM")B[c]=[];ensure();go(c)},"Create")}
+let deskProducts=[];
 V.inv=()=>{if(cur)return itemPage();const q=pq.toLowerCase(),cs=Object.keys(I).filter(c=>{const x=I[c],f=!pf||(pf=="sl"?x.sl:pf=="pu"?x.pu:pf=="low"?low(c):x.t==pf);return f&&(!companyFilter||companyOf(x)===companyFilter)&&(c+x.n+companyLabel(companyOf(x))).toLowerCase().includes(q)});
-  return `<div class="pb"><button class="p" onclick="newProd()">New</button><b style="font-size:18px">Products</b><div class="sr">🔍${pf?`<span class="ch">${esc(FIL.find(f=>f[0]==pf)[1])} <span onclick="pf='';R()">✕</span></span>`:""}<input placeholder="Search…" value="${esc(pq)}" onchange="pq=this.value;R()"><select aria-label="Filter by company" onchange="companyFilter=this.value;R()"><option value="">All companies</option>${productCompanies.map(co=>`<option value="${esc(co.id)}" ${companyFilter===co.id?"selected":""}>${esc(co.name)}</option>`).join("")}</select><select onchange="pf=this.value;R()">${FIL.map(f=>`<option value="${f[0]}" ${f[0]==pf?"selected":""}>${f[1]}</option>`).join("")}</select></div><span class="mu">1-${cs.length} / ${cs.length}</span><span class="vt"><button class="${vw=="kb"?"on":""}" onclick="vw='kb';R()">▦</button><button class="${vw=="ls"?"on":""}" onclick="vw='ls';R()">☰</button></span></div>`+
+  deskProducts=cs;return `<div class="pb"><button class="p" onclick="newProd()">+ New product</button><b style="font-size:18px">Products</b><div class="sr">🔍${pf?`<span class="ch">${esc(FIL.find(f=>f[0]==pf)[1])} <span onclick="pf='';R()">✕</span></span>`:""}<input placeholder="Search…" value="${esc(pq)}" onchange="pq=this.value;R()"><select aria-label="Filter by company" onchange="companyFilter=this.value;R()"><option value="">All companies</option>${productCompanies.map(co=>`<option value="${esc(co.id)}" ${companyFilter===co.id?"selected":""}>${esc(co.name)}</option>`).join("")}</select><select onchange="pf=this.value;R()">${FIL.map(f=>`<option value="${f[0]}" ${f[0]==pf?"selected":""}>${f[1]}</option>`).join("")}</select></div><span class="mu">1-${cs.length} / ${cs.length}</span><span class="vt"><button class="${vw=="kb"?"on":""}" onclick="vw='kb';R()">▦</button><button class="${vw=="ls"?"on":""}" onclick="vw='ls';R()">☰</button></span></div>`+
   (vw=="kb"?`<div class="kb">${cs.map(c=>{const x=I[c];return `<div class="kc" onclick="go('${c}')">${productThumb(x)}<b>${esc(x.n)}</b><div class="product-company">${esc(companyLabel(companyOf(x)))}</div><b>₹ ${(x.sp||0).toFixed(2)}</b><div class="mu"><b style="display:inline" class="${low(c)?"no":""}">${x.tk===false?"–":x.s}</b> On Hand${low(c)?" ⚠":""} · ${c}</div></div>`}).join("")||"<p class='mu'>No products found.</p>"}</div>`:
   tbl(["Image","Product","Company","Reference","Type","Sales price","Cost","On hand","Forecasted","UoM"],cs.map(c=>{const x=I[c];return tr([productThumb(x),`<span class="l" onclick="go('${c}')">${esc(x.n)}</span>`,esc(companyLabel(companyOf(x))),c,x.t,"₹ "+(x.sp||0),"₹ "+(x.cs||0),`<b class="${low(c)?"no":""}">${x.tk===false?"–":x.s}</b>`,x.tk===false?"–":net(c),x.u])})))};
 const crumb=c=>{const x=I[c],n=`<span class="l" onclick="pt='gen';R()">${esc(x.n)}</span>`,b=`<span class="l" onclick="pt='bomlist';R()">Bill of Materials</span>`;
@@ -1291,6 +1292,16 @@ function R(){ensure();if(dt&&(dt.app!=app||dt.tab!=tab))dt=null;
  }
  $("#top").innerHTML=`<div class="mn">${APPS[app][1].map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';cur=null;curMO=null;dt=null;R()">${l}</button>`).join("")}</div>`;
   hz();LA=null;
- $("#v").innerHTML=dt?DTL():((tab==="inv"&&!cur||tab==="dp"||tab==="buy"&&SUB.buy!=="po")?summaryCards(app):"")+V[tab]();save()}
+ $("#v").innerHTML=dt?DTL():((tab==="inv"&&!cur&&!window.renderDesk||tab==="dp"||tab==="buy"&&SUB.buy!=="po")?summaryCards(app):"")+V[tab]();save();
+ if(window.renderDesk){
+  const catalog=tab==="inv"&&!cur&&!dt;
+  const name=({mo:"Manufacturing orders",wo:"Work orders",jw:"Job work",pr:"Requisitions",po:"Purchase orders",grn:"Goods receipts",mvl:"Stock moves",ven:"Vendors",bom:"Bills of materials",ncr:"Quality checks",scr:"Scrap"})[SUB[tab]||tab]||APPS[app][0];
+  window.renderDesk({name,catalog,isList:!dt&&!cur&&!curMO&&tab!=="dash",I,keys:deskProducts,company:c=>companyLabel(companyOf(I[c])),low,net,filter:pf,
+   scope:catalog?Object.keys(I).filter(c=>!companyFilter||companyOf(I[c])===companyFilter):[],
+   set:(id,reset)=>{pf=id;pq="";if(reset)companyFilter="";R()},
+   open:(c,t)=>{cur=c;pt=t;tab="inv";R();scrollTo(0,0)},
+   history:key=>AUD.filter(a=>a.ks?.includes(key)).slice(-8).reverse().map(a=>[a.m,a.u+" · "+new Date(a.t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST"])})
+ }
+}
 enterModule("manufacturing");
 </script></body></html>

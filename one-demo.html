@@ -1,0 +1,105 @@
+<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GreenRich ONE · Example workspace</title>
+<link rel="stylesheet" href="one-design.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fa;font:14px system-ui}button,select,input{font:inherit;cursor:pointer}button{border:0;background:transparent;color:inherit}
+aside{width:230px;position:fixed;inset:0 auto 0 0;background:#1e2933;color:white;padding:24px 15px;overflow:auto;z-index:5}
+.brand{display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.6px;margin:0 6px 24px}.brand b{width:33px;height:33px;display:grid;place-items:center;border-radius:10px;background:#3864ee;color:white}
+aside select{padding:12px;background:#303e4b;border:1px solid #405265;color:white;width:100%;border-radius:10px;font-size:13px}
+aside p{margin:25px 12px 9px;font-size:10px;letter-spacing:.14em;color:#a5b5c3;text-transform:uppercase}
+nav button{width:100%;display:flex;gap:12px;align-items:center;padding:12px 10px;font-size:13px;border-radius:9px;color:#e3e9f0}nav button:hover{background:#314252}nav button[aria-current=page]{background:#2856da;color:white}nav b{margin-left:auto;font-size:11px;background:#ffffff20;border-radius:20px;padding:2px 8px}
+main{margin-left:230px}body.closed main{margin:0}body.closed aside{display:none}
+.top{padding:16px 2.4vw;background:white;display:flex;align-items:center;gap:14px;border-bottom:1px solid #e3e7ee}
+h1{font-size:25px;letter-spacing:-.04em;margin:0}article{padding:24px 2.4vw}
+#new{margin-left:auto}.tag{font-size:11px;color:#435570;background:#eef2f8;padding:6px 10px;border-radius:20px}
+.one-controls{padding:0 16px}.one-controls .one-chip{padding:4px 8px}#tabs{display:flex;overflow:auto;border-bottom:1px solid #eef1f6;gap:18px;padding:0 18px}#tabs button{padding:16px 2px;color:#617184;font-size:13px;font-weight:600;white-space:nowrap}#tabs [aria-pressed=true]{color:#214fd7;border-bottom:2px solid}
+table{width:100%;border-collapse:collapse;white-space:nowrap}td small{display:block;margin-top:3px}tr{cursor:pointer}td:first-child{font-weight:600}.scroll{overflow:auto;border-radius:0 0 14px 14px}
+progress{width:74px;height:6px;display:block;accent-color:#345fde;margin-top:6px}#foot{padding:13px 18px;font-size:12px;color:#56667d}
+.one-sheet label,.one-sheet form{display:grid;gap:8px;margin:14px 0}.one-sheet textarea{width:100%}.one-sheet form button{margin-top:10px}
+#cards{grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px;padding:14px;background:var(--one-canvas)}#cards button{padding:18px;display:grid;gap:12px;text-align:left}
+@media(max-width:800px){main{margin:0}aside{box-shadow:0 0 0 100vmax #17223844}.top{gap:8px}h1{font-size:19px}.tag{display:none}article{padding:14px}.one-controls{padding:0 10px}.one-controls input{flex-basis:100%}#new{font-size:12px}}
+</style></head><body class="one-demo">
+<aside><div class="brand"><b>G</b><strong>GreenRich ONE</strong><button aria-label="Collapse sidebar" onclick="toggle()">‹</button></div>
+<select id="co" aria-label="Company"><option value="">Both companies</option><option>Grow India</option><option>Enviro Solutions</option></select><nav></nav><p>Sample data · Local only</p></aside>
+<main><header class="top"><button aria-label="Toggle sidebar" onclick="toggle()">☰</button><h1></h1><span class="tag">Demo workspace</span><button class="one-button one-action" id="new">+ New order</button></header>
+<article><section class="one-strip"></section><div class="one-paper"><div id="tabs"></div>
+<div class="one-controls"><input type="search" id="query" aria-label="Search records"><select id="scope" aria-label="City"></select><select id="priority" aria-label="Priority"><option value="">Any priority</option><option>High</option><option>Normal</option></select><button id="view" class="one-button">Grid</button><button id="export" class="one-button">↓ Export CSV</button></div><div class="one-controls" id="filters"></div>
+<div class="scroll"><table><thead></thead><tbody></tbody></table></div><div id="cards"></div><div id="foot"></div></div></article></main>
+<script src="one-workspace.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const {btn,el,stage,sheet,csv,tone}=window.OneUI,$=s=>document.querySelector(s);
+const modules=[
+ ['Sales Orders','SO','Draft|Pending approval|Approved|Shipped|Delivered','Customer','order'],
+ ['Leads & CRM','LD','New|Contacted|Qualified|Quoted|Won','Prospect','lead'],
+ ['Inventory','SKU','Out of stock|Low stock|In stock','Location','item'],
+ ['Manufacturing','MO','Draft|Approved|In progress|Quality check|Completed','Work centre','MO'],
+ ['Purchase Orders','PO','RFQ|To approve|Approved|Issued|Received','Supplier','PO'],
+ ['Dispatch','DO','Pending|Packed|Shipped|Delivered','Customer','dispatch'],
+ ['Invoices','INV','Draft|Issued|Part paid|Paid','Customer','invoice']
+];
+const clients=['Adyar Garden Society','Kaveri Foods','Lakeview Apartments','Vasanth Residency','Blue Hill Resorts','Lotus Public School','Coral Heights','Delta Textiles','Hillview Estates','Metro Kitchens','Orchid Hotels','Ranga & Co.'];
+const products=[['MGB100 FRP 2000 L',295000],['Home composter 25 L',3250],['Microbes 5 L pack',480],['Home composter 50 L',5150],['FRP composter 120 L',21500],['Green Bin 50 L FRP',10900]];
+const cities=['Chennai','Coimbatore','Bengaluru','Kochi','Pune'];
+let m=0,filter='',tab='',grid=false,shown=[];
+const money=n=>n.toLocaleString('en-IN',{style:'currency',currency:'INR'}),today=()=>new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST';
+function make(k,i){
+ const [title,prefix,states]=modules[k],steps=states.split('|'),j=i%6;
+ const [product,price]=k===4?[['SS hinge 100 × 50 mm',85],['SS sheet 2 mm',2400],['FRP door assembly',680]][i%3]:products[j];
+ const name=k===4?['Balaji Fasteners','Manisha Steel','Akshaya Moulding'][i%3]:k===2?'Stores '+(i%2?'B':'A'):k===3?['Assembly','Finishing','Fabrication'][i%3]:clients[i];
+ const status=steps[(i+1)%steps.length],date=(15-i)+' Dec 2026',qty=k===2?(status==='Out of stock'?0:status==='Low stock'?1:18):1+i%4;
+ return {id:prefix+'-'+(4128-i),name,product,price,qty,date,status,co:i%2?'Enviro Solutions':'Grow India',city:cities[i%5],priority:i%4?'Normal':'High',log:[['Record created','Operations · '+date]]}
+}
+const db=modules.map((_,k)=>Array.from({length:12},(_,i)=>make(k,i)));
+const config=()=>modules[m],steps=()=>config()[2].split('|'),rows=()=>db[m].filter(r=>!$('#co').value||r.co===$('#co').value);
+function clear(){filter=tab=$('#query').value=$('#scope').value=$('#priority').value=''}
+window.toggle=()=>document.body.classList.toggle('closed');
+if(innerWidth<=800)toggle();
+function nav(){
+ const n=$('nav');n.replaceChildren();
+ modules.forEach(([title],i)=>{if(i===0||i===2||i===6)n.append(el('p','',i===0?'Sales & CRM':i===2?'Operations':'Finance'));
+ let b=btn('',()=>{m=i;clear();if(innerWidth<=800)document.body.classList.add('closed');draw()},'');
+ b.setAttribute('aria-current',m===i?'page':'false');b.append(el('span','',['▤','◎','◇','⚙','▥','▱','▧'][i]),el('span','',title),el('b','',db[i].filter(r=>!$('#co').value||r.co===$('#co').value).length));n.append(b)})
+}
+function flag(s){const n=el('span','one-flag',s);n.dataset.tone=tone(s);return n}
+function edit(r){
+ const a=steps(),i=a.indexOf(r.status),summary=[['Company',r.co],[config()[3],r.name],['City',r.city],['Date',r.date],['Status',r.status],['Product',r.product],['Quantity',r.qty],['Unit price',money(r.price)],['Total',money(r.qty*r.price)]];
+ const update=(field,value)=>{r.log.unshift([field+' · '+r[field]+' → '+value,today()]);r[field]=value;draw()};
+ const body=sheet(config()[0],r.id,summary,i<a.length-1&&m!==2?[['Move to '+a[i+1],()=>update('status',a[i+1])]]:[],r.log);
+ const l=el('label','','Priority'),sel=el('select');for(const s of ['Normal','High'])sel.add(new Option(s,s,false,s===r.priority));sel.onchange=()=>update('priority',sel.value);l.append(sel);
+ const note=el('textarea');note.placeholder='Add a note';body.append(l,note,btn('Save note',()=>{if(note.value.trim()){r.log.unshift([note.value.trim(),today()]);body.closest('dialog').close();edit(r)}}));
+ if(m===2){let qty=el('input');qty.type='number';qty.min=0;qty.value=r.qty;qty.setAttribute('aria-label','On hand');body.append(qty,btn('Update stock',()=>{if(!qty.value||!qty.checkValidity())return;update('qty',Number(qty.value));update('status',steps()[r.qty===0?0:r.qty<3?1:2]);body.closest('dialog').close()}))}
+}
+function draw(){
+ nav();const [title,prefix,states,who,unit]=config(),a=steps();
+ $('h1').textContent=title;$('#new').textContent='+ New '+unit;$('#query').placeholder='Search '+title.toLowerCase()+'…';
+ const base=rows().filter(r=>(!$('#scope').value||r.city===$('#scope').value)&&(!$('#priority').value||r.priority===$('#priority').value)&&[r.id,r.product,r.name,r.city,r.co].join(' ').toLowerCase().includes($('#query').value.toLowerCase()));
+ const sum=list=>list.reduce((t,r)=>t+r.qty*r.price,0);
+ $('.one-strip').replaceChildren(...a.map(s=>{let rr=base.filter(r=>r.status===s);return stage(s,rr.length,money(sum(rr)),filter===s,()=>{filter=filter===s?'':s;tab='';draw()})}));
+ const tabs=[['All',()=>true],['Open',r=>r.status!==a.at(-1)],['High priority',r=>r.priority==='High'],[a.at(-1),r=>r.status===a.at(-1)]];
+ $('#tabs').replaceChildren(...tabs.map(([s,fn],i)=>{const b=btn(s+'   '+base.filter(fn).length,()=>{tab=i;filter='';draw()},'');b.setAttribute('aria-pressed',String(!filter&&i===Number(tab)));return b}));
+ shown=base.filter(r=>filter?r.status===filter:tabs[+tab][1](r));const chips=$('#filters');chips.replaceChildren();
+ for(const [v,fn] of [[filter,()=>filter=''],...['#scope','#priority','#query'].map(id=>[$(id).value,()=>$(id).value=''])])if(v)chips.append(btn(v+' ×',()=>{fn();draw()},'one-button one-chip'));
+ const labels=[who,'Product','Date','Status','Qty','Total',''];const head=el('tr');labels.forEach(s=>head.append(el('th',s==='Total'?'one-amount':'',s)));$('thead').replaceChildren(head);
+ const tbody=$('tbody'),cards=$('#cards');tbody.replaceChildren();cards.replaceChildren();cards.style.display=grid?'grid':'none';$('.scroll').hidden=grid;$('#view').textContent=grid?'List':'Grid';
+ shown.forEach(r=>{
+ let tr=el('tr');tr.tabIndex=0;tr.onclick=()=>edit(r);tr.onkeydown=e=>{if(e.key==='Enter')edit(r)};
+ const cell=(...kids)=>{let td=el('td');td.append(...kids);tr.append(td)};
+ let av=el('span','one-avatar',r.name.split(' ').map(x=>x[0]).slice(0,2).join(''));av.dataset.tone=tone(r.status);
+ cell(av,el('strong','',r.name),el('small','',r.city+' · '+r.co));cell(el('strong','',r.product),el('small','',r.id));cell(r.date,el('small','',r.priority+' priority'));
+ let bar=el('progress');bar.max=a.length;bar.value=a.indexOf(r.status)+1;cell(flag(r.status),bar);cell(String(r.qty));tr.append(el('td','one-amount',money(r.qty*r.price)));cell('›');tbody.append(tr);
+ const card=btn('',()=>edit(r),'one-paper');card.append(flag(r.status),el('strong','',r.name),el('small','',r.id+' · '+r.product),el('b','',money(r.qty*r.price)));cards.append(card)
+ });
+ $('#foot').textContent=shown.length?shown.length+' records · '+money(sum(shown)):'No matching records. ';if(!shown.length)$('#foot').append(btn('Clear filters',()=>{clear();draw()}))
+}
+$('#new').onclick=()=>{
+ const body=sheet('Sample data','New '+config()[4],[]),form=el('form');const fields={};
+ for(const [k,l,options] of [['co','Company',['Grow India','Enviro Solutions']],['name',config()[3]],['city','City',cities],['product','Product',[...new Set(db[m].map(r=>r.product))]],['qty','Quantity']]){
+ const label=el('label','',l);let f=el(options?'select':'input');if(options)options.forEach(o=>f.add(new Option(o,o)));if(k==='co'&&$('#co').value)f.value=$('#co').value;if(k==='qty'){f.type='number';f.min=1;f.value=1}f.required=true;fields[k]=f;label.append(f);form.append(label)}
+ const send=el('button','one-button one-action','Create sample record');form.append(send);body.prepend(form);
+ form.onsubmit=e=>{e.preventDefault();const r=make(m,0);for(let k in fields)r[k]=fields[k].value;r.qty=+r.qty;r.price=db[m].find(x=>x.product===r.product).price;r.status=steps()[m===2?(r.qty<3?1:2):0];r.date=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});r.id=config()[1]+'-'+(4117+db[m].length);r.log=[['Created in demo',today()]];db[m].unshift(r);if($('#co').value)$('#co').value=r.co;body.closest('dialog').close();clear();draw()}
+};
+cities.forEach(c=>$('#scope').add(new Option(c,c)));$('#scope').add(new Option('All cities','',true,true),0);
+$('#co').onchange=()=>{clear();draw()};$('#priority').onchange=$('#scope').onchange=$('#query').oninput=draw;$('#view').onclick=()=>{grid=!grid;draw()};
+$('#export').onclick=()=>csv(config()[0],[['ID','Company',config()[3],'Product','Date','Status','Priority','Quantity','Total INR'],...shown.map(r=>[r.id,r.co,r.name,r.product,r.date,r.status,r.priority,r.qty,r.price*r.qty])]);draw()
+});
+</script></body></html>

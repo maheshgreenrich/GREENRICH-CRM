@@ -141,7 +141,7 @@
     try{
       status.textContent='Loading Composter Production…';
       const [response,{data,error}]=await Promise.all([
-        fetch('./composter-production.txt?v=20261214-po-material-code-1'),
+        fetch('./composter-production.txt?v=20261215-desk-1'),
         ctx.db.from(table).select('revision,snapshot').eq('company_id',id).maybeSingle()
       ]);
       if(error)throw error;
@@ -162,7 +162,14 @@
           }
         }catch{context.orders=[];context.ordersUnavailable=true}
       }
-      const source=await response.text();
+      let source=await response.text();
+      // Keep sandbox isolation. Share only the static stylesheet and rendering function.
+      if(window.OneDesk){
+        const sheet=document.getElementById('one-design')?.sheet;
+        const css=Array.from(sheet?.cssRules||[],rule=>rule.cssText).join('\n');
+        source=source.replace('</style>',()=>'</style><style>'+css+'</style>')
+          .replace('<script>',()=>'<script>window.renderDesk=('+window.OneDesk.toString()+')(true);\n');
+      }
       if(!response.ok||!source.includes('const APPS='))throw Error('Production file unavailable');
       if(!frame.isConnected)return;
       revision=data?.revision||0;

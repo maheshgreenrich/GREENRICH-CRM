@@ -187,6 +187,7 @@
    default:return '—';
   }
  };
+ let selectedSales=()=>true;
  function renderSales(){
   if(!root?.isConnected||!q('#sales-table')||!q('#orders-table-head')||!q('#sales-count')||!q('#orders-filter-summary'))return;
   updateChoices();
@@ -195,6 +196,10 @@
    ['all','All Orders',()=>true],
    ['approval','Needs Approval',v=>!isVoided(v)&&!dispatchFor(v)&&v.approval_status!=='Approved'],
    ['processing','Processing',v=>/processing|approved|pending dispatch|packed|shipped/i.test(approvalStatus(v))],
+   ['approved','Approved',v=>!isVoided(v)&&(!!dispatchFor(v)||v.approval_status==='Approved')],
+   ['sent','Dispatched',v=>['Shipped','Delivered'].includes(approvalStatus(v))],
+   ['today','Today',v=>v.date===date()&&!isVoided(v)],
+   ['void','Cancelled / returned',isVoided],
    ['partial','Partially Fulfilled',v=>/partial/i.test(approvalStatus(v))],
    ['overdue','Overdue',v=>/overdue/i.test(approvalStatus(v))],
    ['completed','Completed',v=>/delivered|completed|fulfilled/i.test(approvalStatus(v))]
@@ -205,7 +210,10 @@
    return '<button type="button" data-sales-status="'+id+'" aria-current="'+(salesViewStatus===id?'page':'false')+'" class="'+(salesViewStatus===id?'active':'')+'">'+esc(label)+' <span class="gr-enterprise-tab-count">'+num(count)+'</span></button>';
   }).join('');
   const activeView=categories.find(x=>x[0]===salesViewStatus)||categories[0];
+  selectedSales=activeView[2];
   const visibleSales=sales.filter(activeView[2]);
+  const cards=q('#orders-status-report').children;
+  ['all','approval','approved','sent','today',null,'void'].forEach((k,i)=>{if(k&&cards[i])cards[i].setAttribute('aria-pressed',String(k===salesViewStatus))});
   q('#orders-table-head').innerHTML='<tr>'+cols.map(key=>'<th scope="col">'+esc(dataColumns.find(c=>c[0]===key)?.[1]||key)+'</th>').join('')+'</tr>';
   q('#sales-table').innerHTML=visibleSales.length?visibleSales.map(s=>'<tr tabindex="0" role="button" aria-label="View order '+esc(orderId(s))+' details" data-sales-inspect="'+esc(s.id)+'" data-sales-inspect-company="'+esc(s._companyId)+'">'+cols.map(key=>'<td data-order-cell="'+esc(key)+'">'+cell(s,key)+'</td>').join('')+'</tr>').join(''):
    '<tr><td colspan="'+cols.length+'" class="empty">No orders match these filters. Try changing the dates, company or search.</td></tr>';
@@ -235,8 +243,8 @@
   fill('#dispatch-source-filter','All sources',[...new Set(dispatchRows.map(r=>text(r.source)).filter(Boolean))].sort().map(v=>[v,v]));
   fill('#dispatch-channel-filter','All channels',[...new Set(dispatchRows.map(r=>text(r.channel)).filter(Boolean))].sort().map(v=>[v,v]));
   fill('#dispatch-product-filter','All products',[...new Set(dispatchRows.map(r=>text(r.product_name)).filter(Boolean))].sort().map(v=>[v,v]));
-  const list=dispatchRows.filter(r=>{
-   if(!allowed.includes(r.company_id)||(status!=='all'&&r.status!==status)||(company!=='all'&&r.company_id!==company))return false;
+  const scoped=dispatchRows.filter(r=>{
+   if(!allowed.includes(r.company_id)||(company!=='all'&&r.company_id!==company))return false;
    if(!filterPeriod(period,from,to,String(r.order_date||r.approved_at||'').slice(0,10)))return false;
    if(source!=='all'&&text(r.source)!==source)return false;
    if(channel!=='all'&&text(r.channel)!==channel)return false;
@@ -248,8 +256,16 @@
    if(employee&&!String(r.employee_name||r.owner_name||r.assigned_to||'').toLowerCase().includes(employee))return false;
    return !term||[r.order_id,r.platform_order_id,r.company_id,r.customer_name,r.customer_mobile,r.customer_email,r.product_name,r.sku,r.courier_name,r.tracking_number,r.invoice_number].some(v=>String(v??'').toLowerCase().includes(term));
   });
-  const count=k=>list.filter(r=>r.status===k).length;
+  const list=scoped.filter(r=>status==='all'||r.status===status||(status==='Pending'&&r.status==='Approved'));
+  const count=k=>scoped.filter(r=>r.status===k).length;
   q('#dispatch-metrics').innerHTML=[['Pending',count('Pending')+count('Approved')],['Packed',count('Packed')],['Shipped',count('Shipped')],['Delivered',count('Delivered')]].map(([label,value])=>'<div class="gr-order-stat"><span>'+label+'</span><strong>'+num(value)+'</strong></div>').join('');
+  for(const card of q('#dispatch-metrics').children)card.setAttribute('aria-pressed',String(card.firstElementChild.textContent===status));
+  const tools=q('.gr-dispatch-heading');
+  if(window.OneUI&&tools){
+   let exp=q('#one-dispatch-export');
+   if(!exp){exp=window.OneUI.btn('↓ Export CSV',()=>{});exp.id='one-dispatch-export';tools.append(exp)}
+   exp.onclick=()=>window.OneUI.csv('Dispatch',[['Order','Date','Company','Customer','SKU','Product','Quantity','Total INR','Status','Courier','Tracking'],...list.map(r=>[r.order_id,r.order_date,adapter.companyLabel(r.company_id),r.customer_name,r.sku,r.product_name,r.quantity,r.order_total,r.status,r.courier_name,r.tracking_number])])
+  }
   q('#dispatch-table').innerHTML=list.length?list.map(r=>'<tr>'+
    '<td><strong>'+esc(r.order_id)+'</strong><small>'+esc(r.order_date)+'</small></td>'+
    '<td>'+esc(adapter.companyLabel(r.company_id))+'</td>'+
@@ -538,7 +554,7 @@
  }
  function exportFiltered(){
   const cols=dataColumns.filter(([id])=>getSelectedColumns().includes(id));
-  const rows=filteredSales();
+  const rows=filteredSales().filter(selectedSales);
   const heads=['Order date','Order ID','Platform order ID','Company','Customer','Email','Mobile','Product','Channel','Quantity','Approval','Sales status','Taxable','GST','Shipping','Total','Invoice'];
   const values=rows.map(s=>{const c=customer(s);return [s.date,orderId(s),s.order_id||'',companyName(s),customerName(s),c?.email||'',c?.mobile||'',productName(s),channelName(s),s.qty,approvalStatus(s),s.status,s.taxable,s.tax_amount,s.shipping_charge,s.total,s.invoice_number||'']});
   const csv=[heads,...values].map(row=>row.map(value=>{let v=String(value??'');if(/^[\s]*[=+@\-\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');
@@ -571,6 +587,11 @@
    lines.map(s=>'<tr><td><strong>'+esc(productName(s))+'</strong><small>'+esc([s.sku,'HSN '+(s.hsn||'—'),money(s.unit_price)+' per unit','GST '+num(s.tax_rate||0)+'%'].filter(Boolean).join(' · '))+'</small></td><td>'+num(s.qty)+'</td><td>'+money(s.taxable)+'</td><td>'+money(s.tax_amount)+'</td><td>'+money(s.total)+'</td></tr>').join('')+
    '</tbody></table></div><div class="gr-enterprise-detail-totals"><div>Taxable <strong>'+money(totals.taxable)+'</strong></div><div>GST <strong>'+money(totals.tax)+'</strong></div><div>Shipping <strong>'+money(totals.shipping)+'</strong></div><div class="total">Grand Total <strong>'+money(totals.total)+'</strong></div></div>'+
    '<footer><button type="button" class="btn soft" data-sales-close>Close</button></footer></div>';
+  if(canApprove&&!dispatchFor(sale)&&!sale.approval_status&&!isVoided(sale)&&!stockBlocked(sale)){
+   const approve=document.createElement('button');approve.type='button';approve.className='btn primary';approve.textContent='Approve & send to Dispatch';
+   approve.onclick=()=>{dialog.close();void approveOrder(id,company,approve)};
+   dialog.querySelector('footer').prepend(approve);
+  }
   dialog.querySelectorAll('[data-sales-close]').forEach(b=>b.onclick=()=>dialog.close());
   if(!dialog.open)dialog.showModal();
  }
