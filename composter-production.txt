@@ -291,9 +291,9 @@ let tab="dash",cur=null,chk=null,mq=1;
 
 // ---- logic ----
 function tree(c,q,l,out){out.push({c,q,l});(B[c]||[]).forEach(([k,m])=>tree(k,q*m,l+1,out));return out}
-function plan(c,q,res,list){
+function plan(c,q,res,list,forceProduction=false){
   if(I[c].t=="RM")return;if(I[c].bt=="kit"){(B[c]||[]).forEach(([k,m])=>plan(k,q*m,res,list));return}
-  const use=Math.min(Math.max(0,I[c].s-(res[c]||0)),q);res[c]=(res[c]||0)+use;const mk=q-use;
+  const use=forceProduction?0:Math.min(Math.max(0,I[c].s-(res[c]||0)),q);res[c]=(res[c]||0)+use;const mk=N(q-use);
   if(mk<=0)return;(B[c]||[]).forEach(([k,m])=>plan(k,mk*m,res,list));list.push({c,q:mk});
 }
 function rdy(c,q,res,rows,l){ // readiness: stock (+ at vendors) vs need, whole tree
@@ -364,16 +364,16 @@ function addB(p){const k=$("#bk").value,q=parseFloat($("#bq").value);if(!(q>0))r
 const rmB=(p,i)=>{B[p].splice(i,1);R()};
 function newSO(){const c=$("#sc").value,q=parseFloat($("#sq").value),cu=$("#sn").value.trim();
   if(!cu||!(q>0))return toast("Enter customer and quantity");S.so.push({id:S.n.so++,cu,c,q,d:today(),st:"Open"});R()}
-function createMO(c,q,ref){const list=[];plan(c,q,{},list);
+function createMO(c,q,ref){const list=[];plan(c,q,{},list,ref==='Buffer stock');
   if(!list.length){toast("Already in stock – nothing to manufacture.");return false}
-  const id=S.n.mo++;S.mo.push({id,c,q,ref,st:"Draft",d:today()});
+  const id=S.n.mo++;S.mo.push({id,c,q,ref,productionQty:N(list.filter(w=>w.c===c).reduce((n,w)=>n+w.q,0)),st:"Draft",d:today()});
   list.forEach(x=>S.wo.push({id:S.n.wo++,mo:id,c:x.c,q:N(x.q),v:I[x.c].bt=="sub"?(O[x.c].v||"In-house"):"In-house",st:"Pending",rcv:0}));return true}
 function mkMO(id){const so=S.so.find(x=>x.id==id);if(createMO(so.c,so.q,"SO-"+id)){so.st="In production";app="mfg";tab="mo";R()}}
 function itemMO(){if(createMO(cur,mq,$("#mr").value)){app="mfg";tab="mo";R()}}
 function moAct(id,s){S.mo.find(m=>m.id==id).st=s;R()}
 const setV=(id,v)=>{S.wo.find(w=>w.id==id).v=v;save()};
 function disp(id){const so=S.so.find(x=>x.id==id);if(I[so.c].s<so.q)return toast("Not enough finished goods in stock");I[so.c].s=N(I[so.c].s-so.q);so.st="Dispatched";R()}
-function checkMO(id){const m=S.mo.find(x=>x.id==id);if(S.wo.filter(w=>w.mo==id).every(w=>w.st=="Done"))m.st="Completed"}
+function checkMO(id){const m=S.mo.find(x=>x.id==id),ws=S.wo.filter(w=>w.mo==id);if(!m||!ws.length)return;const output=ws.filter(w=>w.c===m.c).reduce((n,w)=>n+(+w.rcv||0),0);const target=m.productionQty??(m.ref==='Buffer stock'&&I[m.c].bt!=='kit'?m.q:ws.filter(w=>w.c===m.c).reduce((n,w)=>n+w.q,0));if(ws.every(w=>w.st==='Done')&&output>=target-1e-9)m.st='Completed'}
 function startWO(id){const w=S.wo.find(x=>x.id==id),v=w.v,bom=B[w.c]||[];
   if(!isJW(w)){const sh=bom.filter(([k,m])=>I[k].tk!==false&&I[k].s<m*w.q-1e-9).map(([k,m])=>k+" short by "+N(m*w.q-I[k].s));
     if(sh.length)return toast("Cannot issue materials:\n"+sh.join("\n"));bom.forEach(([k,m])=>I[k].s=I[k].tk===false?0:N(I[k].s-m*w.q));w.st="In progress";return R()}
@@ -470,8 +470,8 @@ function moFormB(id){const m=S.mo.find(x=>x.id==id),st=stage(m),ws=S.wo.filter(w
   <div class="f">${m.st=="Draft"?`<button class="p" onclick="moAct(${id},'Approved')">Approve</button><button class="a" onclick="moAct(${id},'Rejected')">Reject</button>`:""}<span class="sb">${steps.map((s,i)=>`<i class="${st!="Rejected"&&i<=ix?"on":""}">${s}</i>`).join("")}${st=="Rejected"?`<i class="rej">Rejected</i>`:""}</span></div>
   <h2 style="font-size:18px;margin:6px 0">MO-${id}</h2>${m.by?`<p class="mu">${m.st==="Rejected"?"Rejected":"Approved"} by ${esc(m.by)} on ${esc(m.at)}</p>`:""}
   <div class="g"><div class="k">Product<b style="font-size:14px">${nm(m.c)}</b></div><div class="k">Quantity<b>${m.q} ${I[m.c].u}</b></div><div class="k">Source<b style="font-size:14px">${esc(m.ref)}</b></div><div class="k">Created<b style="font-size:14px">${m.d}</b></div></div>
-  <h2>Components</h2>`+tbl(["Component","To consume","Available","Status","Purchase status"],Object.entries(comp).map(([k,q])=>{const mk=ws.some(w=>w.c==k&&w.st!="Done");
-    return tr([nm(k),q+" "+I[k].u,I[k].s,mk?`<span class="mu">Made in this MO</span>`:`<b class="${I[k].s>=q?"ok":"no"}">${I[k].s>=q?"Available":"Short "+N(q-I[k].s)}</b>`,I[k].t==="RM"?moPurchaseCell(ws,k):"—"])}))+`<h2>Work Orders</h2>`+woTable(ws)+hist("MO-"+id)}
+  ${m.ref==="Buffer stock"&&I[m.c].bt!=="kit"&&ws.filter(w=>w.c===m.c).reduce((n,w)=>n+w.q,0)!==m.q?`<div class="alert">Quantity mismatch: MO requested ${m.q}; work orders planned ${N(ws.filter(w=>w.c===m.c).reduce((n,w)=>n+w.q,0))}. Historical stock is unchanged.</div>`:""}<h2>Components</h2>`+tbl(["Component","Planned consumption","Current stock","Status","Purchase status"],Object.entries(comp).map(([k,q])=>{const mk=ws.some(w=>w.c==k&&w.st!="Done"),pending=N(ws.filter(w=>w.st==='Pending').reduce((n,w)=>n+(B[w.c]||[]).filter(([code])=>code===k).reduce((a,[,qty])=>a+qty*w.q,0),0));
+    return tr([nm(k),q+" "+I[k].u,I[k].s,pending===0?`<b class="ok">Issued / consumed</b>`:mk?`<span class="mu">Made in this MO</span>`:`<b class="${I[k].s>=pending?"ok":"no"}">${I[k].s>=pending?"Available":"Short "+N(pending-I[k].s)}</b>`,pending>0&&I[k].t==="RM"?moPurchaseCell(ws,k):"—"])}))+`<h2>Work Orders</h2>`+woTable(ws)+hist("MO-"+id)}
 V.inv=()=>{if(cur)return itemPage();
   const TY=[["","All"],["FG","Finished"],["SFG","Semi-finished"],["IM","Intermediate"],["RM","Raw material"]],q=pq.toLowerCase(),cs=Object.keys(I).filter(c=>(!pf||I[c].t==pf)&&(c+I[c].n).toLowerCase().includes(q));
   return `<div class="f">${TY.map(([k,l])=>`<button class="${k==pf?"p":"a"}" onclick="pf='${k}';R()">${l}</button>`).join("")}<input placeholder="Search…" value="${esc(pq)}" onchange="pq=this.value;R()"></div>`+
@@ -503,7 +503,7 @@ function mOk(){const v=MD.fields.map((f,i)=>$("#m"+i).value),e=MD.ok(v);if(e){MD
 function adj(c){modal("Adjust stock · "+c,[["Quantity in "+I[c].u+" (+ add / − remove)","number",0]],v=>{const q=parseFloat(v[0]);if(!q)return "Enter a non-zero quantity";if(I[c].s+q<0)return "Stock cannot go negative";I[c].s=N(I[c].s+q);if(I[c].t=="FG"){if(q>0)for(let i=0;i<q;i++)S.sn.push({s:nextSn(c),c,wo:0,st:"In stock"});else{let n=-q;S.sn.slice().reverse().forEach(x=>{if(n>0&&x.c==c&&x.st=="In stock"){S.sn.splice(S.sn.indexOf(x),1);n--}})}}toast("Stock updated")},"Apply")}
 function newMO(c,q0){const so=S.so.filter(s=>s.c==c&&s.st!="Dispatched");
   modal("New manufacturing order · "+I[c].n,[["Quantity","number",q0||1],["Source","select","Buffer stock",[["Buffer stock","Work against stock (buffer)"],...so.map(s=>["SO-"+s.id,`Against SO-${s.id} (${s.cu})`])]]],v=>{const q=parseFloat(v[0]),l=[];
-    if(!(q>0))return "Enter quantity";plan(c,q,{},l);if(!l.length)return "Already in stock – nothing to manufacture";createMO(c,q,v[1]);app="mfg";tab="mo";curMO=null;toast("MO created – waiting for approval")},"Create MO","Work orders for every BoM level are generated automatically. The MO needs approval before work starts.")}
+    if(!(q>0)||!Number.isFinite(q))return "Enter quantity";plan(c,q,{},l,v[1]==='Buffer stock');if(!l.length)return "Already in stock – nothing to manufacture";createMO(c,q,v[1]);app="mfg";tab="mo";curMO=null;toast("MO created – waiting for approval")},"Create MO","Work orders for every BoM level are generated automatically. The MO needs approval before work starts.")}
 function newPO(c,q0){c=c||Object.keys(I).find(k=>I[k].t=="RM");
   modal("New purchase order",[["Product","select",c,Object.keys(I).filter(k=>I[k].pu).map(k=>[k,k+" · "+I[k].n])],["Quantity","number",q0||1],["Vendor","select",O[c].v,vl().filter(x=>x!="In-house").map(x=>[x,x])],["Expected delivery","date",dIn(7)],["Unit price (₹)","number",0]],v=>{
     const q=parseFloat(v[1]);if(!(q>0))return "Enter quantity";S.po.push({id:S.n.po++,v:v[2],l:[{c:v[0],q,r:0,pr:+v[4]||0}],d:today(),due:v[3],st:"RFQ"});app="mfg";tab="po";toast("RFQ created – send it for approval")},"Create RFQ")}
