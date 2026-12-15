@@ -55,15 +55,14 @@ window.OneDesk=function OneDesk(floor){
    const pos=input.selectionStart;input.onchange();const next=q('#v .pb input');if(next){next.focus({preventScroll:true});next.setSelectionRange(pos,pos)}},230)};
   all('.vt button',bar).forEach((n,i)=>{n.title=i?'List view':'Grid view';n.setAttribute('aria-label',n.title)});
   const count=q(':scope > .mu',bar);if(count)count.textContent=keys.length+' items';
-  function preview(c){let x=I[c];sheet('Inventory  /  '+c,x.n,[['Company',company(c)],['Material type',x.t],['On hand',x.tk===false?'Untracked':x.s+' '+x.u],['Forecast',x.tk===false?'—':net(c)+' '+x.u],['Minimum',x.mn||0],['Sales price',money(x.sp)],['Cost',money(x.cs)],['Sales',x.sl?'Enabled':'Disabled'],['Purchase',x.pu?'Enabled':'Disabled'],['HSN',x.hsn],['GST',x.gst!=null?x.gst+'%':'—']],[['Open product',()=>open(c,'gen')],...(x.tk===false?[]:[['Forecast',()=>open(c,'fc')],['Stock moves',()=>open(c,'mv')]])],history(c))}
   all('.kc',view).forEach((n,i)=>{
    const c=keys[i],x=I[c],head=el('div','one-line'),flag=el('span','one-flag',x.tk===false?'Untracked':low(c)?'Low stock':x.s>0?'In stock':'Out of stock');
    flag.dataset.tone=x.tk===false?'neutral':low(c)?'bad':x.s>0?'ok':'warn';head.append(el('span','one-dim',c),flag);
    const name=el('div','one-product');name.append(q('img',n)||el('span','one-code',x.t),el('span','',x.n));
    const foot=el('div','one-line one-foot');foot.append(el('b','',money(x.sp)),el('span','one-dim',x.tk===false?'Untracked':x.s+' '+x.u+' on hand'));
-   n.replaceChildren(head,name,el('div','one-dim',company(c)),foot);n.setAttribute('role','button');n.onclick=()=>preview(c);keyboard(n,()=>preview(c))
+   n.replaceChildren(head,name,el('div','one-dim',company(c)),foot);n.setAttribute('role','button');n.onclick=()=>open(c,'gen');keyboard(n,()=>open(c,'gen'))
   });
-  all('.w tr:has(td)',view).forEach((n,i)=>{if(!keys[i])return;const fn=()=>preview(keys[i]);n.onclick=e=>{if(!e.target.closest('[onclick].l,button'))fn()};keyboard(n,fn);n.style.cursor='pointer'});
+  all('.w tr:has(td)',view).forEach((n,i)=>{if(!keys[i])return;const fn=()=>open(keys[i],'gen');n.onclick=e=>{if(!e.target.closest('[onclick].l,button'))fn()};keyboard(n,fn);n.style.cursor='pointer'});
   if(!keys.length){let p=el('div','one-empty','No products match these filters. ');p.append(btn('Clear filters',()=>set('',true)));bar.after(p)}
  }
  const textCell=td=>{const copy=td.cloneNode(true);all('button,script,style,[hidden],.one-avatar',copy).forEach(n=>n.remove());all('select',copy).forEach((n,i)=>n.replaceWith(all('select',td)[i]?.selectedOptions[0]?.text||''));all('br,small,div',copy).forEach(n=>n.before(' '));return copy.textContent.trim().replace(/\s+/g,' ')};
