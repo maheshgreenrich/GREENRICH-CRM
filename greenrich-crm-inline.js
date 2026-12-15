@@ -69,9 +69,7 @@ function saveCompanyData(id,copy){
 }
 const inventoryProducts=new Map();
 function saleProducts(db,id){
- const rows=[...db.products];
- for(const p of inventoryProducts.get(id)||[])if(!rows.some(x=>x.id===p.id))rows.push(p);
- return rows;
+ return inventoryProducts.get(id)||[];
 }
 const editorData=()=>{
  const id=$('#f-company_id')?.value||activeCompany,db=loadCompanyData(id);
@@ -721,7 +719,11 @@ function openEditor(k,id=''){
    const company=companyInput.value,version=++loadVersion;
    delete $('#f-product_id').dataset.leadProduct;
    pipeline=[];populateStaff();
+   const input=$('#f-product_id');
+   input.replaceChildren(new Option(company?'Loading saleable products…':'Select company first',''));
+   input.disabled=true;
    if(!company)return;
+   inventoryProducts.delete(company);
    if(allowedTabs.includes('leads')){
     void (async()=>{
      for(let start=0;;start+=500){
@@ -734,21 +736,25 @@ function openEditor(k,id=''){
      if($('#editor-form').dataset.customerMode==='existing')drawCustomerMatches();
     })().catch(e=>toast('Lead search unavailable. '+e.message,'warning'));
    }
-   const input=$('#f-product_id');
-   input.disabled=true;
    const {data,error}=await client.rpc('gr_saleable_inventory',{p_company:company});
-   if(version!==loadVersion||!picker.isConnected)return;
-   input.disabled=false;
-   if(error||!Array.isArray(data))throw Error('Saleable inventory unavailable');
-   const choices=data.map(p=>({...p,stock:Number(p.stock||0),price:Number(p.price||0),tax:p.tax??'',hsn:p.hsn||''}));
+   if(version!==loadVersion||!picker.isConnected||companyInput.value!==company)return;
+   if(error||!Array.isArray(data)){
+    input.replaceChildren(new Option('Inventory unavailable. Select company again.',''));
+    throw Error('Saleable inventory unavailable');
+   }
+   const choices=data.filter(p=>p.company_id===company&&p.inventory===true).map(p=>({...p,stock:Number(p.stock||0),price:Number(p.price||0),tax:p.tax??'',hsn:p.hsn||''}));
    inventoryProducts.set(company,choices);
-   const selected=input.value||existing?.product_id||input.dataset.leadProduct;
+   const original=existing&&company===(existing._companyId||existing.company_id||activeCompany);
+   const selected=original?existing.product_id:input.dataset.leadProduct;
    input.replaceChildren(new Option(choices.length?'Select product':'No products marked Sales for this company',''));
-   for(const p of choices)input.append(new Option(p.name+' · '+p.sku,p.id));
-   if(existing&&company===(existing._companyId||existing.company_id||activeCompany)&&!choices.some(p=>p.id===existing.product_id))
-    input.append(new Option((existing.product_name||existing.sku)+' · existing order only',existing.product_id));
-   if([...input.options].some(o=>o.value===selected))input.value=selected;
-   if(!existing&&input.value)autoProductPricing();
+   for(const p of choices)input.append(new Option(p.name+' · '+p.sku+' · On hand '+p.stock,p.id));
+   input.disabled=false;
+   const match=choices.find(p=>p.id===selected);
+   if(match){
+    input.value=match.id;
+    if(original)$('#gr-stock-preview').textContent='Available stock: '+match.stock+' units';
+    else autoProductPricing();
+   }else if(original)$('#gr-stock-preview').textContent='Original product unavailable for this company. Choose a listed product.';
   }
   function orderFields(){
    const id=$('#f-internal_order_id');
@@ -838,7 +844,6 @@ function openEditor(k,id=''){
    fillBilling();setCustomerMode($('#editor-form').dataset.customerMode||'existing');
    void loadCompanyChoices().catch(()=>toast('Inventory choices could not load.','warning'));
    fillSelect($('#f-channel_id'),db.channels.filter(x=>x.active!==false),'Select channel');
-   $('#f-product_id').replaceChildren(new Option(companyInput.value?'Loading saleable products…':'Select company first',''));
    fillSelect($('#f-customer_id'),db.customers,'Select customer');
    $('#f-customer_id').value='';
    $('#gr-customer-search').value='';
@@ -872,12 +877,9 @@ function openEditor(k,id=''){
   if(existing){
    const selectedDb=editorData();
    void loadCompanyChoices().catch(()=>toast('Inventory choices could not load.','warning'));
-   if(existing.inventory_product&&!selectedDb.products.some(x=>x.id===existing.product_id))selectedDb.products.push(existing.inventory_product);
    fillSelect($('#f-channel_id'),selectedDb.channels,'Select channel');
-   $('#f-product_id').replaceChildren(new Option('Select product',''),new Option(existing.product_name||existing.sku,existing.product_id));
    fillSelect($("#f-customer_id"),selectedDb.customers,"Select customer");orderFields();$('#f-channel_id').value=existing.channel_id||'';
    $('#f-channel_id').value=existing.channel_id||'';
-   $('#f-product_id').value=existing.product_id||'';
    if(!existing.internal_order_id)$('#f-internal_order_id').value=peekOrderId(selectedDb,$('#f-company_id').value||activeCompany);
    $('#f-customer_id').value=existing.customer_id||'';
    setLeadReference(existing.lead_id||'');
@@ -933,11 +935,11 @@ async function saveEditor(event){
  if(editId&&!old)return toast('Record could not be found in the selected company');
  if(editing==='sales'){
   let product=saleProducts(copy,targetId).find(p=>p.id===row.product_id)||(old?.product_id===row.product_id?old?.inventory_product:null);
-  if(!old||row.product_id!==old.product_id){
+  if(!old||row.product_id!==old.product_id||old.inventory_product){
    if(!product?.inventory)return toast('Select a product marked Sales in Inventory.');
    const {data:catalog,error}=await pipelineConfig.client.rpc('gr_saleable_inventory',{p_company:targetId});
    if(error||!Array.isArray(catalog))return toast('Could not verify saleable products. Retry saving.');
-   const latest=catalog.find(p=>p.id===row.product_id);
+   const latest=catalog.find(p=>p.company_id===targetId&&p.inventory===true&&p.id===row.product_id);
    if(!latest)return toast('This product is no longer marked Sales for this company. Reopen the order form.');
    if(String(latest.tax??'')!==String(product.tax))return toast('Inventory GST changed. Reopen the form to check pricing.');
    product={...product,stock:Number(latest.stock||0)};

@@ -3,7 +3,7 @@ const src=fs.readFileSync('greenrich-crm-inline.js','utf8');
 const section=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
 const co='grow-india',noop=()=>{};
 let db={channels:[],customers:[{id:'c',name:'Original'}],tags:[{id:'t',name:'Customer tag'}],
- products:[{id:'p',inventory:true,name:'Test item',sku:'FG',hsn:'1234',stock:1,tax:18,inclusive:false}],sales:[]};
+ products:[{id:'p',company_id:co,inventory:true,name:'Test item',sku:'FG',hsn:'1234',stock:1,tax:18,inclusive:false}],sales:[]};
 const values={company_id:co,product_id:'p',channel_id:'manual',date:'2026-12-14',qty:'2',unit_price:'100',shipping_charge:'10',shipping_gst_rate:'5',new_name:'Order buyer',new_type:'Business',new_source:'Referral',new_tag_ids:'t',new_gstin:'abc',customer_id:'c',internal_order_id:'GRE-GI-000001',order_id:'F-123',salesperson_id:'staff'};
 let catalog=[];
 const context={pipelineConfig:{client:{rpc:async()=>({data:catalog})}},editing:'sales',editId:'',activeCompany:co,permittedCompanies:[co],allowedTabs:[],ownerOf:()=>co,
@@ -18,6 +18,10 @@ vm.runInNewContext(section('const getCalc=','\n')+section('const needsShipment='
  section('function nextOrderId','function channelName')+section('async function saveEditor','async function openSaleInvoice'),context);
 (async()=>{
  const save=()=>context.saveEditor({preventDefault:noop});
+ vm.runInNewContext('inventoryProducts.set(activeCompany,loadCompanyData().products)',context);
+ assert.equal(context.saleProducts(db,'enviro-solutions').length,0);
+ catalog=[{...db.products[0],company_id:'enviro-solutions'}];
+ await assert.rejects(save(),/no longer marked Sales/);catalog=[];
  await assert.rejects(save(),/no longer marked Sales/);assert.equal(db.sales.length,0);
  catalog=db.products;await save();
  const row=db.sales[0];

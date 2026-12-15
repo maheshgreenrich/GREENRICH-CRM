@@ -20,7 +20,48 @@
  const q=id=>root?.querySelector(id);
  const actionMessage=msg=>adapter?.toast?.(msg);
  const validCompany=id=>allowed.includes(id);
- const getRows=()=>adapter.getSales().filter(s=>validCompany(s._companyId||s.company_id)).map(s=>({...s,_companyId:s._companyId||s.company_id}));
+ // Availability is a live projection. Historical order snapshots are never a stock source.
+ let stockMap=new Map(),stockVersion=0,stockTimer,stockFingerprint='',stockFailed=false;
+ const inventorySale=s=>String(s.product_id||'').startsWith('inventory:');
+ function withAvailability(s){
+  if(!inventorySale(s)||isVoided(s))return s;
+  const row=stockMap.get(orderKey(s));
+  if(dispatchFor(s)||s.approval_status==='Approved'||row?.dispatch)
+   return {...s,stock_shortage:0,stock_status:'Reserved',approval_status:'Approved'};
+  const error=stockFailed?'Stock check failed. Retrying…':!row||row.product_id!==s.product_id||Number(row.qty)!==Number(s.qty)?
+   (stockFingerprint?'Order changed. Checking stock…':'Checking stock…'):row.different_company?'Inventory company differs from order company':
+   row.stock==null?'Inventory item unavailable':null;
+  if(error)return {...s,stockCheck:error,stock_status:'Unverified',stock_allocated_qty:0,stock_shortage:null};
+  const allocated=Number(row.allocated),short=Math.max(0,Number(s.qty)-allocated);
+  return {...s,stock_allocated_qty:allocated,stock_shortage:short,stock_status:short?'Low Stock':'Available',on_hand:Number(row.stock)};
+ }
+ async function syncAvailability(){
+  const version=++stockVersion;
+  try{
+   const results=await Promise.all(allowed.map(async company=>{
+    const {data,error}=await db.rpc('gr_sales_inventory_availability',{p_company:company});
+    if(error||!Array.isArray(data))throw Error('Inventory unavailable');
+    return data.map(r=>[company+'|'+r.id,r]);
+   }));
+   if(version!==stockVersion)return false;
+   const fingerprint=JSON.stringify(results);
+   const changed=stockFailed||stockFingerprint!==fingerprint;
+   stockMap=new Map(results.flat());stockFailed=false;stockFingerprint=fingerprint;
+   if(changed)renderSales();
+   return true;
+  }catch{
+   if(version===stockVersion&&!stockFailed){stockFailed=true;stockMap.clear();renderSales()}
+   return false;
+  }
+ }
+ function watchInventory(){
+  if(!root?.isConnected||!q('#sales.active')||document.hidden)return;
+  if(adapter.getSales().some(inventorySale))void syncAvailability();
+ }
+ function renderWithInventory(){
+  renderSales();watchInventory();
+ }
+ const getRows=()=>adapter.getSales().filter(s=>validCompany(s._companyId||s.company_id)).map(s=>withAvailability({...s,_companyId:s._companyId||s.company_id}));
  const customer=s=>{
   const current=adapter.getCustomers().find(c=>c.id===s.customer_id);
   return s.customer_snapshot?{...current,...s.customer_snapshot}:current;
@@ -32,9 +73,9 @@
  const orderKey=s=>(s._companyId||s.company_id)+'|'+s.id;
  const dispatchFor=s=>dispatchRows.find(d=>d.company_id===s._companyId&&d.source_sale_id===s.id);
  const serviceFor=order=>serviceLinks.find(x=>x.dispatch_id===order.id);
- const approvalStatus=s=>isVoided(s)?s.status:stockBlocked(s)?'Low Stock Alert':dispatchFor(s)?.status==='Pending'?'Pending dispatch':dispatchFor(s)?.status||s.approval_status||'Pending verification';
+ const approvalStatus=s=>isVoided(s)?s.status:s.stockCheck?s.stockCheck:stockBlocked(s)?'Low Stock Alert':dispatchFor(s)?.status==='Pending'?'Pending dispatch':dispatchFor(s)?.status||s.approval_status||'Pending verification';
  const stockShortage=s=>Math.max(0,Number(s.stock_shortage)||0);
- const stockBlocked=s=>stockShortage(s)>0;
+ const stockBlocked=s=>Boolean(s.stockCheck)||stockShortage(s)>0;
  const filterPeriod=(period,from,to,day)=>{
   if(period==='all')return true;
   if(period==='custom')return (!from||day>=from)&&(!to||day<=to);
@@ -125,11 +166,11 @@
    case 'product':return '<strong>'+esc(productName(s))+'</strong><small>'+esc(s.sku||'')+'</small>';
    case 'channel':return '<span class="pill">'+esc(channelName(s))+'</span>';
    case 'qty':return num(s.qty);
-   case 'status':return isVoided(s)?'<span class="gr-order-approval-tag" data-state="'+esc(s.status)+'">'+esc(s.status)+'</span>':stockBlocked(s)?
+   case 'status':return s.stockCheck?'<span class="gr-order-muted">'+esc(s.stockCheck)+'</span>':isVoided(s)?'<span class="gr-order-approval-tag" data-state="'+esc(s.status)+'">'+esc(s.status)+'</span>':stockBlocked(s)?
     '<span role="alert" style="display:inline-block;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:20px;padding:6px 12px;font-weight:800">⚠ Low Stock Alert</span>'+
     '<small style="display:block;color:#b91c1c;font-weight:700;margin-top:5px">Required: '+num(s.qty)+' · Allocated: '+num(Math.max(0,Number(s.stock_allocated_qty)||0))+' · Balance needed: '+num(stockShortage(s))+' units</small>':
     '<span class="gr-order-approval-tag" data-state="'+esc(status)+'">'+esc(status)+'</span>'+
-    (!dispatchFor(s)&&s.stock_status==='Available'?'<small style="display:block;color:#15803d;font-weight:700">✓ Stock Available</small>':'');
+    (!dispatchFor(s)&&s.stock_status==='Available'?'<small style="display:block;color:#15803d;font-weight:700">✓ Stock Available'+(s.on_hand!=null?' · On hand '+num(s.on_hand)+' · Allocated '+num(s.stock_allocated_qty):'')+'</small>':'');
    case 'taxable':return money(s.taxable);
    case 'tax':return money(s.tax_amount);
    case 'shipping':return money(s.shipping_charge);
@@ -140,7 +181,7 @@
     const approve=canApprove&&!cloud&&!s.approval_status&&!blocked&&!stockBlocked(s)?
      '<button class="gr-order-approve" type="button" data-approve-order="'+esc(s.id)+'" data-approve-company="'+esc(s._companyId)+'">Approve</button>':
      (cloud?'<span class="gr-order-approved">✓ Sent to dispatch</span>':
-      (blocked?'<span class="gr-order-muted">Not approvable</span>':stockBlocked(s)?'<span class="gr-order-muted">⚠ Low Stock — approval unavailable</span>':'<span class="gr-order-muted">'+esc(status)+'</span>'));
+      (s.stockCheck?'<span class="gr-order-muted">'+esc(s.stockCheck)+'</span>':blocked?'<span class="gr-order-muted">Not approvable</span>':stockBlocked(s)?'<span class="gr-order-muted">⚠ Low Stock — approval unavailable</span>':'<span class="gr-order-muted">'+esc(status)+'</span>'));
     return '<div class="gr-order-actions">'+window.GreenRichActionMenu.wrap(approve+adapter.rawActions('sales',s.id)+adapter.invoiceAction(s))+'</div>';
    }
    default:return '—';
@@ -251,14 +292,23 @@
  async function approveOrder(id,companyId,button){
   if(!canApprove)return actionMessage('Your role does not have Approve permission');
   if(!validCompany(companyId))return actionMessage('Company access denied');
-  const sale=getRows().find(s=>s.id===id&&s._companyId===companyId);
+  let sale=getRows().find(s=>s.id===id&&s._companyId===companyId);
   if(!sale)return actionMessage('Sale not found in this browser');
   if(['Cancelled','Returned'].includes(sale.status))return actionMessage('Cancelled or returned orders cannot be approved');
   if(dispatchFor(sale))return actionMessage('Order already approved');
+  if(sale.stockCheck)return actionMessage(sale.stockCheck);
   if(stockBlocked(sale))return actionMessage('Approval blocked: Low Stock. Replenish inventory before approving this order.');
   const c=customer(sale);
   if(!window.confirm('Approve order '+orderId(sale)+' and send it to the shared Dispatch queue?'))return;
   button.disabled=true;
+  if(inventorySale(sale)){
+   const checked=await syncAvailability();
+   sale=getRows().find(s=>s.id===id&&s._companyId===companyId);
+   if(!checked||!sale||stockBlocked(sale)||sale.approval_status==='Approved'||dispatchFor(sale)||isVoided(sale)){
+    button.disabled=false;
+    return actionMessage('Approval stopped. Check the current order status and stock.');
+   }
+  }
   const detail={company_id:companyId,source_sale_id:sale.id,order_id:orderId(sale),platform_order_id:sale.order_id||null,
    order_date:sale.date,channel:channelName(sale),customer_id:sale.customer_id||null,
    customer_name:customerName(sale),customer_mobile:c?.mobile||null,customer_email:c?.email||null,
@@ -274,7 +324,7 @@
    if(!saved)actionMessage('Approved in the shared Dispatch queue, but local browser state could not be saved.');
    else actionMessage('Approved and moved to Dispatch');
    await delayedRefresh();
-  }catch(error){actionMessage('Approval failed: '+error.message)}
+  }catch(error){actionMessage('Approval failed: '+error.message);watchInventory()}
   finally{button.disabled=false}
  }
  async function openPacking(id){
@@ -593,8 +643,13 @@
   root=container;db=client;adapter=source;allowed=[...new Set(companies||[])];canApprove=Boolean(approve);canDispatch=Boolean(dispatch);
   if(!root||!db||!allowed.length)throw Error('Sales operations requires company access and a signed-in session');
   fill('#dispatch-company-filter','All assigned companies',allowed.map(id=>[id,adapter.companyLabel(id)]),false);
-  renderColumns();connect();
+  ++stockVersion;stockMap.clear();stockFingerprint='';stockFailed=false;
+  clearInterval(stockTimer);
+  document.removeEventListener('visibilitychange',watchInventory);
+  document.addEventListener('visibilitychange',watchInventory);
+  stockTimer=setInterval(watchInventory,15000);
+  renderColumns();connect();watchInventory();
   try{await delayedRefresh()}catch(error){actionMessage(error.message);renderSales();renderDispatch()}
  }
- window.GreenRichSalesOps={mount,renderSales,renderDispatch,getDispatchRows:()=>dispatchRows.slice(),refresh:delayedRefresh,filterPeriod,isApproved:(companyId,id)=>dispatchRows.some(r=>r.company_id===companyId&&r.source_sale_id===id)};
+ window.GreenRichSalesOps={mount,renderSales:renderWithInventory,renderDispatch,getDispatchRows:()=>dispatchRows.slice(),refresh:delayedRefresh,filterPeriod,isApproved:(companyId,id)=>dispatchRows.some(r=>r.company_id===companyId&&r.source_sale_id===id)};
 })();
