@@ -694,3 +694,11 @@ html body #grCrmWorkspace #editor.gr-sales-editor-modern #gr-new-customer-tags .
 html body #grCrmWorkspace #editor.gr-sales-editor-modern #gr-new-customer-tags .gr-so-tag-dropdown .gr-tag-picks label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html body #grCrmWorkspace #editor.gr-sales-editor-modern #gr-new-customer-tags .gr-so-tag-dropdown .gr-tag-picks label:hover{background:#f5f8ff!important}
 #grCrmWorkspace #editor.gr-sales-editor-modern .gr-so-tag-dropdown>summary:focus-visible{outline:2px solid #194bdf;outline-offset:2px;border-radius:8px}
+
+/* Keep order fulfilment compact until the user expands it. */
+#grCrmWorkspace #editor.gr-sales-editor-modern .gr-so-fulfilment{grid-column:1/-1;min-width:0}
+#grCrmWorkspace #editor.gr-sales-editor-modern .gr-so-fulfilment:not([open])>.gr-so-fulfilment-grid{display:none!important}
+#grCrmWorkspace #editor.gr-sales-editor-modern .gr-so-fulfilment[open]>.gr-so-fulfilment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 18px;margin-top:14px}
+#grCrmWorkspace #editor.gr-sales-editor-modern .gr-so-fulfilment-grid label:has(#f-notes){grid-column:1/-1}
+@media(min-width:1250px){#grCrmWorkspace #editor.gr-sales-editor-modern .gr-so-fulfilment[open]>.gr-so-fulfilment-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){#grCrmWorkspace #editor.gr-sales-editor-modern .gr-so-fulfilment[open]>.gr-so-fulfilment-grid{grid-template-columns:1fr}}
