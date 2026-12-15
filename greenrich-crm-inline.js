@@ -588,7 +588,7 @@ const specs={
  customers:[['name','Full name / customer name','text',true],['mobile','Primary mobile number','tel',true],['mobile2','Second mobile number (optional)','tel'],['email','Email address','email',true],['tag_ids','Customer tags','tags'],['company','Company name','text'],['type','Customer type','select','',[['Individual','Individual'],['Retailer','Retailer'],['Distributor','Distributor'],['Wholesale','Wholesale'],['Business','Business']]],['address1','Address line 1','textarea',true],['address2','Address line 2','text'],['city','City','text'],['state','State','text'],['pincode','PIN code','text'],['country','Country','text'],['gstin','GSTIN (optional)','text'],['source','Customer source','text'],['owner','Account owner','text'],['notes','Customer notes / history','textarea']],
  leads:[['company_id','Company','companies',true],['title','Lead / enquiry title','text',true],['customer_id','Existing customer','customers'],['contact','Contact name / phone','text'],['source','Lead source','text'],['stage','Pipeline stage','select','',[['New','New'],['Contacted','Contacted'],['Qualified','Qualified'],['Quotation','Quotation'],['Won','Won'],['Lost','Lost']]],['value','Expected deal value (₹)','number'],['owner','Assigned to','text'],['followup','Next follow-up date','date'],['notes','Discussion notes','textarea']],
  tasks:[['company_id','Company','companies',true],['title','Follow-up / task','text',true],['due','Due date','date',true],['customer_id','Linked customer','customers'],['lead_id','Linked lead','leads'],['contact','Other contact','text'],['owner','Assigned to','text'],['status','Status','select','',[['Open','Open'],['Done','Done']]],['notes','Notes','textarea']],
- sales:[['date','Order date','date',true],['order_id','Amazon / Flipkart / Manual Order ID (optional)','text'],['internal_order_id','Internal Sales Order ID (automatic)','text',true],['company_id','Company','companies',true],['channel_id','Sales channel','channels',true],['customer_id','Existing customer','customers'],['product_id','Product','products',true],['qty','Quantity','number',true],['unit_price','Unit price (₹)','number',true],['tax_rate','Product GST / tax percentage (automatic)','number',true],['inclusive','Price includes tax?','select','',[['true','Yes, included'],['false','No, add tax']]],['shipping_charge','Shipping charge (optional)','number'],['shipping_gst_rate','Shipping GST % (optional; 0 if exempt)','number'],['payment_terms','Payment terms (optional)','text'],['dispatched_through','Dispatch / courier (optional)','text'],['delivery_note','Delivery note (optional)','text'],['invoice_reference','Invoice reference (optional)','text'],['terms_of_delivery','Terms of delivery (optional)','text'],['status','Order status','select','',[['Completed','Completed'],['Pending','Pending'],['Cancelled','Cancelled'],['Returned','Returned']]],['notes','Notes','textarea']]
+ sales:[['date','Order date','date',true],['order_id','Amazon / Flipkart / Manual Order ID (optional)','text'],['internal_order_id','Internal Sales Order ID (automatic)','text',true],['company_id','Company','companies',true],['channel_id','Sales channel','channels',true],['customer_id','Existing customer','customers'],['product_id','Product','products',true],['qty','Quantity','number',true],['unit_price','Unit price (₹)','number',true],['tax_rate','Product GST / tax percentage (automatic)','number',true],['inclusive','Price includes tax?','select','',[['true','Including GST'],['false','Excluding GST']]],['shipping_charge','Shipping charge (optional)','number'],['shipping_gst_rate','Shipping GST % (optional; 0 if exempt)','number'],['payment_terms','Payment terms (optional)','text'],['dispatched_through','Dispatch / courier (optional)','text'],['delivery_note','Delivery note (optional)','text'],['invoice_reference','Invoice reference (optional)','text'],['terms_of_delivery','Terms of delivery (optional)','text'],['status','Order status','select','',[['Completed','Completed'],['Pending','Pending'],['Cancelled','Cancelled'],['Returned','Returned']]],['notes','Notes','textarea']]
 };
 function field([id,label,type,required,options],value){
  const wrap=el(type==='tags'?'div':'label',{class:type==='tags'?'wide gr-tag-field':type==='textarea'?'wide':''}),title=el('span',{text:label});wrap.append(title);let input;
@@ -769,6 +769,11 @@ function openEditor(k,id=''){
    }else if(original)$('#gr-stock-preview').textContent='Original product unavailable for this company. Choose a listed product.';
   }
   function orderFields(){
+   const gstMode=$('#f-inclusive'),gstRate=$('#f-tax_rate');
+   const selectedMode=gstMode.value==='false'?'false':'true';
+   gstMode.replaceChildren(new Option('Including GST','true'),new Option('Excluding GST','false'));
+   gstMode.value=selectedMode;gstMode.disabled=false;gstMode.required=true;
+   gstRate.disabled=false;gstRate.readOnly=false;gstRate.required=true;gstRate.max='100';
    const id=$('#f-internal_order_id');
    id.readOnly=true;
    $('#f-product_id').closest('label').after(stockNote);
@@ -892,9 +897,9 @@ function openEditor(k,id=''){
    const db=editorData(),p=db.products.find(x=>x.id===$('#f-product_id').value);
    $('#f-unit_price').value=p?p.price:'';
    $('#f-tax_rate').value=p?p.tax:'';
-   $('#f-tax_rate').readOnly=!(p?.inventory&&p.tax==='');
+   $('#f-tax_rate').readOnly=false;
    if(p?.inventory&&p.tax==='')$('#f-tax_rate').placeholder='Enter GST %';
-   $('#f-inclusive').value=p?String(p.inclusive):'true';
+   $('#f-inclusive').value=p?String(p.inclusive===true||p.inclusive==='true'):'true';
    $('#gr-stock-preview').textContent=p?('Available stock: '+Number(p.stock||0)+' units'+(Number($('#f-qty').value||0)>Number(p.stock||0)?' · Low Stock — shortage '+(Number($('#f-qty').value||0)-Number(p.stock||0))+' units. Sales order can still be saved.':'')):'Select a product to check stock';
    pricePreview();
   };
@@ -917,7 +922,7 @@ function openEditor(k,id=''){
    if(buyer)showCustomer(buyer,existing.customer_snapshot||buyer);
   }
   else setCustomerMode(editorData().customers.length?'existing':'new');
-  $('#f-tax_rate').readOnly=true;$('#f-inclusive').disabled=false;delete $('#f-inclusive').dataset.grfbReadOnly;$('#f-inclusive').addEventListener('change',pricePreview);
+  $('#f-tax_rate').readOnly=false;$('#f-tax_rate').disabled=false;$('#f-inclusive').disabled=false;$('#f-inclusive').addEventListener('change',pricePreview);
   if(!existing)switchCompany();else{const p=editorData().products.find(x=>x.id===existing.product_id);$('#gr-stock-preview').textContent=p?'Available stock: '+Number(p.stock||0)+' units':'';pricePreview()}
  }
  if(k==='products')window.GreenRichProductBOM.mount($('#editor-form'),{client:pipelineConfig.client,product:existing||{},products:co=>loadCompanyData(co).products||[]});
@@ -970,11 +975,11 @@ async function saveEditor(event){
    if(error||!Array.isArray(catalog))return toast('Could not verify saleable products. Retry saving.');
    const latest=catalog.find(p=>p.company_id===targetId&&p.inventory===true&&p.id===row.product_id);
    if(!latest)return toast('This product is no longer marked Sales for this company. Reopen the order form.');
-   if(String(latest.tax??'')!==String(product.tax))return toast('Inventory GST changed. Reopen the form to check pricing.');
+   // Order-specific GST rate and inclusion mode are explicit editable fields; inventory defaults do not overwrite them.
    product={...product,stock:Number(latest.stock||0)};
   }
   const channel=copy.channels.find(c=>c.id===row.channel_id)||(row.channel_id==='manual'?{id:'manual',name:'Manual'}:null);
-  if(product?.inventory&&product.tax===''&&!row.tax_rate)return toast('Enter product GST %.');
+  if(row.tax_rate==null||row.tax_rate.trim()==='')return toast('Enter product GST %.');
   if(!old&&row.internal_order_id!==peekOrderId(copy,targetId)){
    $('#f-internal_order_id').value=peekOrderId(copy,targetId);
    return toast('Order sequence changed. Review the new sales order number before saving.','warning');
@@ -985,7 +990,7 @@ async function saveEditor(event){
   if(!row.date||!product||!channel||((product.active===false||channel.active===false)&&!allowRelease))
    return toast('Enter a date, valid sales channel and product (inactive items are allowed only when cancelling an existing order)');
   row.qty=Number(row.qty);row.unit_price=Number(row.unit_price);row.shipping_charge=Number(row.shipping_charge||0);row.shipping_gst_rate=Number(row.shipping_gst_rate||0);
-  row.tax_rate=Number(product.inventory&&product.tax===''?row.tax_rate:product.tax);if(!['true','false'].includes(row.inclusive))return toast('Select whether the unit price includes GST.');row.inclusive=row.inclusive==='true';
+  row.tax_rate=Number(row.tax_rate);if(!['true','false'].includes(row.inclusive))return toast('Select whether the unit price includes GST.');row.inclusive=row.inclusive==='true';
   if(!Number.isFinite(row.tax_rate)||row.tax_rate<0||row.tax_rate>100)return toast('Enter a valid product GST rate.');
   if(!Number.isInteger(row.qty)||row.qty<1||!Number.isFinite(row.unit_price)||row.unit_price<0||!Number.isFinite(row.shipping_charge)||row.shipping_charge<0||!Number.isFinite(row.shipping_gst_rate)||row.shipping_gst_rate<0||row.shipping_gst_rate>100)return toast('Quantity, unit price, shipping charge and shipping GST rate must be valid');
   if(row.order_id&&copy.sales.some(s=>s.id!==editId&&s.order_id&&s.order_id.toLowerCase()===row.order_id.toLowerCase()&&s.channel_id===row.channel_id&&s.product_id===row.product_id))return toast('This platform order, product and channel are already recorded');
