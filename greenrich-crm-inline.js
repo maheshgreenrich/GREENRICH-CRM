@@ -917,7 +917,7 @@ function openEditor(k,id=''){
    if(buyer)showCustomer(buyer,existing.customer_snapshot||buyer);
   }
   else setCustomerMode(editorData().customers.length?'existing':'new');
-  $('#f-tax_rate').readOnly=true;$('#f-inclusive').disabled=true;$('#f-inclusive').dataset.grfbReadOnly='1';
+  $('#f-tax_rate').readOnly=true;$('#f-inclusive').disabled=false;delete $('#f-inclusive').dataset.grfbReadOnly;$('#f-inclusive').addEventListener('change',pricePreview);
   if(!existing)switchCompany();else{const p=editorData().products.find(x=>x.id===existing.product_id);$('#gr-stock-preview').textContent=p?'Available stock: '+Number(p.stock||0)+' units':'';pricePreview()}
  }
  if(k==='products')window.GreenRichProductBOM.mount($('#editor-form'),{client:pipelineConfig.client,product:existing||{},products:co=>loadCompanyData(co).products||[]});
@@ -985,7 +985,7 @@ async function saveEditor(event){
   if(!row.date||!product||!channel||((product.active===false||channel.active===false)&&!allowRelease))
    return toast('Enter a date, valid sales channel and product (inactive items are allowed only when cancelling an existing order)');
   row.qty=Number(row.qty);row.unit_price=Number(row.unit_price);row.shipping_charge=Number(row.shipping_charge||0);row.shipping_gst_rate=Number(row.shipping_gst_rate||0);
-  row.tax_rate=Number(product.inventory&&product.tax===''?row.tax_rate:product.tax);row.inclusive=Boolean(product.inclusive);
+  row.tax_rate=Number(product.inventory&&product.tax===''?row.tax_rate:product.tax);if(!['true','false'].includes(row.inclusive))return toast('Select whether the unit price includes GST.');row.inclusive=row.inclusive==='true';
   if(!Number.isFinite(row.tax_rate)||row.tax_rate<0||row.tax_rate>100)return toast('Enter a valid product GST rate.');
   if(!Number.isInteger(row.qty)||row.qty<1||!Number.isFinite(row.unit_price)||row.unit_price<0||!Number.isFinite(row.shipping_charge)||row.shipping_charge<0||!Number.isFinite(row.shipping_gst_rate)||row.shipping_gst_rate<0||row.shipping_gst_rate>100)return toast('Quantity, unit price, shipping charge and shipping GST rate must be valid');
   if(row.order_id&&copy.sales.some(s=>s.id!==editId&&s.order_id&&s.order_id.toLowerCase()===row.order_id.toLowerCase()&&s.channel_id===row.channel_id&&s.product_id===row.product_id))return toast('This platform order, product and channel are already recorded');
