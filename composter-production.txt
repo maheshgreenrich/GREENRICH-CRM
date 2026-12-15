@@ -176,6 +176,36 @@ input,select,textarea{color:black;background:white}
 .mo-detail>.chat{box-sizing:border-box;width:100%;position:static;max-height:none;overflow:visible;margin-top:22px;padding:16px}
 @container (max-width:780px){.mo-detail>.g{grid-template-columns:repeat(2,minmax(0,1fr))}.mo-detail .sb{flex-wrap:wrap}}
 @container (max-width:440px){.mo-detail>.g{grid-template-columns:1fr}}
+
+/* Inventory product overview: fit the iframe viewport, never force page-wide horizontal scroll. */
+html:has(.inventory-detail),body:has(.inventory-detail){max-width:100%;overflow-x:clip}
+body #v:has(.inventory-detail){width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;padding:clamp(10px,1.6vw,22px)!important}
+body #v .inventory-detail{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;padding:clamp(12px,1.6vw,22px)!important;overflow-wrap:anywhere}
+body #v .inventory-detail>*{min-width:0;max-width:100%;box-sizing:border-box}
+body #v .inventory-detail .sbr{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px;background:transparent!important;border:0!important;margin:8px 0 14px}
+body #v .inventory-detail .sbr button{min-width:0;min-height:70px;padding:10px 12px!important;border:1px solid #e3e7ee!important;border-radius:9px!important;white-space:normal;text-align:left}
+body #v .inventory-detail .sbr button span{gap:5px;font-size:13px;white-space:normal}
+body #v .inventory-detail .product-heading{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:center;gap:18px;padding:16px 0}
+body #v .inventory-detail .product-intro{min-width:0;gap:9px}
+body #v .inventory-detail .product-intro h2{font-size:clamp(20px,2.1vw,28px);overflow-wrap:anywhere}
+body #v .inventory-detail .product-intro .f{flex-wrap:wrap;gap:8px 12px}
+body #v .inventory-detail .product-identity{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr) minmax(80px,105px);gap:12px}
+body #v .inventory-detail .product-identity label{min-width:0}
+body #v .inventory-detail .photo-field{min-width:0;max-width:100%}
+body #v .inventory-detail .photo-field :is(img,button){max-width:100%;height:auto}
+body #v .inventory-detail .tb{display:flex;flex-wrap:wrap;overflow:visible;gap:6px}
+body #v .inventory-detail .tb button{white-space:normal}
+body #v .inventory-detail .fm{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px!important;padding:14px 16px!important}
+body #v .inventory-detail .fm>div{min-width:0;max-width:100%}
+body #v .inventory-detail .fr{grid-template-columns:minmax(100px,32%) minmax(0,1fr);gap:8px;min-height:44px;border-bottom:1px solid #f1f3f7}
+body #v .inventory-detail .fr>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+body #v .inventory-detail .fr :is(input,select,textarea,button){min-width:0;max-width:100%;white-space:normal}
+body #v .inventory-detail .fr input[type=checkbox]{width:16px!important;flex:none}
+body #v .inventory-detail .alert.stock-reorder-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 13px!important;margin:10px 0}
+body #v .inventory-detail .stock-reorder-note small{flex-basis:100%;color:#64748b}
+body #v .inventory-detail .w{max-width:100%;min-width:0}
+@container (max-width:900px){body #v .inventory-detail .product-heading{grid-template-columns:1fr}body #v .inventory-detail .product-identity{grid-template-columns:minmax(0,1fr) 100px}body #v .inventory-detail .fm{grid-template-columns:1fr}}
+@container (max-width:480px){body #v .inventory-detail .fr{grid-template-columns:1fr}body #v .inventory-detail .product-identity{grid-template-columns:1fr}body #v .inventory-detail .sbr{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
@@ -664,7 +694,7 @@ function itemPage0(){const c=cur,x=I[c],f=flow(c),tv=vt(c),tk=x.tk!==false,nt=ne
    [tk?bt(`${i(x.s)}On Hand<br>${i(nt)}Forecasted`,"fc"):"",x.t!="RM"?bt(`${i(nB)}Bill of Materials`,"bomlist"):"",(x.sl||sold||f.so)?bt(`${i(sold)}Sold<br>${i(f.so)}Outgoing`,"sales"):"",x.pu?bt(`${i(N(got))}Purchased<br>${i(f.po)}Incoming`,"purch"):"",tk?bt(`${i(x.mn>0?1:0)}Reordering Rules`,"inv"):"",tk?bt(`${i(mI)}In<br>${i(mO)}Out`,"mv"):""].join("")+`</div>`;
   if(pt=="fc"&&tk)return h+fcPage(c);if(pt=="bom")return h+bomPage(c);if(pt=="mv"&&tk)return h+mvTbl(S.mv.filter(m=>m.c==c));
   const tabs=[["gen","General Information"],...(x.sl?[["sales","Sales"]]:[]),...(x.pu?[["purch","Purchase"]]:[]),["inv","Inventory"]];if(!tabs.some(t=>t[0]==pt))pt="gen";
-  h+=low(c)?`<div class="alert">⚠ <b>Low stock:</b> forecasted ${nt} ${x.u} is below the minimum ${x.mn}. ${x.pu?`<button class="a" onclick="newPO('${c}',${rq})">Create PO · ${rq} ${esc(x.u)}</button>`:""}${x.t!="RM"?`<button class="a" onclick="newMO('${c}',${rq})">Create MO · ${rq} ${esc(x.u)}</button>`:""}</div>`:"";
+  h+=low(c)?`<div class="alert stock-reorder-note" role="status"><b>${x.s<=0?"Out of stock":"Below minimum stock"}</b><span>Forecast: ${nt} ${esc(x.u)} · Minimum: ${x.mn} ${esc(x.u)} · Suggested replenishment: ${rq} ${esc(x.u)}</span><small>Suggestion only — no stock or order has been created. Use the product action below if required, or change the minimum in Inventory settings.</small></div>`:"";
   h+=`<section class="product-heading"><div class="product-intro"><h2>${esc(x.n)}</h2>
    <div class="f"><label><input type="checkbox" ${x.sl?"checked":""} onchange="setP('sl',this.checked)"> <b>Sales</b></label><label><input type="checkbox" ${x.pu?"checked":""} onchange="setP('pu',this.checked)"> <b>Purchase</b></label><span class="mu">${c} · ${x.t}</span></div><div class="f product-actions">${x.t!="RM"?`<button class="p" onclick="newMO('${c}')">Create MO</button>`:""}${x.pu?`<button class="p" onclick="newPO('${c}')">Create PO</button>`:""}</div></div>${productIdentity(x)}</section>
    <div class="tb" style="margin-bottom:0">${tabs.map(([k,l])=>`<button class="${k==pt?"on":""}" onclick="pt='${k}';R()">${l}</button>`).join("")}</div>`;
