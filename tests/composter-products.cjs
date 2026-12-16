@@ -55,7 +55,7 @@ function open(){
  assert.equal(run('I["FG-001"].photo'),photo);
  run(`assert.equal(companyOf(I["FG-001"]),"B");enterModule("stock");
  companyFilter="B";vw="ls";R();assert($("#v").innerHTML.includes("FG-001"));assert(!$("#v").innerHTML.includes("RM-001"));
- vw="kb";R();assert($("#v").innerHTML.includes("product-thumb"));newProd();assert($("#v").innerHTML.includes("product-create"));assert(!$("#v").innerHTML.includes("class='dlg'"));assert(!MD);for(const key of ["sales","purch"])assert($("#v").innerHTML.includes('data-key="'+key+'" hidden'));assert($("#v").innerHTML.includes("draft-code"));assert($("#v").innerHTML.includes("Product activity"))`);
+ vw="kb";R();assert($("#v").innerHTML.includes("product-thumb"));newProd();assert($("#v").innerHTML.includes("product-create"));assert(!$("#v").innerHTML.includes("class='dlg'"));assert(!MD);assert($("#v").innerHTML.includes('id="draft-save" class="p" type="button" onclick="submitProduct(this.form)"'));for(const key of ["sales","purch"])assert($("#v").innerHTML.includes('data-key="'+key+'" hidden'));assert($("#v").innerHTML.includes("draft-code"));assert($("#v").innerHTML.includes("Product activity"))`);
  await run('uploadPhoto({files:[{type:"image/png",size:2000}]},true)');
  const id=run('createProductRecord({productName:"Test",material:"RM",unit:"nos",custom:"",sp:5,company:"B",code:"9215"});cur');
  run=open();

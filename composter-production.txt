@@ -863,7 +863,7 @@ function productCreatePage(){
  const field=(key,title,type="text",extra="")=>row(title,`<input aria-label="${title}" name="${key}" type="${type}" ${type==="number"?'min="0" step="any"':""} ${extra}>`);
  const pick=(key,title,items,required=true)=>`<select name="${key}" aria-label="${title}" ${required?"required":""}><option value="">Select ${title.toLowerCase()}</option>${items.map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select>`;
  const flag=(key,title)=>`<label><input name="${key}" type="checkbox"> ${title}</label>`;
- return `<form id="product-create" class="inventory-detail" autocomplete="off" onsubmit="event.preventDefault();submitProduct(this)">
+ return `<form id="product-create" class="inventory-detail" autocomplete="off" onsubmit="return false">
  <div class="f"><button type="button" class="a" onclick="cancelProduct()">Products</button> / New product</div>
  <div id="draft-metrics" class="sbr"></div><div class="draft-info" id="draft-info" role="status"></div>
  <section class="product-heading"><div class="product-intro">
@@ -883,7 +883,7 @@ function productCreatePage(){
  <div data-pane="sales" hidden><div class="fm"><div>${field("salePrice","Sales price (₹)","number")}</div></div></div>
  <div data-pane="purch" hidden><div class="fm"><div>${field("vendor","Vendor / job worker")}${field("lt","Lead time (days)","number")}</div></div></div>
  <div data-pane="inv" hidden><div class="fm"><div>${field("mn","Minimum qty","number")}${field("rq","Reorder qty","number")}</div><div>${field("op","Operation")}${row("Quality",flag("qc","Incoming inspection"))}</div></div></div>
- <p id="draft-error" role="alert"></p><div class="f"><button id="draft-save" class="p" type="submit">Create product</button><button type="button" class="a" onclick="cancelProduct()">Cancel</button></div><aside class="chat product-audit" aria-label="Product activity"><h2>Activity</h2><p class="mu">Product details and changes will appear here after creation.</p></aside></form>`;
+ <p id="draft-error" role="alert"></p><div class="f"><button id="draft-save" class="p" type="button" onclick="submitProduct(this.form)">Create product</button><button type="button" class="a" onclick="cancelProduct()">Cancel</button></div><aside class="chat product-audit" aria-label="Product activity"><h2>Activity</h2><p class="mu">Product details and changes will appear here after creation.</p></aside></form>`;
 }
 function draftOverview(key){
  const f=$("#product-create").elements;
@@ -923,6 +923,11 @@ function bindProductDraft(form){
  if(!form.elements)return;
  updateDraftOverview(form);
  $("#draft-metrics").onclick=e=>{const btn=e.target.closest("[data-summary]");if(btn)draftOverview(btn.dataset.summary)};
+ form.onkeydown=e=>{
+  if(e.key==="Enter"&&!e.isComposing&&e.target.matches('input[type="text"],input[type="number"],#draft-name,#draft-code')){
+   e.preventDefault();if(!e.repeat)submitProduct(form);
+  }
+ };
  form.oninput=({target:t})=>{
   const f=form.elements;
   if(t.name==="sp")f.salePrice.value=t.value;
@@ -934,9 +939,15 @@ function bindProductDraft(form){
 }
 function submitProduct(form){
  if(!productDraft||$("#draft-save").disabled)return;
+ const alert=$("#draft-error");
+ alert.textContent="";
+ if(!form.reportValidity()){
+  alert.textContent="Check the highlighted field before creating the product.";
+  return;
+ }
  const data=Object.fromEntries(new FormData(form));
  const error=createProductRecord(data);
- if(error){draftTab("gen");$("#draft-error").textContent=error}
+ if(error){draftTab("gen");alert.textContent=error;alert.scrollIntoView({block:"center"})}
 }
 function createProductRecord(d){
  if(!productDraft)return "Open a new product first.";

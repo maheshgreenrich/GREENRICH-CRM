@@ -85,7 +85,7 @@
     async function flush(){
       if(pending||failed)return;
       pending=true;
-      status.textContent='Saving…';
+      bar.style.display='flex';status.textContent='Saving…';
       try{
         while(next){
           const snapshot=next; next=null;
@@ -97,6 +97,8 @@
           revision=data.revision;
         }
         status.textContent='Saved';
+        const savedRevision=revision;
+        setTimeout(()=>{if(!failed&&!pending&&revision===savedRevision)bar.style.display='none'},2500);
         if(restart&&frame.isConnected){dispose();window.mountComposter(host,{...ctx,entry:current},legacy)}
       }catch(error){fail(error)}
       finally{pending=false}
@@ -141,7 +143,7 @@
     try{
       status.textContent='Loading Composter Production…';
       const [response,{data,error}]=await Promise.all([
-        fetch('./composter-production.txt?v=20261215-material-code-v1&overview=20261216-tabs2'),
+        fetch('./composter-production.txt?v=20261215-material-code-v1&overview=20261216-save3'),
         ctx.db.from(table).select('revision,snapshot').eq('company_id',id).maybeSingle()
       ]);
       if(error)throw error;
