@@ -228,7 +228,14 @@ body #v .inventory-detail:has(.bom-record-head) .w input{max-width:100%;min-widt
 body #v .inventory-detail:has(.bom-record-head) .w + .f{flex-wrap:wrap;gap:8px}
 body #v .inventory-detail:has(.bom-record-head) .w + .f select{flex:1 1 220px;min-width:0;max-width:100%}
 @container(max-width:560px){body #v .inventory-detail .bom-record-actions{width:100%}body #v .inventory-detail .bom-metric{flex:1 1 105px}body #v .inventory-detail .bom-overview-action{flex:1 1 100%}}
-.delete-inventory-product{color:#b42318!important;border-color:#efc5c0!important;background:#fff!important;white-space:nowrap}.delete-inventory-product:hover{background:#fff1f0!important}</style></head><body>
+.delete-inventory-product{color:#b42318!important;border-color:#efc5c0!important;background:#fff!important;white-space:nowrap}.delete-inventory-product:hover{background:#fff1f0!important}#product-create [hidden]{display:none!important}
+#product-create #draft-name{width:100%;font-size:24px!important;font-weight:700;height:50px;margin-bottom:12px}
+#product-create .fr input:not([type=checkbox]),#product-create .fr select,#product-create textarea{width:100%;min-width:0;box-sizing:border-box}
+#product-create textarea{display:block;margin-top:8px}
+#product-create .tb{flex-wrap:wrap;margin-bottom:0}
+#product-create #draft-error{color:#b91c1c}
+#product-create .fm{margin-bottom:16px}
+</style></head><body>
 <div id="top"></div><main id="v"></main><div id="md"></div><div id="ts"></div>
 <script>
 const I={},B={},O={};
@@ -498,9 +505,9 @@ S.grn=S.grn||[];let MD=null,pt="ov";
 const toast=t=>{const e=$("#ts");e.textContent=t;e.className="on";setTimeout(()=>e.className="",4500)};
 const dIn=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
 function modal(title,fields,ok,label,note){MD={title,fields,ok,label:label||"Confirm",note:note||"",err:""};drawM()}
-function drawM(){$("#md").innerHTML=!MD?"":`<div class="ov"><div class="dlg"><h3>${MD.title}</h3>${MD.title==="New product"?'<div id="draft-photo">'+photoControl(MD,true)+'</div>':""}${MD.note?`<p class="mu">${MD.note}</p>`:""}${MD.fields.map((f,i)=>`<label>${f[0]}${f[1]=="select"?`<select id="m${i}">${f[3].map(o=>`<option ${o[0]==f[2]?"selected":""} value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`:`<input id="m${i}" type="${f[1]}" step="any" value="${esc(f[2]??"")}">`}</label>`).join("")}${["New product","Edit material code"].includes(MD.title)?'<p class="mu" id="material-code-preview" aria-live="polite"></p>':""}<p class="no">${MD.err}</p><div class="f"><button class="p" onclick="mOk()">${MD.label}</button><button class="a" onclick="MD=null;drawM()">Cancel</button></div></div></div>`}
+function drawM(){$("#md").innerHTML=!MD?"":`<div class="ov"><div class="dlg"><h3>${MD.title}</h3>${MD.note?`<p class="mu">${MD.note}</p>`:""}${MD.fields.map((f,i)=>`<label>${f[0]}${f[1]=="select"?`<select id="m${i}">${f[3].map(o=>`<option ${o[0]==f[2]?"selected":""} value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`:`<input id="m${i}" type="${f[1]}" step="any" value="${esc(f[2]??"")}">`}</label>`).join("")}${MD.title==="Edit material code"?'<p class="mu" id="material-code-preview" aria-live="polite"></p>':""}<p class="no">${MD.err}</p><div class="f"><button class="p" onclick="mOk()">${MD.label}</button><button class="a" onclick="MD=null;drawM()">Cancel</button></div></div></div>`}
 function updateMaterialCodePreview(){const p=$("#material-code-preview");if(!p||!MD)return;const edit=MD.title==="Edit material code";const type=$("#m"+(edit?0:1)),num=$("#m"+(edit?1:6));p.textContent="Material code: "+(makeMaterialCode(type?.value,num?.value)||"—")}
-document.addEventListener("input",updateMaterialCodePreview);document.addEventListener("change",updateMaterialCodePreview);
+document.addEventListener?.("input",updateMaterialCodePreview);document.addEventListener?.("change",updateMaterialCodePreview);
 function mOk(){const v=MD.fields.map((f,i)=>$("#m"+i).value),e=MD.ok(v);if(e){MD.err=e;drawM();v.forEach((x,i)=>$("#m"+i).value=x);return}lg(MD.title.replace(/<[^>]*>/g,""));MD=null;drawM();R()}
 function adj(c){modal("Adjust stock · "+c,[["Quantity in "+I[c].u+" (+ add / − remove)","number",0]],v=>{const q=parseFloat(v[0]);if(!q)return "Enter a non-zero quantity";if(I[c].s+q<0)return "Stock cannot go negative";I[c].s=N(I[c].s+q);if(I[c].t=="FG"){if(q>0)for(let i=0;i<q;i++)S.sn.push({s:nextSn(c),c,wo:0,st:"In stock"});else{let n=-q;S.sn.slice().reverse().forEach(x=>{if(n>0&&x.c==c&&x.st=="In stock"){S.sn.splice(S.sn.indexOf(x),1);n--}})}}toast("Stock updated")},"Apply")}
 function newMO(c,q0){const so=S.so.filter(s=>s.c==c&&s.st!="Dispatched");
@@ -766,7 +773,7 @@ function productIdentity(x){
  </select></label>${photoControl(x)}</div>`;
 }
 function removePhoto(draft){
- if(draft){delete MD.photo;$("#draft-photo").innerHTML=photoControl(MD,true)}
+ if(draft){delete productDraft.photo;$("#draft-photo").innerHTML=photoControl(productDraft,true)}
  else {delete I[cur].photo;R()}
 }
 async function encodePhoto(file){
@@ -787,16 +794,16 @@ async function encodePhoto(file){
  }finally{image.close()}
 }
 async function uploadPhoto(input,draft){
- const file=input.files[0],target=draft?MD:I[cur],code=cur;
+ const file=input.files[0],target=draft?productDraft:I[cur],code=cur;
  if(!file||!target)return;
  input.disabled=true;
- const submit=draft&&$("#md .dlg button.p");
+ const submit=draft&&$("#draft-save");
  if(submit)submit.disabled=true;
  try{
   const photo=await encodePhoto(file);
-  if(draft?MD!==target:cur!==code||I[code]!==target)return;
+  if(draft?productDraft!==target:cur!==code||I[code]!==target)return;
   target.photo=photo;
-  if(draft)$("#draft-photo").innerHTML=photoControl(MD,true);
+  if(draft)$("#draft-photo").innerHTML=photoControl(productDraft,true);
   else R();
  }catch(error){toast(error.message||"Cannot read this image.")}
  finally{input.disabled=false;input.value="";if(submit)submit.disabled=false}
@@ -826,8 +833,83 @@ function editMaterialCode(c){
   aud(next+" · Material code changed from "+c,[c,next]);cur=next;toast("Material code updated");
  },"Save code");
 }
-function newProd(){modal("New product",[["Product name","text",""],["Material type","select","FG",materialTypes],["Unit of measure","select","nos",uoms().map(u=>[u,u])],["Sales price (₹)","number",0],["New unit (only if it is not in the list)","text",""],["Company","select",companyFilter||crmContext.workspace,companyChoices()],["Code number","text",""]],v=>{
-  if(!v[0].trim())return "Enter product name";if(!productCompanies.some(co=>co.id===v[5]))return "Select a company";const c=makeMaterialCode(v[1],v[6]);if(!c)return "Enter a valid numeric code.";if(I[c]||(S.retiredMaterialCodes||[]).includes(c))return "This material code already exists or is reserved.";companyFilter="";I[c]={companyId:v[5],photo:MD.photo||"",n:v[0].trim(),t:v[1],u:addU(v[4])||v[2],s:0,fc:0,vs:{},sp:+v[3]||0};O[c]={v:"",op:""};if(v[1]!="RM")B[c]=[];ensure();go(c)},"Create")}
+let productDraft=null;
+function newProd(){
+ productDraft={};cur=null;dt=null;tab="inv";R();scrollTo(0,0);
+ $("#draft-name")?.focus();
+}
+function cancelProduct(){productDraft=null;R();scrollTo(0,0)}
+function draftTab(key){
+ document.querySelectorAll("#product-create [data-pane]").forEach(el=>el.hidden=el.dataset.pane!==key);
+ document.querySelectorAll("#product-create [data-key]").forEach(el=>{
+  el.classList.toggle("on",el.dataset.key===key);
+  el.setAttribute("aria-pressed",String(el.dataset.key===key));
+ });
+}
+function productCreatePage(){
+ const field=(key,title,type="text",extra="")=>row(title,`<input aria-label="${title}" name="${key}" type="${type}" ${type==="number"?'min="0" step="any"':""} ${extra}>`);
+ const pick=(key,title,items,required=true)=>`<select name="${key}" aria-label="${title}" ${required?"required":""}><option value="">Select ${title.toLowerCase()}</option>${items.map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select>`;
+ const flag=(key,title)=>`<label><input name="${key}" type="checkbox"> ${title}</label>`;
+ return `<form id="product-create" class="inventory-detail" autocomplete="off" onsubmit="event.preventDefault();submitProduct(this)">
+ <div class="f"><button type="button" class="a" onclick="cancelProduct()">Products</button> / New product</div>
+ <section class="product-heading"><div class="product-intro">
+ <input id="draft-name" aria-label="Product name" placeholder="Product name" name="productName" required>
+ <div class="f">${flag("sl","Sales")}${flag("pu","Purchase")}<span class="mu" id="draft-ref">Reference —</span></div></div>
+ <div class="product-identity"><label>Company${pick("company","Company",companyChoices())}</label><div id="draft-photo">${photoControl(productDraft,true)}</div></div></section>
+ <div class="tb">${[["gen","General Information"],["sales","Sales"],["purch","Purchase"],["inv","Inventory"]].map(([k,l])=>`<button type="button" data-key="${k}" class="${k==="gen"?"on":""}" aria-pressed="${k==="gen"}" onclick="draftTab('${k}')">${l}</button>`).join("")}</div>
+ <div data-pane="gen"><div class="fm"><div>
+ ${row("Material type",pick("material","Material type",materialTypes))}
+ ${field("code","Code number","text",'required inputmode="numeric" pattern="[0-9]{1,12}"')}
+ ${row("Unit of Measure",pick("unit","Unit of measure",uoms().map(u=>[u,u]),false))}
+ ${field("custom","New unit")}${row("Track Inventory",flag("tk","Track inventory"))}
+ ${field("qty","Quantity On Hand","number")}
+ </div><div>${field("sp","Sales price (₹)","number")}${field("cs","Cost (₹)","number")}
+ ${field("hsn","HSN code")}${field("gst","GST %","number",'max="100"')}</div></div>
+ <label>Internal notes<textarea name="nt" rows="3"></textarea></label></div>
+ <div data-pane="sales" hidden><div class="fm"><div>${field("salePrice","Sales price (₹)","number")}</div></div></div>
+ <div data-pane="purch" hidden><div class="fm"><div>${field("vendor","Vendor / job worker")}${field("lt","Lead time (days)","number")}</div></div></div>
+ <div data-pane="inv" hidden><div class="fm"><div>${field("mn","Minimum qty","number")}${field("rq","Reorder qty","number")}</div><div>${field("op","Operation")}${row("Quality",flag("qc","Incoming inspection"))}</div></div></div>
+ <p id="draft-error" role="alert"></p><div class="f"><button id="draft-save" class="p" type="submit">Create product</button><button type="button" class="a" onclick="cancelProduct()">Cancel</button></div></form>`;
+}
+function bindProductDraft(form){
+ form.oninput=({target:t})=>{
+  const f=form.elements;
+  if(t.name==="sp")f.salePrice.value=t.value;
+  if(t.name==="salePrice")f.sp.value=t.value;
+  if(t.name==="qty"&&+t.value>0)f.tk.checked=true;
+  if(t.name==="salePrice"&&t.value)f.sl.checked=true;
+  if(["vendor","lt"].includes(t.name)&&t.value)f.pu.checked=true;
+  $("#draft-ref").textContent="Reference "+(makeMaterialCode(f.material.value,f.code.value)||"—");
+ };
+ form.addEventListener?.("invalid",e=>{const pane=e.target.closest("[data-pane]");if(pane)draftTab(pane.dataset.pane)},true);
+}
+function submitProduct(form){
+ if(!productDraft||$("#draft-save").disabled)return;
+ const data=Object.fromEntries(new FormData(form));
+ const error=createProductRecord(data);
+ if(error){draftTab("gen");$("#draft-error").textContent=error}
+}
+function createProductRecord(d){
+ if(!productDraft)return "Open a new product first.";
+ const c=makeMaterialCode(d.material,d.code),q=Number(d.qty||0);
+ if(!d.productName.trim())return "Enter product name.";
+ if(!productCompanies.some(co=>co.id===d.company))return "Select a company.";
+ if(!c)return "Enter a material type and numeric code.";
+ if(I[c]||(S.retiredMaterialCodes||[]).includes(c))return "This material code already exists or is reserved.";
+ if(/[<>&"']/.test(d.custom))return "Use plain text for the unit.";
+ if(!d.custom.trim()&&!d.unit)return "Choose a unit or enter a new unit.";
+ if(q&&!d.tk)return "Enable inventory tracking for opening stock.";
+ if(d.material==="FG"&&q>100000)return "Opening quantity exceeds 100,000 individual serial numbers.";
+ if(d.material==="FG"&&!Number.isSafeInteger(q))return "Finished goods need a whole quantity.";
+ if(!Number.isFinite(q)||q<0)return "Enter a valid opening quantity.";
+ track("Opening stock · "+c,()=>{
+  I[c]={companyId:d.company,photo:productDraft.photo||"",n:d.productName.trim(),t:d.material,u:addU(d.custom)||d.unit,s:N(q),fc:0,vs:{},
+   sl:!!d.sl,pu:!!d.pu,tk:!!d.tk,qc:!!d.qc,sp:+d.sp||0,cs:+d.cs||0,mn:+d.mn||0,rq:+d.rq||0,lt:+d.lt||0,hsn:d.hsn||"",gst:d.gst?+d.gst:0,nt:d.nt||""};
+  O[c]={v:d.vendor||"",op:d.op||""};if(d.material!=="RM")B[c]=[];
+  if(d.material==="FG")for(let i=1;i<=q;i++)S.sn.push({s:c+"-"+String(i).padStart(4,"0"),c,wo:0,st:"In stock"});
+ });
+ productDraft=null;companyFilter="";ensure();lg("New product · "+c);go(c);
+}
 // Recoverable bulk removal: keep historical SKU references and physical balances intact.
 const inventoryAdmin=()=>/^(admin|administrator)$/i.test(String(crmContext.role||"").trim());
 const activeInventory=c=>!I[c].archived;
@@ -1396,11 +1478,17 @@ function R(){ensure();if(dt&&(dt.app!=app||dt.tab!=tab))dt=null;
  }
  $("#top").innerHTML=`<div class="mn">${APPS[app][1].map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';cur=null;curMO=null;dt=null;R()">${l}</button>`).join("")}</div>`;
   hz();LA=null;
- $("#v").innerHTML=dt?DTL():((tab==="inv"&&!cur&&!window.renderDesk||tab==="dp"||tab==="buy"&&SUB.buy!=="po")?summaryCards(app):"")+V[tab]();save();
+ const creating=productDraft&&tab==="inv"&&!cur&&!dt;
+ if(creating){
+  if(!$("#v").innerHTML.includes('id="product-create"')){
+   $("#v").innerHTML=productCreatePage();bindProductDraft($("#product-create"));
+  }
+ }else{productDraft=null;
+ $("#v").innerHTML=dt?DTL():((tab==="inv"&&!cur&&!window.renderDesk||tab==="dp"||tab==="buy"&&SUB.buy!=="po")?summaryCards(app):"")+V[tab]();save();}
  if(window.renderDesk){
-  const catalog=tab==="inv"&&!cur&&!dt;
+  const catalog=!creating&&tab==="inv"&&!cur&&!dt;
   const name=({mo:"Manufacturing orders",wo:"Work orders",jw:"Job work",pr:"Requisitions",po:"Purchase orders",grn:"Goods receipts",mvl:"Stock moves",ven:"Vendors",bom:"Bills of materials",ncr:"Quality checks",scr:"Scrap"})[SUB[tab]||tab]||APPS[app][0];
-  window.renderDesk({name,catalog,isList:!dt&&!cur&&!curMO&&tab!=="dash",I,keys:deskProducts,company:c=>companyLabel(companyOf(I[c])),low,net,filter:pf,
+  window.renderDesk({name,catalog,isList:!creating&&!dt&&!cur&&!curMO&&tab!=="dash",I,keys:deskProducts,company:c=>companyLabel(companyOf(I[c])),low,net,filter:pf,
    scope:catalog?Object.keys(I).filter(c=>activeInventory(c)&&(!companyFilter||companyOf(I[c])===companyFilter)):[],
    set:(id,reset)=>{pf=id;pq="";if(reset)companyFilter="";R()},
    open:(c,t)=>{cur=c;pt=t;tab="inv";R();scrollTo(0,0)},

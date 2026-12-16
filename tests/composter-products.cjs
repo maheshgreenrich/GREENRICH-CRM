@@ -10,7 +10,7 @@ function open(){
   productionContext:{workspace:'A',companies:[{id:'A',name:'Alpha'},{id:'B',name:'Beta'}],name:'Test user',role:'Admin'},
   productionStore:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},
   createImageBitmap:async()=>({width:960,height:480,close(){}}),
-  document:{querySelector:s=>elements[s]??={style:{},classList:{add(){},remove(){}},focus(){}},
+  document:{addEventListener(){},querySelector:s=>elements[s]??={style:{},classList:{add(){},remove(){}},focus(){}},
    createElement:()=>({getContext:()=>({drawImage(){},fillRect(){}}),toDataURL(){assert.equal(this.width,480);assert.equal(this.height,240);return photo}})}
  });
  context.window=context;
@@ -55,9 +55,9 @@ function open(){
  assert.equal(run('I["FG-001"].photo'),photo);
  run(`assert.equal(companyOf(I["FG-001"]),"B");enterModule("stock");
  companyFilter="B";vw="ls";R();assert($("#v").innerHTML.includes("FG-001"));assert(!$("#v").innerHTML.includes("RM-001"));
- vw="kb";R();assert($("#v").innerHTML.includes("product-thumb"));newProd();assert.equal(MD.fields[5][0],"Company")`);
+ vw="kb";R();assert($("#v").innerHTML.includes("product-thumb"));newProd();assert($("#v").innerHTML.includes("product-create"));assert(!$("#v").innerHTML.includes("class='dlg'"));assert(!MD)`);
  await run('uploadPhoto({files:[{type:"image/png",size:2000}]},true)');
- const id=run('MD.ok(["Test","RM","nos",5,"","B"]);cur');
+ const id=run('createProductRecord({productName:"Test",material:"RM",unit:"nos",custom:"",sp:5,company:"B",code:"9215"});cur');
  run=open();
  run(`assert(productActivity("SFG-001").includes("second → value"));
  assert(productActivity("FG-001").includes("Product image"));
