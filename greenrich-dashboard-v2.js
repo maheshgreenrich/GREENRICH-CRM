@@ -35,6 +35,19 @@
  const has=id=>visible.includes(id)&&userCan(ACCESS[id]);
  const note=msg=>'<div class="gr2-empty">'+e(msg)+'</div>';
  const label=(name,value)=>'<div class="gr2-mini"><span>'+e(name)+'</span><strong>'+e(value)+'</strong></div>';
+ const noResults=(what,period)=>'<div class="gr-none"><strong>No '+what+' match these filters</strong>'+
+   (period==='all'?'Review the dashboard filters above.':'<button type="button" data-gr2-quick="all">Show all dates on dashboard</button>')+'</div>';
+ const breakdown=(rows,total,share=false)=>'<ul class="gr-breaks">'+rows.map(([key,n])=>{
+   const percent=100*n/total;
+   return '<li><span>'+e(key)+'</span><b>'+fmt(n)+'</b>'+(share?'<small>'+percent.toFixed(1)+'%</small>':'')+
+     '<div aria-hidden="true"><i style="width:'+percent+'%"></i></div></li>';
+ }).join('')+'</ul>';
+ function orderBands(values){
+   if(!values.length)return note('Order values unavailable');
+   const bands=charts.bins(values);
+   const price=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
+   return breakdown(bands.map(({lo,hi,count},i)=>[lo===hi?price(lo):price(lo)+(i===bands.length-1?' – ':' – under ')+price(hi),count]),values.length);
+ }
  const panel=(id,subtitle,inner,extra='')=>'<section class="gr2-panel gr2-panel-'+e(id)+'" data-widget="'+e(id)+'"><div class="gr2-panel-title"><div><small>'+e(LABELS[id]||id)+'</small><h3>'+e({
   day_sales:'Revenue trend',channel_sales:'Sales by channel',sales:'Sales overview',company_sales:'Company performance',
   leads:'Lead sources',conversion:'Lead stage distribution',salespeople:'Salesperson performance',
@@ -306,23 +319,31 @@
   const content={
    day_sales:()=>panel('day_sales','Interactive revenue analytics · hover or focus any date for exact values',trend(sale,f.from,f.to,f.period,previousRevenue,orderCount)),
    channel_sales:()=>panel('channel_sales','Interactive channel mix · revenue and order distribution',channelChart(sale)),
-   sales:()=>panel('sales','Filtered sales orders and amount',label('Revenue',money(sum(sale,'total')))+label('Order count',fmt(orderCount))+label('Units sold',fmt(sum(sale,s=>s.qty||s.quantity)))+label('Average order',orderCount?money(sum(sale,'total')/orderCount):'₹0')+'<h4 class="gr3-subheading">Order value distribution</h4>'+charts.histogram(charts.orderTotals(sale))),
+   sales:()=>panel('sales','Order totals for the selected filters',
+     '<div class="gr-summary">'+label('Revenue',money(sum(sale,'total')))+label('Average order',orderCount?money(sum(sale,'total')/orderCount):'—')+
+     label('Order count',fmt(orderCount))+label('Units sold',fmt(sum(sale,s=>s.qty||s.quantity)))+'</div>'+
+     (orderCount?'<h4 class="gr-breakdown">Orders by value</h4>'+orderBands(charts.orderTotals(sale)):noResults('orders',f.period))),
    company_sales:()=>panel('company_sales','Both GreenRich companies · order values',columns(group(sale,s=>company(s.company_id),s=>s.total),money)),
-   leads:()=>panel('leads','Lead creation date · recorded marketing source',
-     charts.series(charts.daily(f.leads,l=>dateKey(l.created_at||l.date),()=>1,f.from,f.to),{yLabel:'New leads',xLabel:'Date'})+'<div class="gr2-split"><div><h4>Enquiries by source</h4>'+listBars(bySource,C,fmt,9)+'</div><div><h4>Product enquiries</h4>'+
-     listBars(group(f.leads,l=>records.products.find(p=>p.id===l.product_id&&p.company_id===l.company_id)?.name||l.product_interest||l.product_id||'Unspecified'),C,fmt,7)+'</div></div>',
-     'Sources and product interests from accessible lead records'),
+   leads:()=>panel('leads',f.leads.length?fmt(f.leads.length)+' leads by creation date':'Enquiries by source and product',
+     !f.leads.length?noResults('leads',f.period):
+     (new Set(f.leads.map(l=>dateKey(l.created_at||l.date))).size>1?charts.series(charts.daily(f.leads,l=>dateKey(l.created_at||l.date),()=>1,f.from,f.to),{yLabel:'New leads',xLabel:'Date'}):'')+'<div class="gr-sources"><div><h4>Enquiries by source</h4>'+listBars(bySource,C,fmt,9)+'</div><div><h4>Product enquiries</h4>'+
+     listBars(group(f.leads,l=>records.products.find(p=>p.id===l.product_id&&p.company_id===l.company_id)?.name||l.product_interest||l.product_id||'Unspecified'),C,fmt,7)+'</div></div>'),
+
    conversion:()=>panel('conversion','Stages and customer conversions',donut(stageCounts)+label('Conversion rate',pct(won.length,f.leads.length))+label('Won leads',fmt(won.length))),
    salespeople:()=>panel('salespeople','Won leads versus assigned enquiries',owned.length?'<div class="gr2-leader">'+owned.map((p,i)=>'<div><span class="gr2-place">'+(i+1)+'</span><span class="gr2-person">'+e(p.name)+'</span><div class="gr2-leader-track"><i style="width:'+Math.round(100*p.won/Math.max(1,p.all))+'%"></i></div><strong>'+fmt(p.won)+' / '+fmt(p.all)+'<small>'+money(p.orderValue)+'</small></strong></div>').join('')+'</div>':note('No assigned leads in this period')),
    telecaller:()=>{const calls=f.leads.filter(l=>/telecall|telephone|phone call/i.test(l.source||'')||/telecall/i.test(staff.find(p=>p.id===l.assigned_to)?.role||''));return panel('telecaller','Source or owner identified as telecalling',label('Telecalling leads',fmt(calls.length))+label('Won',fmt(calls.filter(l=>l.stage==='Won').length))+label('Conversion',pct(calls.filter(l=>l.stage==='Won').length,calls.length))+label('Calls today','Not tracked')+listBars(group(calls,l=>staff.find(p=>p.id===l.assigned_to)?.full_name||'Unassigned'),C,fmt,6),'Calls today remain Not tracked until a call-log or dialer integration is connected.')},
-   attendance:()=>panel('attendance','Recorded attendance in the selected date range',donut(group(f.attendance,a=>a.status||'Unknown'))+label('Entries',fmt(f.attendance.length))+(errors.attendance?note('Attendance is unavailable for this account: '+errors.attendance):''),'Attendance is employee-based, not attributed to a company.'),
+   attendance:()=>panel('attendance','Employee records across companies',
+     (f.attendance.length?'<h4 class="gr-breakdown">'+fmt(f.attendance.length)+' attendance entries</h4>'+
+       breakdown(group(f.attendance,a=>a.status||'Unknown').map(([key,n])=>[key.replaceAll('_',' ').toLowerCase(),n]),f.attendance.length,true)
+       :errors.attendance?'':noResults('attendance records',f.period))+
+     (errors.attendance?note('Attendance is unavailable for this account: '+errors.attendance):'')),
    customers:()=>panel('customers','Shared customer directory · linked-company scope',label('Customers',fmt(f.customers.length))+label('New in period',fmt(f.customers.filter(c=>inRange(c.created_at,f.from,f.to)).length))+charts.pie(group(f.customers,c=>c.type||'Unspecified'))),
    followups:()=>panel('followups','Scheduled dates · overdue and due now',label('Due / overdue',fmt(due.length))+label('Scheduled in range',fmt(f.followups.length))+
      (f.followups.length?'<div class="gr2-activity">'+f.followups.slice().sort((a,b)=>new Date(a.next_followup_at)-new Date(b.next_followup_at)).slice(0,6).map(l=>'<div><span class="gr2-dot"></span><div><strong>'+e(l.contact||l.title||'Lead')+'</strong><small>'+e(l.stage||'')+' · '+e(dateKey(l.next_followup_at))+'</small></div><b>'+e(new Date(l.next_followup_at).getTime()<=Date.now()?'Due':'Upcoming')+'</b></div>').join('')+'</div>':note('No follow-ups in this period'))),
    order_status:()=>panel('order_status','Pending, approved and cancelled orders',donut([['Approved',approved.length],['Pending',pending.length],['Cancelled / returned',f.sales.filter(s=>['Cancelled','Returned'].includes(s.status)).length]])),
    dispatch:()=>panel('dispatch','Latest recorded delivery and courier stages',listBars(group(f.dispatch,d=>d.status||'Pending'),C,fmt,8)+label('Total dispatch orders',fmt(f.dispatch.length))),
-   stock:()=>panel('stock','Current stock · date filters do not change stock snapshot',label('Products',fmt(f.products.length))+label('Low stock (≤5)',fmt(f.products.filter(p=>p.stock!=null&&number(p.stock)<=5).length))+
-     charts.scatter(f.products)+'<h4 class="gr3-subheading">Lowest stock products</h4>'+listBars(f.products.slice().sort((a,b)=>number(a.stock)-number(b.stock)).slice(0,7).map(p=>[p.name||p.sku||'Product',number(p.stock)]),C,fmt,7)),
+   stock:()=>panel('stock','Current inventory across selected products','<div class="gr-summary">'+label('Products',fmt(f.products.length))+label('Low stock (≤5)',fmt(f.products.filter(p=>charts.hasStock(p)&&Number(p.stock)<=5).length))+'</div>'+
+     charts.scatter(f.products)),
    recent:()=>panel('recent','Recent orders matching the selected filters',sale.length?'<div class="gr2-table-wrap"><table class="gr2-table"><thead><tr><th>Sales order ID</th><th>Customer</th><th>Company</th><th>Channel</th><th>Date</th><th>Status</th><th>Value</th></tr></thead><tbody>'+sale.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,12).map(s=>'<tr><td><strong>'+e(s.internal_order_id||s.order_id||s.id)+'</strong></td><td>'+e(s.customer_name||'—')+'</td><td>'+e(company(s.company_id))+'</td><td>'+e(s.channel_name||'—')+'</td><td>'+e(dateKey(s.date))+'</td><td><span class="gr2-status">'+e(s.status||'Recorded')+'</span></td><td><b>'+e(money(s.total))+'</b></td></tr>').join('')+'</tbody></table></div>':note('No matching sales orders')),
    accounts:()=>panel('accounts','Accounting ledger connection status',note('Accounts ledger tables are not installed. Receivables, payables and cash balances cannot be reported yet.'),'Connect and authorize the Accounts posting tables to enable verified financial figures.')
   };

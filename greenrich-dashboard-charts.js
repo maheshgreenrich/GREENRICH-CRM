@@ -36,7 +36,28 @@
  function orderTotals(rows){const m=new Map();for(const r of rows){const key=r.company_id+'|'+(r.internal_order_id||r.order_id||r.id);m.set(key,(m.get(key)||0)+(Number(r.total)||0))}return [...m.values()].filter(v=>Number.isFinite(v)&&v>=0)}
  function bins(values){if(!values.length)return [];const lo=Math.min(...values),hi=Math.max(...values);if(lo===hi)return [{lo,hi,count:values.length}];const n=Math.min(6,Math.max(2,Math.ceil(Math.sqrt(values.length)))),width=(hi-lo)/n,rows=Array.from({length:n},(_,i)=>({lo:lo+i*width,hi:lo+(i+1)*width,count:0}));for(const v of values)rows[Math.min(n-1,Math.floor((v-lo)/width))].count++;return rows}
  function histogram(values){const rows=bins(values);if(!rows.length)return empty();const max=Math.max(1,...rows.map(r=>r.count)),width=472/rows.length;let body=axes(max,'Order value (₹)','Number of orders');rows.forEach((r,i)=>{body+='<rect x="'+(64+i*width+1)+'" y="'+(225-r.count/max*180)+'" width="'+(width-2)+'" height="'+(r.count/max*180)+'" rx="5" fill="#2355c6" tabindex="0" role="button" data-gr3-tooltip="'+esc(exact(r.lo)+' – '+exact(r.hi)+' · '+r.count+' orders')+'" aria-label="'+esc(exact(r.lo)+' to '+exact(r.hi)+': '+r.count+' orders')+'"><title>'+esc(exact(r.lo)+' to '+exact(r.hi)+': '+r.count+' orders')+'</title></rect>';body+=text(64+i*width+width/2,247,fmt(r.lo))});return svg('Order value distribution',body)+table(['From ₹ (inclusive)','To ₹ (last inclusive)','Orders'],rows.map(r=>[exact(r.lo),exact(r.hi),r.count]));}
- function scatter(products){const rows=products.filter(p=>p.price!=null&&p.price!==''&&p.stock!=null&&p.stock!==''&&Number.isFinite(Number(p.price))&&Number.isFinite(Number(p.stock))&&Number(p.price)>=0&&Number(p.stock)>=0);if(rows.length<2)return empty();const maxX=Math.max(1,...rows.map(p=>Number(p.price))),maxY=Math.max(1,...rows.map(p=>Number(p.stock)));let body=axes(maxY,'Product price (₹)','Available stock (units)');[0,1,2,3,4].forEach(i=>body+=text(64+i*118,247,fmt(maxX*i/4),i===0?'start':i===4?'end':'middle'));for(const p of rows){body+='<circle cx="'+(64+Number(p.price)/maxX*472)+'" cy="'+(225-Number(p.stock)/maxY*180)+'" r="6" fill="'+(Number(p.stock)<=5?'#d97706':'#2355c6')+'" fill-opacity=".75" stroke="#fff" tabindex="0" role="button" data-gr3-tooltip="'+esc((p.name||p.sku||'Product')+' · ₹'+exact(p.price)+' · '+exact(p.stock)+' in stock')+'" aria-label="'+esc((p.name||p.sku||'Product')+' · ₹'+exact(p.price)+' · '+exact(p.stock)+' in stock')+'"><title>'+esc((p.name||p.sku||'Product')+' · ₹'+exact(p.price)+' · '+exact(p.stock)+' in stock')+'</title></circle>'}return svg('Product price versus current stock',body)+'<p class="gr3-caption">Each dot is a product. Amber indicates stock of 5 or fewer. Products without price or stock are excluded.</p>'+table(['Product','Price ₹','Stock'],rows.map(p=>[p.name||p.sku,exact(p.price),exact(p.stock)]));}
+ function hasStock(p){
+   return p.stock!=null && String(p.stock).trim()!=='' && Number.isFinite(Number(p.stock)) && Number(p.stock)>=0;
+ }
+ function scatter(products){
+   const rows=products.filter(hasStock).sort((a,b)=>a.stock-b.stock);
+   if(!rows.length)return '<p class="gr3-caption">No stock quantities available for these products.</p>';
+   const max=rows.reduce((n,p)=>Math.max(n,Number(p.stock)),1);
+   const price=p=>p.price!=null&&String(p.price).trim()!==''&&Number.isFinite(Number(p.price))&&Number(p.price)>=0?'₹'+exact(p.price):'Price unavailable';
+   const name=p=>p.name||p.sku||'Product';
+   const item=p=>{
+     const qty=Number(p.stock),state=qty===0?'out':qty<=5?'low':'ok';
+     return '<li data-level="'+state+'"><div><strong>'+esc(name(p))+'</strong><span>'+price(p)+'</span></div>'+
+       '<div class="gr-stock-meter"><div aria-hidden="true"><i style="width:'+qty/max*100+'%"></i></div>'+
+       '<b>'+exact(qty)+(qty===1?' unit':' units')+'</b></div>'+
+       (state==='ok'?'':'<em>'+(qty===0?'Out of stock':'Low stock')+'</em>')+'</li>';
+   };
+   return '<div class="gr-stock-view"><h4>Stock by product</h4><p>Lowest stock first · Unit prices in ₹</p>'+
+     '<ol>'+rows.slice(0,7).map(item).join('')+'</ol>'+
+     (rows.length>7?'<details><summary>Show '+(rows.length-7)+' more products</summary><ol start="8">'+rows.slice(7).map(item).join('')+'</ol></details>':'')+
+     (rows.length<products.length?'<p>Stock unavailable for '+(products.length-rows.length)+' of '+products.length+' products.</p>':'')+
+     table(['Product','Unit price','Stock'],rows.map(p=>[name(p),price(p),exact(p.stock)]))+'</div>';
+ }
 
  /* The revenue chart is intentionally separate from generic green/blue charts.
     It keeps all data sourced from authorized CRM sales, never sample values. */
@@ -87,5 +108,5 @@
 
  const paths={sales:'M4 19V5m0 14h16M8 15l4-5 4 2 4-7',customers:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 0a4 4 0 0 1 0 8',stock:'M3 7l9-4 9 4v10l-9 4-9-4V7m0 0 9 4 9-4m-9 4v10',followups:'M12 8v5l3 2M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20',conversion:'M3 4h18l-7 8v7l-4 2v-9L3 4',attendance:'M5 4h14v17H5V4m4-2v4m6-4v4m-7 8 3 3 5-6',dispatch:'M3 5h11v12H3V5m11 5h4l3 4v3h-7M7 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4m10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4'};
  const icon=id=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[id]||paths[({day_sales:'sales',company_sales:'sales',channel_sales:'sales',leads:'customers',salespeople:'customers',telecaller:'customers',recent:'attendance',order_status:'attendance',accounts:'sales'})[id]]||paths.sales)+'"/></svg>';
- window.GreenRichDashboardCharts={series,revenueTrend,daily,pie,scatter,histogram,bins,orderTotals,icon};
+ window.GreenRichDashboardCharts={series,revenueTrend,daily,pie,scatter,hasStock,histogram,bins,orderTotals,icon};
 })();
