@@ -86,7 +86,7 @@ function open(){
  confirmInventoryRemoval(deskProducts,true);$("#m0").value="DELETE";mOk();assert(deskProducts.length>0);
  $("#m0").value="DELETE "+deskProducts.length;mOk();assert.equal(deskProducts.length,0);
  assert.equal(JSON.stringify([B,S.mv,S.so,S.mo,S.po,I["FG-101"].s,I["FG-103"].s]),baseline);`);
- run=open();run(`enterModule("stock");assert.equal(deskProducts.length,0);restoreInventoryProduct();$("#m0").value="FG-101";mOk();assert.deepEqual([...deskProducts],["FG-101"]);
+ run=open();run(`enterModule("stock");assert.equal(deskProducts.length,0);assert(!$("#v").innerHTML.includes("Deleted products ("));restoreInventoryProduct();$("#m0").value="FG-101";mOk();assert.deepEqual([...deskProducts],["FG-101"]);
  crmContext.role="Employee";deleteInventoryProduct("FG-101");assert(activeInventory("FG-101"));assert(!MD);`);
  console.log('Product creation, company, image handling and reload passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

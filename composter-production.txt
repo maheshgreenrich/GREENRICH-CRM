@@ -992,7 +992,7 @@ function confirmInventoryRemoval(codes,bulk){
  (sales.length?'<b>Open sales orders will remain active.</b><br>':'')+
  (crmContext.demandError?'Sales order status unavailable.<br>':'')+
  (parents.length?'<b>Used in '+parents.length+' bill(s) of materials. Component links remain.</b><br>':'')+
- 'Orders, stock balances and history are kept. Codes stay reserved. Use Deleted products to restore.';
+ 'Orders, stock balances and history are kept. Codes stay reserved.';
  const phrase="DELETE "+keys.length;
  modal(bulk?"Delete shown products":"Delete Inventory · "+esc(keys[0]),bulk?[["Type "+phrase+" to confirm","text",""]]:[],v=>{
   if(bulk&&v[0].trim()!==phrase)return "Type "+phrase+" to confirm.";
@@ -1017,9 +1017,8 @@ function restoreInventoryProduct(){
 }
 function inventoryActions(cs){
  if(!inventoryAdmin())return "";
- const count=deletedProducts().length;
+ if(!cs.length)return "";
  return '<div class="f" style="justify-content:flex-end;flex-wrap:wrap;margin:8px 0">'+
- (count?'<button class="a" onclick="restoreInventoryProduct()">Deleted products ('+count+')</button>':'')+
  (cs.length&&cs.every(canManageInventory)?'<button class="a delete-inventory-product" onclick="confirmInventoryRemoval(deskProducts,true)">Delete shown ('+cs.length+')</button>':'')+'</div>';
 }
 
