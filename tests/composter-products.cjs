@@ -73,5 +73,20 @@ function open(){
  assert.equal(open()('I["FG-001"].photo'),undefined);
  assert.equal(open()('I["'+id+'"].photo'),photo);
  await assert.rejects(run('encodePhoto({type:"text/plain"})'));
+
+ run=open();
+ run(`enterModule("stock");crmContext.demand=[{sku:"FG-103",workspace:"A",done:false,q:1}];
+ const baseline=JSON.stringify([B,S.mv,S.so,S.mo,S.po,I["FG-101"].s,I["FG-103"].s]);
+ const prior=I["FG-103"].sl;
+ deleteInventoryProduct("FG-103");assert(MD.note.includes("Open sales orders"));assert(activeInventory("FG-103"));mOk();
+ assert(!deskProducts.includes("FG-103"));
+ restoreInventoryProduct();$("#m0").value="FG-103";mOk();assert.equal(I["FG-103"].sl,prior);
+ deleteInventoryProduct("FG-101");assert(MD.note.includes("bill(s) of materials"));mOk();
+ assert(!activeInventory("FG-101"));assert(activeInventory("FG-103"));
+ confirmInventoryRemoval(deskProducts,true);$("#m0").value="DELETE";mOk();assert(deskProducts.length>0);
+ $("#m0").value="DELETE "+deskProducts.length;mOk();assert.equal(deskProducts.length,0);
+ assert.equal(JSON.stringify([B,S.mv,S.so,S.mo,S.po,I["FG-101"].s,I["FG-103"].s]),baseline);`);
+ run=open();run(`enterModule("stock");assert.equal(deskProducts.length,0);restoreInventoryProduct();$("#m0").value="FG-101";mOk();assert.deepEqual([...deskProducts],["FG-101"]);
+ crmContext.role="Employee";deleteInventoryProduct("FG-101");assert(activeInventory("FG-101"));assert(!MD);`);
  console.log('Product creation, company, image handling and reload passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
