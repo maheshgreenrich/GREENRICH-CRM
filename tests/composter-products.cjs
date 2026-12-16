@@ -55,7 +55,7 @@ function open(){
  assert.equal(run('I["FG-001"].photo'),photo);
  run(`assert.equal(companyOf(I["FG-001"]),"B");enterModule("stock");
  companyFilter="B";vw="ls";R();assert($("#v").innerHTML.includes("FG-001"));assert(!$("#v").innerHTML.includes("RM-001"));
- vw="kb";R();assert($("#v").innerHTML.includes("product-thumb"));newProd();assert($("#v").innerHTML.includes("product-create"));assert(!$("#v").innerHTML.includes("class='dlg'"));assert(!MD)`);
+ vw="kb";R();assert($("#v").innerHTML.includes("product-thumb"));newProd();assert($("#v").innerHTML.includes("product-create"));assert(!$("#v").innerHTML.includes("class='dlg'"));assert(!MD);for(const key of ["sales","purch"])assert($("#v").innerHTML.includes('data-key="'+key+'" hidden'));assert($("#v").innerHTML.includes("draft-code"));assert($("#v").innerHTML.includes("Product activity"))`);
  await run('uploadPhoto({files:[{type:"image/png",size:2000}]},true)');
  const id=run('createProductRecord({productName:"Test",material:"RM",unit:"nos",custom:"",sp:5,company:"B",code:"9215"});cur');
  run=open();
@@ -64,6 +64,11 @@ function open(){
  assert(!productActivity("FG-001").includes("base64"));`);
  assert.equal(run('I["'+id+'"].photo'),photo);
  assert.equal(run('I["'+id+'"].companyId'),'B');
+ const activity=run('productActivity("RM-9215")');
+ for(const label of ['Reference','Product created','Sales price','Company','Product image'])assert(activity.includes(label));
+ assert(!activity.includes('base64'));
+ run('go("RM-9215");setP("sp",17)');
+ assert(open()('AUD.some(e=>e.ks.includes("RM-9215")&&e.change?.field==="Sales price"&&e.change.before==="5"&&e.change.after==="17")'));
  run('go("FG-001");removePhoto(false)');
  assert.equal(open()('I["FG-001"].photo'),undefined);
  assert.equal(open()('I["'+id+'"].photo'),photo);

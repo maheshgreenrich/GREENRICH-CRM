@@ -229,7 +229,19 @@ body #v .inventory-detail:has(.bom-record-head) .w + .f{flex-wrap:wrap;gap:8px}
 body #v .inventory-detail:has(.bom-record-head) .w + .f select{flex:1 1 220px;min-width:0;max-width:100%}
 @container(max-width:560px){body #v .inventory-detail .bom-record-actions{width:100%}body #v .inventory-detail .bom-metric{flex:1 1 105px}body #v .inventory-detail .bom-overview-action{flex:1 1 100%}}
 .delete-inventory-product{color:#b42318!important;border-color:#efc5c0!important;background:#fff!important;white-space:nowrap}.delete-inventory-product:hover{background:#fff1f0!important}#product-create [hidden]{display:none!important}
-#product-create #draft-name{width:100%;font-size:24px!important;font-weight:700;height:50px;margin-bottom:12px}
+
+body #v #product-create .product-heading{grid-template-columns:minmax(0,500px) minmax(0,460px);justify-content:start;gap:clamp(18px,4vw,64px)}
+body #v #product-create .product-identity{grid-template-columns:minmax(0,320px) auto;gap:16px}
+#product-create #draft-name{width:100%;box-sizing:border-box;font-size:20px!important;font-weight:650;height:44px}
+#product-create #draft-code{width:108px;height:36px;box-sizing:border-box}
+#product-create .draft-reference{flex-wrap:wrap;font-weight:600}
+#product-create .draft-reference span{color:var(--pr)}
+#product-create .draft-info{margin:8px 0;padding:12px;background:#eff4ff;border-radius:8px}
+#product-create .draft-info:empty{display:none}
+#product-create .sbr button:disabled{opacity:.6;cursor:default}
+@container(max-width:860px){body #v #product-create .product-heading{grid-template-columns:1fr;gap:8px}body #v #product-create .product-intro{max-width:500px}}
+@container(max-width:430px){body #v #product-create .product-identity{grid-template-columns:1fr}}
+
 #product-create .fr input:not([type=checkbox]),#product-create .fr select,#product-create textarea{width:100%;min-width:0;box-sizing:border-box}
 #product-create textarea{display:block;margin-top:8px}
 #product-create .tb{flex-wrap:wrap;margin-bottom:0}
@@ -840,6 +852,7 @@ function newProd(){
 }
 function cancelProduct(){productDraft=null;R();scrollTo(0,0)}
 function draftTab(key){
+ if(document.querySelector('#product-create [data-key="'+key+'"]')?.hidden)key="gen";
  document.querySelectorAll("#product-create [data-pane]").forEach(el=>el.hidden=el.dataset.pane!==key);
  document.querySelectorAll("#product-create [data-key]").forEach(el=>{
   el.classList.toggle("on",el.dataset.key===key);
@@ -852,14 +865,15 @@ function productCreatePage(){
  const flag=(key,title)=>`<label><input name="${key}" type="checkbox"> ${title}</label>`;
  return `<form id="product-create" class="inventory-detail" autocomplete="off" onsubmit="event.preventDefault();submitProduct(this)">
  <div class="f"><button type="button" class="a" onclick="cancelProduct()">Products</button> / New product</div>
+ <div id="draft-metrics" class="sbr"></div><div class="draft-info" id="draft-info" role="status"></div>
  <section class="product-heading"><div class="product-intro">
  <input id="draft-name" aria-label="Product name" placeholder="Product name" name="productName" required>
- <div class="f">${flag("sl","Sales")}${flag("pu","Purchase")}<span class="mu" id="draft-ref">Reference —</span></div></div>
+ <div class="f">${flag("sl","Sales")}${flag("pu","Purchase")}<label class="draft-reference">Reference <span id="draft-ref"></span><input id="draft-code" name="code" placeholder="Code number" aria-label="Reference code number" required inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12"></label></div></div>
  <div class="product-identity"><label>Company${pick("company","Company",companyChoices())}</label><div id="draft-photo">${photoControl(productDraft,true)}</div></div></section>
- <div class="tb">${[["gen","General Information"],["sales","Sales"],["purch","Purchase"],["inv","Inventory"]].map(([k,l])=>`<button type="button" data-key="${k}" class="${k==="gen"?"on":""}" aria-pressed="${k==="gen"}" onclick="draftTab('${k}')">${l}</button>`).join("")}</div>
+ <div class="tb">${[["gen","General Information"],["sales","Sales"],["purch","Purchase"],["inv","Inventory"]].map(([k,l])=>`<button type="button" data-key="${k}" ${["sales","purch"].includes(k)?"hidden":""} class="${k==="gen"?"on":""}" aria-pressed="${k==="gen"}" onclick="draftTab('${k}')">${l}</button>`).join("")}</div>
  <div data-pane="gen"><div class="fm"><div>
  ${row("Material type",pick("material","Material type",materialTypes))}
- ${field("code","Code number","text",'required inputmode="numeric" pattern="[0-9]{1,12}"')}
+ ${row("Reference",'<output id="draft-full-code">—</output>')}
  ${row("Unit of Measure",pick("unit","Unit of measure",uoms().map(u=>[u,u]),false))}
  ${field("custom","New unit")}${row("Track Inventory",flag("tk","Track inventory"))}
  ${field("qty","Quantity On Hand","number")}
@@ -869,17 +883,52 @@ function productCreatePage(){
  <div data-pane="sales" hidden><div class="fm"><div>${field("salePrice","Sales price (₹)","number")}</div></div></div>
  <div data-pane="purch" hidden><div class="fm"><div>${field("vendor","Vendor / job worker")}${field("lt","Lead time (days)","number")}</div></div></div>
  <div data-pane="inv" hidden><div class="fm"><div>${field("mn","Minimum qty","number")}${field("rq","Reorder qty","number")}</div><div>${field("op","Operation")}${row("Quality",flag("qc","Incoming inspection"))}</div></div></div>
- <p id="draft-error" role="alert"></p><div class="f"><button id="draft-save" class="p" type="submit">Create product</button><button type="button" class="a" onclick="cancelProduct()">Cancel</button></div></form>`;
+ <p id="draft-error" role="alert"></p><div class="f"><button id="draft-save" class="p" type="submit">Create product</button><button type="button" class="a" onclick="cancelProduct()">Cancel</button></div><aside class="chat product-audit" aria-label="Product activity"><h2>Activity</h2><p class="mu">Product details and changes will appear here after creation.</p></aside></form>`;
+}
+function draftOverview(key){
+ const f=$("#product-create").elements;
+ const qty=N(+f.qty.value||0),unit=f.custom.value.trim()||f.unit.value;
+ const notes={
+  fc:"On hand and forecast both start at "+qty+" "+unit+". No pending orders.",
+  bom:"Create this product first to add components to its bill of materials.",
+  mv:qty?"Opening receipt on creation: "+qty+" "+unit:"No stock movements yet.",
+  inv:"Set minimum and reorder quantities below."
+ };
+ $("#draft-info").textContent=notes[key]||"";
+ if(key==="sales"||key==="purch"||key==="inv"||key==="fc"){
+  draftTab(key==="fc"?"gen":key);
+  f[{sales:"salePrice",purch:"vendor",inv:"mn",fc:"qty"}[key]].focus();
+ }
+}
+function updateDraftOverview(form){
+ const f=form.elements;
+ for(const [key,enabled] of [["sales",f.sl.checked],["purch",f.pu.checked]]){
+  const tab=form.querySelector('[data-key="'+key+'"]'),pane=form.querySelector('[data-pane="'+key+'"]');
+  tab.hidden=!enabled;
+  pane.querySelectorAll("input").forEach(el=>el.disabled=!enabled);
+  if(!enabled&&!pane.hidden)draftTab("gen");
+ }
+ $("#draft-ref").textContent=f.material.value?f.material.value+"-":"";
+ $("#draft-full-code").textContent=makeMaterialCode(f.material.value,f.code.value)||"—";
+ const q=f.tk.checked?N(+f.qty.value||0):"—";
+ const tile=(key,items)=>'<button type="button" data-summary="'+key+'">'+items.map(([label,value])=>'<span>'+label+'<i>'+esc(value)+'</i></span>').join("")+'</button>';
+ $("#draft-metrics").innerHTML=tile("fc",[["On Hand",q],["Forecasted",q]])+
+ (f.material.value==="RM"?"":tile("bom",[["Bill of Materials",0]]))+
+ (f.sl.checked?tile("sales",[["Sold",0],["Outgoing",0]]):"")+
+ (f.pu.checked?tile("purch",[["Purchased",0],["Incoming",0]]):"")+
+ tile("inv",[["Reordering Rules",+f.mn.value>0?1:0]])+tile("mv",[["In",q],["Out",0]]);
+ $("#draft-info").textContent="";
 }
 function bindProductDraft(form){
+ if(!form.elements)return;
+ updateDraftOverview(form);
+ $("#draft-metrics").onclick=e=>{const btn=e.target.closest("[data-summary]");if(btn)draftOverview(btn.dataset.summary)};
  form.oninput=({target:t})=>{
   const f=form.elements;
   if(t.name==="sp")f.salePrice.value=t.value;
   if(t.name==="salePrice")f.sp.value=t.value;
   if(t.name==="qty"&&+t.value>0)f.tk.checked=true;
-  if(t.name==="salePrice"&&t.value)f.sl.checked=true;
-  if(["vendor","lt"].includes(t.name)&&t.value)f.pu.checked=true;
-  $("#draft-ref").textContent="Reference "+(makeMaterialCode(f.material.value,f.code.value)||"—");
+  updateDraftOverview(form);
  };
  form.addEventListener?.("invalid",e=>{const pane=e.target.closest("[data-pane]");if(pane)draftTab(pane.dataset.pane)},true);
 }
@@ -908,7 +957,7 @@ function createProductRecord(d){
   O[c]={v:d.vendor||"",op:d.op||""};if(d.material!=="RM")B[c]=[];
   if(d.material==="FG")for(let i=1;i<=q;i++)S.sn.push({s:c+"-"+String(i).padStart(4,"0"),c,wo:0,st:"In stock"});
  });
- productDraft=null;companyFilter="";ensure();lg("New product · "+c);go(c);
+ productDraft=null;companyFilter="";ensure();go(c);
 }
 // Recoverable bulk removal: keep historical SKU references and physical balances intact.
 const inventoryAdmin=()=>/^(admin|administrator)$/i.test(String(crmContext.role||"").trim());
@@ -1347,7 +1396,16 @@ function auditDiff(o,n,pre){const out=[],add=(m,ks,change)=>out.push([(pre||"")+
   const source=(c,loc)=>moves.find(m=>m.c===c&&m.loc===loc)?.ref||LA?.m||"";
 
   for(const c in n.I){const x=n.I[c],y=o.I[c];if(!y){
-      record(c,"Product created",null,[x.n,x.t,x.u,companyLabel(companyOf(x))].join(" · "));continue
+      record(c,"Product created",null,[x.n,x.t,x.u,companyLabel(companyOf(x))].join(" · "));
+      record(c,"Reference",null,c);
+      for(const [key,label] of Object.entries(FL)){
+       if(x[key]!=null&&x[key]!=="")record(c,label,null,auditValue(key,x[key]));
+      }
+      record(c,"Company",null,companyLabel(companyOf(x)));
+      if(x.photo)record(c,"Product image",null,"Uploaded");
+      if(n.O[c]?.v)record(c,"Vendor / job worker",null,n.O[c].v);
+      if(n.O[c]?.op)record(c,"Operation",null,n.O[c].op);
+      continue
     }
     if(x.photo!==y.photo)record(c,"Product image",y.photo?"Uploaded":"None",x.photo?(y.photo?"Replaced":"Uploaded"):"Removed");
     if(companyOf(x)!==companyOf(y))record(c,"Company",companyLabel(companyOf(y)),companyLabel(companyOf(x)));
