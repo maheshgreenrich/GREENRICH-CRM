@@ -313,7 +313,7 @@
    const available=bal?Number(bal.quantity):null;
    const stage=item?.payload?.material_type||item?.payload?.type||'Unknown';
    const shortage=available===null?null:Math.max(0,required-available);
-   return {code,required,stage,available,shortage,waiting,unit:c.uom||item?.payload?.uom||'nos'};
+   return {code,required,stage,available,shortage,waiting,unit:c.uom||item?.payload?.uom||'nos',materialId:item?.record_id};
   });
   const approved=mo?.status==='Confirmed',dependencies=checks.flatMap(c=>c.waiting),
    unknown=checks.filter(c=>c.available===null&&c.waiting.length===0),
@@ -358,10 +358,14 @@
    '</div>'+
    '<h3>Component Readiness · Production Ledger</h3>'+
    '<p class="gr-mfg-muted">Authoritative production ledger balances are separate from verified physical warehouse counts; unknown amounts are not treated as zero. No stock is issued from this read-only readiness panel.</p>'+
-   rowsHtml(['Component','Type','To Consume','Production Available','Shortage','Dependency'],
-    result.checks.map(c=>[esc(c.code),esc(c.stage),esc(fmt(c.required)+' '+c.unit),
-     esc(c.available===null?'Not reconciled':fmt(c.available)+' '+c.unit),
-     c.shortage===null?'—':esc(fmt(c.shortage)),esc(c.waiting.map(w=>w.payload?.work_number||w.record_id).join(', ')||'—')]),
+   rowsHtml(['Component','Type','To Consume','Available','Shortage','Dependency','Purchase Request'],result.checks.map(c=>{
+    const existing=S.requisitions.find(r=>r.company_id===record.company_id&&r.payload?.source_work_order_id===record.record_id&&norm(r.payload?.material_code)===norm(c.code)&&!['cancelled','rejected'].includes(norm(r.payload?.status)));
+    const permitted=result.approved&&c.stage==='RM'&&c.materialId&&c.shortage>0&&!c.waiting.length&&S.ctx.can('purchase','create');
+    const button=existing?'<button type="button" class="gr-mfg-link" data-mfg-purchase-open="pr" data-mfg-record-id="'+esc(existing.record_id)+'" data-mfg-record-company="'+esc(existing.company_id)+'">'+esc(existing.payload?.order_ref||'View PR')+'</button>':
+     permitted?'<button type="button" class="gr-mfg-outline" data-mfg-shortage-pr="'+esc(c.code)+'" data-mfg-shortage-wo="'+esc(record.record_id)+'" data-mfg-shortage-company="'+esc(record.company_id)+'">Create PO Request</button>':
+     c.shortage===null?'Reconcile stock':c.waiting.length?'Await upstream WO':c.shortage<=0?'Not required':'Permission or approval required';
+    return [esc(c.code),esc(c.stage),esc(fmt(c.required)+' '+c.unit),esc(c.available===null?'Not reconciled':fmt(c.available)+' '+c.unit),c.shortage===null?'—':esc(fmt(c.shortage)+' '+c.unit),esc(c.waiting.map(w=>w.payload?.work_number||w.record_id).join(', ')||'—'),button];
+   }),
     'No BOM components recorded.')+
    '<p class="gr-mfg-muted">Existing Job Work, Production and QC services control physical stock movements; WO completion is not inferred from a planning click.</p>';
  }
@@ -484,7 +488,7 @@
   const created=p.created_at||record.created_at;
   const fields=isPr?[
    ['Material',p.material_code||p.product_code],['Quantity',(p.quantity??'—')+' '+(p.uom||'')],
-   ['Source',p.source],['Needed By',p.needed_by],['Reason',p.reason],['Status',p.status||'Draft']
+   ['Source',p.source],['MO',p.source_mo_id],['WO',p.source_work_order_id],['Preferred Vendor',p.preferred_vendor||'Not configured'],['Needed By',p.needed_by],['Reason',p.reason],['Status',p.status||'Draft']
   ]:[
    ['Purchase Order',p.po_number||p.po_reference],['Vendor',p.vendor?.name||p.vendor_name],
    ['Received At',p.received_at||created],['Status',record.status],['Lines',Array.isArray(p.lines)?p.lines.length:'—']
@@ -822,6 +826,32 @@
   S.problem=approved?'':'BOM components loaded for DRAFT PLANNING only. Engineering review is required before MO confirmation.';
   draw();
  }
+  async function createShortageRequisition(workId,company,code){
+  if(S.busy)throw Error('Request in progress');
+  if(!S.ctx.can('purchase','create')||!S.ctx.companies.includes(company))throw Error('Purchase access denied');
+  const wo=S.work.find(x=>x.company_id===company&&x.record_id===workId);
+  if(!wo)throw Error('Work Order not found');
+  const ready=workReadiness(wo);
+  if(!ready.approved)throw Error('Manufacturing Order must be approved');
+  const c=ready.checks.find(x=>norm(x.code)===norm(code)&&x.stage==='RM'&&!x.waiting.length);
+  if(!c||!c.materialId||c.shortage===null||c.shortage<=0)throw Error('No reconciled material shortage');
+  const previous=S.requisitions.find(x=>x.company_id===company&&x.payload?.source_work_order_id===workId&&norm(x.payload?.material_code)===norm(code)&&!['cancelled','rejected'].includes(norm(x.payload?.status)));
+  if(previous){S.section='purchase';S.sub.purchase='pr';S.purchaseDetail={kind:'pr',id:previous.record_id,company};draw();return;}
+  const material=S.materials.find(x=>x.company_id===company&&x.record_id===c.materialId)?.payload||{};
+  const vendor=material.preferred_vendor||material.preferred_vendor_name||material.purchase_vendor||material.supplier||material.vendor_name||'';
+  const id=uuid(),reference='PR-'+new Date().toISOString().replace(/[^0-9]/g,'').slice(0,14)+'-'+id.slice(0,4).toUpperCase();
+  const payload={id,order_ref:reference,material_code:c.code,material_id:c.materialId,quantity:c.shortage,uom:c.unit,
+   source:ref(ready.mo)+' / '+(wo.payload?.work_number||workId),source_mo_id:ready.mo.id,source_work_order_id:workId,
+   preferred_vendor:String(vendor),needed_by:ready.mo.payload?.scheduled_at?.slice(0,10)||'',
+   reason:'Raw material shortage',status:'Draft',quotes:[],created_at:new Date().toISOString(),
+   created_by:S.ctx.userId||'',created_by_name:S.ctx.userName||''};
+  S.busy=true;
+  try{
+   const {error}=await S.ctx.db.from('gr_ops_records').insert({company_id:company,kind:'requisition',record_id:id,payload});
+   if(error)throw Error(error.message);
+   await load();S.section='purchase';S.sub.purchase='pr';S.purchaseDetail={kind:'pr',id,company};draw();
+  }finally{S.busy=false;}
+ }
  async function createPR(form){
   if(S.busy)return;
   if(!S.ctx.can('purchase','create'))throw Error('Purchase permission required');
@@ -902,12 +932,13 @@
    if(b.hasAttribute('data-mfg-scrap-back')){S.selectedScrap=null;draw();return}
    if(b.dataset.mfgScrapOpen!==undefined){const i=Number(b.dataset.mfgScrapOpen);if(Number.isInteger(i)&&i>=0&&i<byCompany(S.scrapEntries||[]).length){S.selectedScrap=i;draw()}return}
    if(b.hasAttribute('data-mfg-purchase-back')){S.purchaseDetail=null;draw();return}
-   if(b.dataset.mfgPurchaseOpen){const record=b.dataset.mfgPurchaseOpen==='pr'?S.requisitions.find(x=>x.record_id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany):S.docs.find(x=>x.kind==='receipt'&&x.id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany);if(record){S.purchaseDetail={kind:b.dataset.mfgPurchaseOpen,id:b.dataset.mfgRecordId,company:b.dataset.mfgRecordCompany};draw()}return}
+   if(b.dataset.mfgPurchaseOpen){const record=b.dataset.mfgPurchaseOpen==='pr'?S.requisitions.find(x=>x.record_id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany):S.docs.find(x=>x.kind==='receipt'&&x.id===b.dataset.mfgRecordId&&x.company_id===b.dataset.mfgRecordCompany);if(record){S.section='purchase';S.sub.purchase=b.dataset.mfgPurchaseOpen==='pr'?'pr':'grn';S.purchaseDetail={kind:b.dataset.mfgPurchaseOpen,id:b.dataset.mfgRecordId,company:b.dataset.mfgRecordCompany};draw()}return}
    if(b.hasAttribute('data-mfg-purchase-audit')){const d=S.purchaseDetail;if(d)window.GreenRichERPActivity?.open({companyId:d.company,entityTable:d.kind==='pr'?'gr_ops_records':'gr_production_documents',recordType:d.kind==='pr'?'requisition':'receipt',entityId:d.id,recordLabel:d.id});return}
    if(b.dataset.mfgWorkFromMo){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkFromMo&&inScope(x.company_id)&&x.payload?.mo_id===S.selected?.id);
     if(w){S.workParentMo=S.selected?.id;S.selectedWork=w.record_id;S.section='work';S.sub.work='wo';draw()}return}
    if(b.dataset.mfgWorkOpen){const w=S.work.find(x=>x.record_id===b.dataset.mfgWorkOpen&&inScope(x.company_id));if(w){S.workParentMo=null;S.selectedWork=w.record_id;draw()}return}
-   if(b.hasAttribute('data-mfg-open-purchase-pr')){S.ctx.openPurchase?.('pr',false);return}
+   if(b.dataset.mfgShortagePr){void createShortageRequisition(b.dataset.mfgShortageWo,b.dataset.mfgShortageCompany,b.dataset.mfgShortagePr).catch(e=>notice(e.message,true));return}
+    if(b.hasAttribute('data-mfg-open-purchase-pr')){S.ctx.openPurchase?.('pr',false);return}
    if(b.hasAttribute('data-mfg-linked-parent')){const w=S.work.find(x=>x.record_id===S.selectedWork);
     const parent=S.rows.find(x=>x.id===w?.payload?.mo_id&&x.company_id===w.company_id);
     if(parent){S.section='orders';S.selected=parent;S.screen='detail';S.draft={...blank(),...(parent.payload||{})};S.tab='workorders';S.selectedWork=null;S.workParentMo=null;draw()}return}
